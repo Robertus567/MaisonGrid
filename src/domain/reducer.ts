@@ -1,11 +1,11 @@
 import type {
   Audience, Bill, FinanceCategory, FinanceEntry, Ingredient, MenuItem, Notice, NoticeKind, Order, OrderItem,
   PayMethod, PurchaseLine, Role, Settings, Site, Staff, StockMove, Table, WorkspaceState, Floor,
-} from "./types";
+} from "./types.js";
 import {
   availabilityAll, billTotals, ingredientState, openBillOfTable, payBlockers, tableLabel, billPlace, staffName,
-} from "./logic";
-import { money, qtyUnit } from "../lib/format";
+} from "./logic.js";
+import { money, qtyUnit } from "../lib/format.js";
 
 /* Semua perubahan data lewat sini. Aksi membawa id & waktu sendiri sehingga hasilnya
    sama persis saat dijalankan di browser (langsung terasa) maupun di server (sumber kebenaran). */
@@ -482,6 +482,7 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       need(a.actor, ["owner", "deputy"], "mencatat belanja");
       const lines = a.lines.filter((l) => l.packs > 0);
       if (!lines.length) fail("Belum ada bahan di keranjang belanja.");
+      if (lines.some((l) => !Number.isFinite(l.packs) || !(l.packSize > 0) || !(l.packPrice >= 0) || !s.ingredients.some((i) => i.id === l.ingredientId))) fail("Data belanja tidak valid. Muat ulang halaman lalu coba lagi.");
       s.counters.purchase += 1;
       const no = `B-${String(s.counters.purchase).padStart(4, "0")}`;
       let total = 0;

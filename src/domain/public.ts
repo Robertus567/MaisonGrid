@@ -1,5 +1,5 @@
-import type { MenuItem, WorkspaceState } from "./types";
-import { availabilityAll } from "./logic";
+import type { MenuItem, WorkspaceState } from "./types.js";
+import { availabilityAll } from "./logic.js";
 
 /** Data yang boleh dilihat publik: tanpa resep, stok, keuangan, atau data staf. */
 export type PublicMenu = MenuItem & { portions: number };

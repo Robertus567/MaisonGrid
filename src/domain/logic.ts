@@ -1,6 +1,6 @@
 import type {
   Bill, Ingredient, MenuItem, Order, OrderItem, Table, WorkspaceState, Floor, ItemStatus,
-} from "./types";
+} from "./types.js";
 
 /* ============ Stok & ketersediaan menu ============ */
 

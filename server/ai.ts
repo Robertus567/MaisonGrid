@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { localFor, type AiTask } from "../src/domain/ai-shared";
-import { store } from "./db";
-import type { Res } from "./core";
+import { localFor, type AiTask } from "../src/domain/ai-shared.js";
+import { store } from "./db.js";
+import type { Res } from "./core.js";
 
 const S = {
   obj: (properties: Record<string, unknown>) => ({ type: "OBJECT", properties, required: Object.keys(properties) }),

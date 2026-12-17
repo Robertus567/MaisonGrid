@@ -1,5 +1,5 @@
-import type { Ingredient, MenuItem, WorkspaceState, Staff, Floor, Table, Bill, Order, FinanceEntry, Purchase, Settings, Site } from "./types";
-import { defaultSite } from "./site-default";
+import type { Ingredient, MenuItem, WorkspaceState, Staff, Floor, Table, Bill, Order, FinanceEntry, Purchase, Settings, Site } from "./types.js";
+import { defaultSite } from "./site-default.js";
 
 const H = 3600000, M = 60000, D = 86400000;
 

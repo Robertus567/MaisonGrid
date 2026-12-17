@@ -1,4 +1,4 @@
-import type { Site } from "./types";
+import type { Site } from "./types.js";
 
 /** Website awal yang langsung layak terbit: teks sudah bermakna, tinggal disesuaikan pemilik. */
 export function defaultSite(name: string): Site {

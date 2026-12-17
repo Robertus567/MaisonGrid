@@ -10,8 +10,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes("node_modules/zustand") || id.includes("node_modules/scheduler") || id.includes("use-sync-external-store")) return "react";
           if (id.includes("node_modules/three") || id.includes("@react-three")) return "three";
-          if (id.includes("node_modules/react") || id.includes("react-router")) return "react";
+          if (id.includes("node_modules/react") || id.includes("react-router") || id.includes("node_modules/zustand") || id.includes("node_modules/scheduler") || id.includes("use-sync-external-store")) return "react";
         },
       },
     },

@@ -1,9 +1,9 @@
-import { reduce, DomainError, type Action } from "../src/domain/reducer";
-import { seedDemo, seedFresh } from "../src/domain/seed";
-import { publicView } from "../src/domain/public";
-import type { WorkspaceState } from "../src/domain/types";
-import { store, storeKind } from "./db";
-import { runAi } from "./ai";
+import { reduce, DomainError, type Action } from "../src/domain/reducer.js";
+import { seedDemo, seedFresh } from "../src/domain/seed.js";
+import { publicView } from "../src/domain/public.js";
+import type { WorkspaceState } from "../src/domain/types.js";
+import { store, storeKind } from "./db.js";
+import { runAi } from "./ai.js";
 
 export type Res = { status: number; body?: any };
 const ok = (body: any): Res => ({ status: 200, body });
