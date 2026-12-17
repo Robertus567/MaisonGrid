@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Store, Sparkles, Building2 } from "lucide-react";
 import { useWs } from "../../store/ws";
@@ -96,6 +96,35 @@ export default function Start() {
           </form>
         )}
       </main>
+    </div>
+  );
+}
+
+/** Mode coba: membuka rumah makan contoh (dipakai ulang di perangkat ini) lalu langsung masuk sebagai pemilik,
+    atau ke layar pilih peran untuk mencoba sebagai karyawan. Tidak perlu mendaftar. */
+export function TryDemo({ staff }: { staff?: boolean }) {
+  const nav = useNavigate();
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    (async () => {
+      const st = useWs.getState();
+      let id: string | null = null;
+      try { id = localStorage.getItem("mg:demo"); } catch {}
+      if (id) { await st.boot(id); if (useWs.getState().status !== "ready" || !useWs.getState().ws?.demo) id = null; }
+      if (!id) { id = await st.createDemo(); try { localStorage.setItem("mg:demo", id); } catch {} }
+      if (staff) { useWs.getState().setWho(null); nav("/app/masuk", { replace: true }); }
+      else { useWs.getState().setWho("s-owner"); nav("/app", { replace: true }); }
+    })();
+  }, [nav, staff]);
+  return (
+    <div className="grid min-h-dvh place-items-center bg-night text-[#f7ead9]">
+      <div className="anim-rise text-center">
+        <span className="mx-auto block w-fit anim-pulse"><Logo invert /></span>
+        <p className="mt-6 font-display text-[1.6rem] italic">Menyiapkan rumah makan contoh…</p>
+        <p className="mt-2 text-[0.9375rem] text-[#d4bfae]">{staff ? "Sebentar lagi kamu memilih peran karyawan." : "Kamu akan masuk sebagai pemilik, Bu Ratna."}</p>
+      </div>
     </div>
   );
 }

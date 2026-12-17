@@ -25,7 +25,7 @@ export function MarketHud({ ws, onBack, canBuy }: { ws: WorkspaceState; onBack: 
       <div className={cx("min-h-0 flex-1 overflow-y-auto px-4 py-3 scroll-thin", !open && "hidden md:block")}>
         {!canBuy && <p className="mb-3 rounded-md bg-white/10 px-3 py-2 text-[0.875rem]">Kamu bisa melihat-lihat. Pembayaran belanja dilakukan pemilik atau wakil pemilik.</p>}
         <p className="text-[0.8125rem] text-white/70">Klik label harga di rak untuk menambah ke keranjang, atau biar AI hitungkan.</p>
-        <button type="button" disabled={ai.busy} onClick={() => ai.run(3)} className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-brass font-semibold text-white hover:bg-brass-2 disabled:opacity-60">
+        <button type="button" disabled={ai.busy} onClick={() => ai.run(3)} className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-brass font-semibold text-[#2a180c] hover:brightness-105 disabled:opacity-60">
           <Sparkles size={16} />{ai.busy ? "Menghitung…" : "Isi keranjang dengan saran AI"}
         </button>
         {ai.note && <p className="mt-2 text-[0.8125rem] text-white/80">{ai.note}<span className="block text-[0.6875rem] text-white/50">{ai.source}</span></p>}

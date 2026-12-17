@@ -67,7 +67,7 @@ export default function Orders() {
         <label className="relative block md:w-72">
           <span className="sr-only">Cari pesanan</span>
           <Search size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nomor, meja, nama, menu…" className="h-10 w-full rounded-md border border-line-2 bg-card pr-3 pl-9 text-[0.9rem] focus:border-forest focus:ring-2 focus:ring-forest/15" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nomor, meja, nama, menu…" className="h-10 w-full rounded-md border border-line-2 bg-card pr-3 pl-9 text-[0.9rem] field-ring" />
         </label>
       </div>
       {tab === "cek" && !!groups.cek.length && <p className="mb-3 rounded-md bg-brass-soft px-3 py-2 text-[0.875rem] text-[#6d4b14]">Pastikan pesanan tamu masuk akal (jumlah, meja, catatan) sebelum diteruskan ke dapur. Pengaturan ini bisa dimatikan di Pengaturan.</p>}

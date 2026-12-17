@@ -8,11 +8,11 @@ import { useToasts } from "../store/toast";
 /* ---------- Tombol ---------- */
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "brass" | "quiet";
 const VAR: Record<Variant, string> = {
-  primary: "bg-forest text-[#fffcfd] border border-[#6a2a6a] ring-gold hover:brightness-110 hover:saturate-125",
+  primary: "bg-forest text-[#fff7ec] border border-[#5a1328] ring-gold hover:brightness-115 btn-shine",
   secondary: "bg-card text-ink border border-line-2 hover:border-ink-3 hover:bg-paper",
   ghost: "text-ink-2 hover:text-ink hover:bg-paper-2 border border-transparent",
   danger: "bg-card text-bad border border-[#e6c3bb] hover:bg-bad-soft",
-  brass: "bg-brass text-white border border-[#8a5a14] ring-gold hover:brightness-110",
+  brass: "bg-brass text-[#2a180c] border border-[#c09248] ring-gold hover:brightness-105 btn-shine",
   quiet: "bg-paper-2 text-ink border border-transparent hover:bg-paper-3",
 };
 const SIZE = { sm: "h-9 px-3 text-[0.875rem] gap-1.5", md: "h-11 px-4 text-[0.9375rem] gap-2", lg: "h-12 px-5 text-base gap-2" };
@@ -73,14 +73,14 @@ function useFieldProps(rest: { id?: string; invalid?: boolean }) {
 }
 
 const inputCls = (err?: boolean) =>
-  cx("w-full rounded-md border bg-card px-3 text-[0.9375rem] text-ink placeholder:text-ink-3 transition-colors focus:border-forest focus:ring-2 focus:ring-forest/15",
+  cx("field-ring w-full rounded-md border bg-card px-3 text-[0.9375rem] text-ink placeholder:text-ink-3 transition-[border-color,box-shadow]",
     err ? "border-bad bg-bad-soft/30" : "border-line-2 hover:border-ink-3");
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; suffix?: ReactNode; prefix?: ReactNode }>(function Input({ invalid, className, suffix, prefix, ...rest }, ref) {
   const fp = useFieldProps({ id: rest.id, invalid });
   if (suffix || prefix)
     return (
-      <div className={cx("flex items-center rounded-md border bg-card focus-within:border-forest focus-within:ring-2 focus-within:ring-forest/15", invalid ? "border-bad" : "border-line-2")}>
+      <div className={cx("field-ring flex items-center overflow-hidden rounded-md border bg-card transition-[border-color,box-shadow]", invalid ? "border-bad" : "border-line-2")}>
         {prefix && <span className="pl-3 text-ink-3 text-sm">{prefix}</span>}
         <input ref={ref} aria-invalid={invalid || undefined} {...fp} className={cx("h-11 w-full min-w-0 bg-transparent px-3 text-[0.9375rem] outline-none num", className)} {...rest} />
         {suffix && <span className="pr-3 text-ink-3 text-sm whitespace-nowrap">{suffix}</span>}

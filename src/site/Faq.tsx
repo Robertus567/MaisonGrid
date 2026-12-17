@@ -6,7 +6,7 @@ const QA: [string, [string, string][]][] = [
   ["Memulai", [
     ["Apakah harus memasang aplikasi?", "Tidak. MaisonGrid berjalan di peramban (Chrome, Safari, Edge) di laptop, tablet, maupun HP."],
     ["Bagaimana staf masuk?", "Pemilik membagikan tautan staf dari Pengaturan > Perangkat & tautan. Staf membuka tautan itu, lalu memilih namanya."],
-    ["Apakah ada data contoh?", "Ada. Pilih “Coba dengan data contoh” untuk rumah makan 2 lantai dengan menu, resep, stok, dan pesanan yang sedang berjalan."],
+    ["Apakah ada data contoh?", "Ada. Pilih “Coba sebagai pemilik” di beranda untuk rumah makan 2 lantai dengan menu, resep, stok, dan pesanan yang sedang berjalan."],
   ]],
   ["Pesanan & stok", [
     ["Kapan stok bahan berkurang?", "Saat koki menekan Masak. Pesanan yang batal sebelum dimasak tidak memotong stok."],
@@ -29,15 +29,15 @@ export default function Faq() {
   useEffect(() => { document.title = "Tanya jawab · MaisonGrid"; }, []);
   return (
     <SiteChrome>
-      <PageIntro eyebrow="Tanya jawab" title="Pertanyaan yang sering diajukan pemilik rumah makan." />
+      <PageIntro eyebrow="Tanya jawab" model="bell" title="Pertanyaan yang sering diajukan pemilik rumah makan." />
       <div className="mx-auto grid max-w-6xl gap-12 px-5">
         {QA.map(([group, items]) => (
           <section key={group} className="grid gap-4 md:grid-cols-[220px_1fr] md:gap-12">
-            <h2 className="font-display text-[1.5rem]">{group}</h2>
-            <div className="divide-y divide-line border-y border-line">
+            <h2 className="font-display text-[1.6rem] italic text-[#4a0f24]">{group}</h2>
+            <div className="grid gap-3">
               {items.map(([q, a]) => (
-                <details key={q} className="group py-4">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[1.0625rem] font-semibold">{q}<ChevronDown size={18} className="shrink-0 transition-transform group-open:rotate-180" /></summary>
+                <details key={q} className="group rounded-2xl border border-[#eadbc8] bg-[#fffaf3] px-5 py-4 transition-shadow open:shadow-[0_18px_40px_-28px_rgba(74,15,36,.5)] hover:border-[#d9b46c]">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[1.0625rem] font-semibold">{q}<span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#f4e6d6] text-[#4a0f24] transition-transform duration-300 group-open:rotate-180 group-open:bg-forest group-open:text-[#fff7ec]"><ChevronDown size={16} /></span></summary>
                   <p className="mt-3 max-w-2xl leading-relaxed text-ink-2">{a}</p>
                 </details>
               ))}

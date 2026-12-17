@@ -1,42 +1,42 @@
 @import "tailwindcss";
-@import "@fontsource-variable/newsreader";
-@import "@fontsource-variable/newsreader/wght-italic.css";
-@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/bodoni-moda/opsz.css";
+@import "@fontsource-variable/bodoni-moda/opsz-italic.css";
+@import "@fontsource-variable/jost";
 @import "@fontsource/ibm-plex-mono/500.css";
 
 /*
   MaisonGrid — bahasa visual "rumah makan yang tertata":
-  - Newsreader (serif editorial) untuk judul: hangat, berwibawa, seperti buku menu cetak.
-  - Instrument Sans untuk UI & teks: tegas, sangat terbaca di layar kecil.
+  - Bodoni Moda (didone Prancis, kontras tinggi) untuk judul: kesan brasserie Paris & kartu menu mewah.
+  - Jost (geometris ala Futura, khas papan nama kafe Paris) untuk UI & teks: bersih dan terbaca di HP.
   - IBM Plex Mono hanya untuk nomor pesanan / jam, supaya mudah dicocokkan di dapur.
-  Palet "pesta malam": plum anggur, mawar, emas champagne, krem blush, dengan gradasi lembut.
+  Palet "Maison": bordeaux anggur, champagne emas, krem linen, noir; gradasi halus seperti kain beludru.
 */
 @custom-variant hoverable (@media (hover: hover) and (pointer: fine));
 
 @theme {
-  --font-display: "Newsreader Variable", Georgia, "Times New Roman", serif;
-  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bodoni Moda Variable", Didot, "Bodoni 72", Georgia, serif;
+  --font-sans: "Jost Variable", "Futura", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --color-paper: #fcf5f6;
-  --color-paper-2: #f6eaee;
-  --color-paper-3: #eedbe3;
-  --color-card: #fffcfd;
-  --color-ink: #241a26;
-  --color-ink-2: #514356;
-  --color-ink-3: #76667b;
-  --color-line: #f0dde5;
-  --color-line-2: #dcc3cf;
+  --color-paper: #f8f2ea;
+  --color-paper-2: #f1e7da;
+  --color-paper-3: #e8dac8;
+  --color-card: #fffcf7;
+  --color-ink: #1d1418;
+  --color-ink-2: #4e3f42;
+  --color-ink-3: #76676a;
+  --color-line: #ece0d1;
+  --color-line-2: #d9c6b0;
 
-  --color-forest: #7a2f72;
-  --color-forest-2: #93397f;
-  --color-forest-ink: #34163a;
-  --color-forest-soft: #f7e5f0;
-  --color-brass: #a9741f;
-  --color-brass-2: #e2b35a;
-  --color-brass-soft: #fcefd9;
-  --color-chili: #c23a5a;
-  --color-chili-soft: #fbe1e8;
+  --color-forest: #7a1f3a;
+  --color-forest-2: #942a49;
+  --color-forest-ink: #22111a;
+  --color-forest-soft: #f6e5e7;
+  --color-brass: #94692a;
+  --color-brass-2: #d4af6a;
+  --color-brass-soft: #f7ecd5;
+  --color-chili: #c0354c;
+  --color-chili-soft: #fbe3e6;
   --color-sky: #2d5b86;
   --color-sky-soft: #e1ebf4;
 
@@ -57,7 +57,7 @@
   color-scheme: light;
   --shadow-1: 0 1px 0 rgba(27, 30, 26, 0.04), 0 1px 2px rgba(27, 30, 26, 0.06);
   --shadow-2: 0 1px 0 rgba(27, 30, 26, 0.04), 0 12px 32px -16px rgba(27, 30, 26, 0.28);
-  --shadow-3: 0 24px 64px -24px rgba(70, 20, 70, 0.42);
+  --shadow-3: 0 24px 64px -24px rgba(60, 14, 30, 0.42);
 }
 
 @layer base {
@@ -65,9 +65,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   background: var(--color-paper);
   background-image:
-    radial-gradient(900px 520px at -5% -8%, rgba(250, 200, 224, .55), transparent 62%),
-    radial-gradient(760px 460px at 105% -4%, rgba(255, 226, 180, .5), transparent 60%),
-    radial-gradient(900px 640px at 60% 115%, rgba(214, 200, 250, .42), transparent 62%);
+    radial-gradient(900px 520px at -5% -8%, rgba(240, 205, 210, .5), transparent 62%),
+    radial-gradient(760px 460px at 105% -4%, rgba(240, 220, 175, .45), transparent 60%),
+    radial-gradient(900px 640px at 60% 115%, rgba(232, 214, 200, .5), transparent 62%);
   background-repeat: no-repeat;
   min-height: 100dvh;
   color: var(--color-ink);
@@ -80,15 +80,15 @@ body {
 }
 h1, h2, h3, .font-display { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.012em; }
 .num { font-variant-numeric: tabular-nums; }
-::selection { background: #b23a74; color: #fffcfd; }
+::selection { background: #7a1f3a; color: #fff7ec; }
 
 }
 
 /* Fokus papan ketik selalu terlihat jelas (ketentuan lomba no. 6) */
 :focus { outline: none; }
 :focus-visible {
-  outline: 2.5px solid #c2457f;
-  box-shadow: 0 0 0 5px rgba(226,179,90,.35);
+  outline: 2.5px solid #a6354f;
+  outline-offset: 2px;
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -135,11 +135,11 @@ h1, h2, h3, .font-display { font-family: var(--font-display); font-optical-sizin
 
 /* ---------- Gradasi mewah: plum → mawar → emas ---------- */
 :root {
-  --grad-luxe: linear-gradient(135deg, #5a2463 0%, #8e3277 48%, #b8456b 100%);
-  --grad-night: linear-gradient(140deg, #2a1236 0%, #3f1a4c 45%, #5a2463 80%, #7a2f62 100%);
-  --grad-gold: linear-gradient(135deg, #8a5a14 0%, #b07c22 45%, #c99332 100%);
-  --grad-soft: linear-gradient(135deg, #fde7f0 0%, #fff1e0 52%, #efe6fd 100%);
-  --grad-text: linear-gradient(100deg, #7a2f72 0%, #c2457f 50%, #c98a2b 100%);
+  --grad-luxe: linear-gradient(135deg, #4a0f24 0%, #7a1f3a 48%, #a6354f 100%);
+  --grad-night: linear-gradient(150deg, #160b11 0%, #2a1320 45%, #4a1a2c 100%);
+  --grad-gold: linear-gradient(135deg, #f6e7bf 0%, #dcb874 50%, #c09248 100%);
+  --grad-soft: linear-gradient(135deg, #fbeef0 0%, #fbf3e3 55%, #f3ece4 100%);
+  --grad-text: linear-gradient(100deg, #6b1832 0%, #a6354f 45%, #b8873a 100%);
 }
 @layer utilities {
   .bg-forest, .bg-luxe { background-image: var(--grad-luxe); }
@@ -147,12 +147,32 @@ h1, h2, h3, .font-display { font-family: var(--font-display); font-optical-sizin
   .bg-brass { background-image: var(--grad-gold); }
   .bg-forest-soft, .bg-soft { background-image: var(--grad-soft); }
   .text-luxe { background: var(--grad-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .ring-gold { box-shadow: inset 0 1px 0 rgba(255, 236, 200, .35), 0 8px 22px -12px rgba(122, 47, 114, .65); }
-  .border-gold-grad { border: 1px solid transparent; background: linear-gradient(var(--color-card), var(--color-card)) padding-box, linear-gradient(135deg, #f0b8d2, #f3d39a, #cdbaf5) border-box; }
+  .ring-gold { box-shadow: inset 0 1px 0 rgba(255, 236, 200, .35), 0 8px 22px -12px rgba(74, 15, 36, .6); }
+  .border-gold-grad { border: 1px solid transparent; background: linear-gradient(var(--color-card), var(--color-card)) padding-box, linear-gradient(135deg, #e9c3c9, #e3c78c, #d8c4b0) border-box; }
 }
 @layer components {
-  .card { box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 10px 30px -22px rgba(122, 47, 114, .35); }
+  .card { box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 10px 30px -22px rgba(74, 15, 36, .28); }
 }
-input:not([type=checkbox]):not([type=radio]):not([type=range]):focus-visible, textarea:focus-visible, select:focus-visible {
-  border-color: #c2457f;
+
+/* Kolom isian: fokus ditandai oleh bingkai kolom itu sendiri (border + cincin lembut), bukan outline terpisah
+   yang bisa bergeser dari tepi kolom. Checkbox/radio tetap memakai outline standar. */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):focus-visible,
+textarea:focus-visible, select:focus-visible { outline: none; }
+.field-ring:focus-within, input.field-ring:focus, textarea.field-ring:focus, select.field-ring:focus {
+  border-color: #a6354f; box-shadow: 0 0 0 3px rgba(166, 53, 79, .18);
 }
+
+/* Kilau tombol mewah: sapuan cahaya saat kursor lewat */
+.btn-shine { position: relative; overflow: hidden; isolation: isolate; }
+.btn-shine::after {
+  content: ""; position: absolute; inset: -2px; z-index: -1; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 244, 220, .45) 48%, transparent 66%);
+  transform: translateX(-120%); transition: transform .7s var(--ease-soft);
+}
+@media (hover: hover) { .btn-shine:hover::after { transform: translateX(120%); } }
+.lift { transition: transform .35s var(--ease-soft), box-shadow .35s var(--ease-soft); }
+@media (hover: hover) { .lift:hover { transform: translateY(-3px); box-shadow: 0 18px 40px -22px rgba(74, 15, 36, .45); } }
+
+/* pita berjalan */
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee { animation: marquee 38s linear infinite; }

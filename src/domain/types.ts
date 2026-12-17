@@ -270,4 +270,6 @@ export interface WorkspaceState {
   notices: Notice[];
   site: Site;
   counters: Counters;
+  /** true bila ini rumah makan contoh untuk mode coba */
+  demo?: boolean;
 }

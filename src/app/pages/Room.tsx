@@ -154,7 +154,7 @@ export default function Room() {
           {near && (
             <div className="absolute right-3 bottom-20 z-10 flex max-w-[260px] items-center gap-3 rounded-lg bg-forest-ink/95 px-3 py-2.5 text-white shadow-lg">
               <div className="min-w-0"><p className="truncate font-semibold">{near.kind === "spot" ? near.spot.label : `Meja ${near.table.table.code}`}</p><p className="truncate text-[0.75rem] text-white/70">{near.kind === "spot" ? near.spot.desc : `${near.table.seats} kursi`}</p></div>
-              <button type="button" onClick={useNear} className="h-10 shrink-0 rounded-md bg-brass px-3 font-semibold hover:bg-brass-2">Buka{!coarse && <span className="ml-1.5 rounded bg-white/20 px-1 text-[0.6875rem]">E</span>}</button>
+              <button type="button" onClick={useNear} className="h-10 shrink-0 rounded-md bg-brass px-3 font-semibold text-[#2a180c] hover:brightness-105">Buka{!coarse && <span className="ml-1.5 rounded bg-white/20 px-1 text-[0.6875rem]">E</span>}</button>
             </div>
           )}
         </>

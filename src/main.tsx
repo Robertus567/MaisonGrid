@@ -5,12 +5,16 @@ import { useEffect } from "react";
 import "./styles/index.css";
 import { AppGate, Shell, Guard, Loading, PageSkeleton, Centered } from "./app/Shell";
 import { Toaster, LinkButton } from "./ui/kit";
+import { installTapSound } from "./lib/sfx";
+
+installTapSound();
 
 const Landing = lazy(() => import("./site/Landing"));
 const Features = lazy(() => import("./site/Features"));
 const Guide = lazy(() => import("./site/Guide"));
 const Faq = lazy(() => import("./site/Faq"));
 const Start = lazy(() => import("./app/pages/Start"));
+const TryDemo = lazy(() => import("./app/pages/Start").then((m) => ({ default: m.TryDemo })));
 const Who = lazy(() => import("./app/pages/Who"));
 const Room = lazy(() => import("./app/pages/Room"));
 const Dashboard = lazy(() => import("./app/pages/Dashboard"));
@@ -50,6 +54,8 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/panduan" element={<Guide />} />
           <Route path="/faq" element={<Faq />} />
           <Route path="/mulai" element={<Start />} />
+          <Route path="/coba" element={<TryDemo />} />
+          <Route path="/coba/staf" element={<TryDemo staff />} />
           <Route path="/tamu/:id/*" element={<Guest />} />
           <Route path="/s/:slug" element={<PublicSite />} />
           <Route path="/s/:slug/:page" element={<PublicSite />} />

@@ -23,7 +23,7 @@ export function useCanvasTex(w: number, h: number, draw: (g: CanvasRenderingCont
   useEffect(() => () => tex.dispose(), [tex]);
   return tex;
 }
-export const SERIF = '"Newsreader Variable", Georgia, serif';
-export const SANS = '"Instrument Sans Variable", system-ui, sans-serif';
+export const SERIF = '"Bodoni Moda Variable", Didot, Georgia, serif';
+export const SANS = '"Jost Variable", system-ui, sans-serif';
 
 export { hasWebGL, isMobile } from "./env";

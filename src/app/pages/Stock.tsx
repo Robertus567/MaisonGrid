@@ -57,7 +57,7 @@ export default function Stock() {
         </div>
         <div className="flex items-center gap-3">
           <p className="hidden text-[0.8125rem] text-ink-3 xl:block">Nilai stok ± <b className="text-ink num">{money(value)}</b></p>
-          <label className="relative block w-full lg:w-64"><span className="sr-only">Cari bahan</span><Search size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari bahan…" className="h-10 w-full rounded-md border border-line-2 bg-card pr-3 pl-9 text-[0.9rem] focus:border-forest focus:ring-2 focus:ring-forest/15" /></label>
+          <label className="relative block w-full lg:w-64"><span className="sr-only">Cari bahan</span><Search size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari bahan…" className="h-10 w-full rounded-md border border-line-2 bg-card pr-3 pl-9 text-[0.9rem] field-ring" /></label>
         </div>
       </div>
       {!list.length ? <Empty title="Tidak ada bahan di sini" desc="Ubah saringan atau tambah bahan baru." /> : (

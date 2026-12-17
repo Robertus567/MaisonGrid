@@ -240,6 +240,7 @@ export function seedFresh(id: string, opts: { name: string; ownerName: string; f
   const { floors, tables } = seedFloors(Math.max(1, opts.floors), Array(Math.max(1, opts.floors)).fill(opts.tables));
   const settings = { ...defaultSettings(opts.name), slug: "", tagline: "", address: "", phone: "", whatsapp: "", logoText: opts.name.replace(/^(rumah makan|rm|warung|depot|resto)\s+/i, "").charAt(0).toUpperCase() || "R" };
   return {
+    demo: true,
     v: 1, id, createdAt: now, settings,
     staff: [{ id: "s-owner", name: opts.ownerName, role: "owner", active: true, since: now }],
     floors, tables,

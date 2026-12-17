@@ -39,7 +39,7 @@ export default function Menu() {
             <option value="all">Semua kategori</option>{CATS.map((c) => <option key={c}>{c}</option>)}
           </Select>
         </div>
-        <label className="relative block lg:w-72"><span className="sr-only">Cari menu</span><Search size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari menu…" className="h-10 w-full rounded-md border border-line-2 bg-card pr-3 pl-9 text-[0.9rem] focus:border-forest focus:ring-2 focus:ring-forest/15" /></label>
+        <label className="relative block lg:w-72"><span className="sr-only">Cari menu</span><Search size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari menu…" className="h-10 w-full rounded-md border border-line-2 bg-card pr-3 pl-9 text-[0.9rem] field-ring" /></label>
       </div>
       {list.length ? (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

@@ -98,7 +98,7 @@ export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest 
           <label className="relative block">
             <span className="sr-only">Cari menu</span>
             <Search size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari menu…" className="h-11 w-full rounded-md border border-line-2 bg-card pr-3 pl-9 text-[0.9375rem] focus:border-forest focus:ring-2 focus:ring-forest/15" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari menu…" className="h-11 w-full rounded-md border border-line-2 bg-card pr-3 pl-9 text-[0.9375rem] field-ring" />
           </label>
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar" role="tablist" aria-label="Kategori menu">
             {(["all", ...cats] as const).map((c) => (
