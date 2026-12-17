@@ -2,30 +2,35 @@ import { Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject }
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { WorkspaceState, Ingredient } from "../domain/types";
-import { planFor, focusBox, colliders, STOREY, W, H, TABLE_DOT, type FloorPlan, type PlacedTable, type Spot, type Box2 } from "./layout";
+import { planFor, focusBox, colliders, BACK, STOREY, W as HALF_W, H as BACK_H, TABLE_DOT, type FloorPlan, type PlacedTable, type Spot, type Box2, type CamPose } from "./layout";
 import { Resto } from "./Resto";
 import { City, Building, MARKET } from "./City";
-import { MarketInside } from "./MarketInside";
+import { MarketInside, marketLayout, type MarketFocus } from "./MarketInside";
 import { useMood } from "./mood";
 import { Snow } from "./decor";
-import { B, Ball, mat } from "./parts";
+import { ParisBackdrop, SkyDome } from "./paris";
+import { Chibi, lookFor, type ChibiHandle } from "./chibi";
 import { LabelLayer, Projector, type Anchor, type Registry } from "./labels";
 import { openBillOfTable, tableState, TABLE_STATE_LABEL, ingredientState } from "../domain/logic";
 
-
-export type Scene = "inside" | "city" | "market";
+export type Scene = "inside" | "trip" | "market";
+export type WalkMode = "off" | "tps" | "fps";
 export type Near = { kind: "spot"; spot: Spot } | { kind: "table"; table: PlacedTable } | null;
+export type Trip = { to: "market" | "inside"; key: number };
 
 export interface WorldProps {
   ws: WorkspaceState;
   viewer: string;
   floorId: string;
-  scene: Scene;
-  walk: boolean;
+  scene?: Scene;
+  walk?: WalkMode;
   quality: "low" | "high";
-  flight: null | { to: Scene; key: number };
-  onFlightDone?: (to: Scene) => void;
+  /** fitur yang sedang difokuskan kamera */
+  focus?: Spot | null;
+  trip?: Trip | null;
+  onTripDone?: (to: Trip["to"]) => void;
   onSpot?: (s: Spot) => void;
   onTable?: (t: PlacedTable) => void;
   onNear?: (n: Near) => void;
@@ -34,292 +39,420 @@ export interface WorldProps {
   walkInput?: MutableRefObject<{ x: number; y: number }>;
   cart?: Record<string, number>;
   onPickProduct?: (i: Ingredient) => void;
+  marketFocus?: MarketFocus;
   autoRotate?: boolean;
   labels?: boolean;
   liftOpen?: boolean;
   className?: string;
 }
 
-const baseOf = (level: number) => Math.min(level - 1, 4);
-
 export function World(p: WorldProps) {
   const reg = useRef<Registry>(new Map());
   const anchors = useAnchors(p);
   return (
     <div className={p.className} style={{ position: "absolute", inset: 0 }}>
-      <WorldCanvas {...p} reg={reg} ver={anchors.length + ":" + (anchors[0]?.id || "")} />
-      <LabelLayer anchors={anchors} reg={reg} hidden={p.walk || !!p.flight || p.labels === false} />
+      <WorldCanvas {...p} reg={reg} ver={anchors.length + ":" + (anchors[0]?.id || "") + (p.scene || "")} />
+      <LabelLayer anchors={anchors} reg={reg} hidden={!!p.trip || p.scene === "trip" || p.labels === false} />
     </div>
   );
 }
 
-function Sky({ night, xmas }: { night: boolean; xmas: boolean }) {
-  const bg = night ? "#232a55" : xmas ? "#dfeaf3" : "#cfe8f6";
+function WorldCanvas(p: WorldProps & { reg: MutableRefObject<Registry>; ver: string }) {
+  const [dpr, setDpr] = useState<number>(p.quality === "high" ? Math.min(window.devicePixelRatio, 1.75) : Math.min(window.devicePixelRatio, 1.3));
+  const scene = p.scene ?? "inside";
+  const walking = (p.walk ?? "off") !== "off";
+  const fade = scene === "market" ? 16 : walking ? 9 : undefined;
   return (
-    <>
-      <color attach="background" args={[bg]} />
-      <fog attach="fog" args={[bg, 90, 330]} />
-      <hemisphereLight args={night ? ["#b9b4ff", "#4a3a5a", 1.05] : ["#fff8ec", "#c9b6a8", 1.15]} />
-      {night && <ambientLight color="#ffd9a8" intensity={0.55} />}
-    </>
-  );
-}
-
-function WorldCanvas(p: WorldProps & { reg: React.MutableRefObject<Registry>; ver: string }) {
-  const mood = useMood();
-  const [dpr, setDpr] = useState<number>(p.quality === "high" ? Math.min(window.devicePixelRatio, 1.75) : Math.min(window.devicePixelRatio, 1.35));
-  const animated = p.scene !== "inside" || p.walk || !!p.flight || p.autoRotate || p.quality === "high";
-  return (
-    <Canvas dpr={dpr} shadows={p.quality === "high"} frameloop={animated ? "always" : "demand"}
-      camera={{ fov: 40, near: 0.3, far: 900, position: [0, 30, 30] }} gl={{ antialias: p.quality === "high", powerPreference: "high-performance" }}
+    <Canvas dpr={dpr} shadows={p.quality === "high"} frameloop="always"
+      camera={{ fov: 40, near: 0.1, far: 1800, position: [0, 30, 30] }}
+      gl={{ antialias: p.quality === "high", powerPreference: "high-performance", alpha: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
       onPointerMissed={() => (document.body.style.cursor = "")}>
-      <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.8, d - 0.25))} onIncline={() => setDpr((d) => Math.min(p.quality === "high" ? 1.75 : 1.35, d + 0.15))} />
-      <Sky night={mood.night} xmas={mood.xmas} />
-      <directionalLight position={mood.night ? [-20, 30, 18] : [18, 34, 22]} color={mood.night ? "#c9c4ff" : "#fff4e0"} intensity={mood.night ? 0.75 : 1.5} castShadow={p.quality === "high"} shadow-mapSize={[1024, 1024]} shadow-camera-left={-20} shadow-camera-right={20} shadow-camera-top={16} shadow-camera-bottom={-16} shadow-bias={-0.0004} />
+      <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.75, d - 0.25))} onIncline={() => setDpr((d) => Math.min(p.quality === "high" ? 1.75 : 1.3, d + 0.15))} />
+      <Env />
       <Suspense fallback={null}><Stage {...p} /></Suspense>
-      <Projector reg={p.reg} ver={p.ver} />
+      <Projector reg={p.reg} ver={p.ver} fade={fade} />
     </Canvas>
   );
 }
 
+/** Peta lingkungan ruang (pantulan emas & marmer) tanpa berkas luar. */
+function Env() {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    const pm = new THREE.PMREMGenerator(gl);
+    const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env;
+    return () => { env.dispose(); pm.dispose(); scene.environment = null; };
+  }, [gl, scene]);
+  return null;
+}
+
+/** Latar & kabut per adegan. Ruang dalam (bukan mode jalan) transparan: latar gradasi dari CSS. */
+function Atmos({ kind, night, xmas }: { kind: "diorama" | "walk" | "city" | "market"; night: boolean; xmas: boolean }) {
+  const { scene } = useThree();
+  useEffect(() => {
+    (scene as any).environmentIntensity = kind === "diorama" ? 0.55 : kind === "walk" ? 0.45 : kind === "market" ? 0.42 : 0.7;
+    if (kind === "diorama") { scene.background = null; scene.fog = null; return; }
+    const col = new THREE.Color(kind === "market" ? "#2a1a20" : night ? "#3a2240" : xmas ? "#eef0f2" : "#f3dcc6");
+    scene.background = kind === "market" ? col : null;
+    scene.fog = kind === "city" ? new THREE.Fog(col, 160, 520) : kind === "walk" ? null : null;
+  }, [kind, night, xmas, scene]);
+  return null;
+}
+
 function Stage(p: WorldProps) {
   const { night, xmas } = useMood();
+  const scene = p.scene ?? "inside";
+  const walk = p.walk ?? "off";
   const floor = p.ws.floors.find((f) => f.id === p.floorId) || p.ws.floors[0];
   const plan = useMemo(() => planFor(floor, p.ws.tables.filter((t) => t.floorId === floor.id)), [floor, p.ws.tables]);
-  const y0 = baseOf(floor.level) * STOREY;
-  const flying = !!p.flight;
-  const showInside = p.scene === "inside" && !flying;
-  const showMarketInside = p.scene === "market" && !flying;
+  const hi = p.quality === "high";
+  const tall = walk !== "off";
+  const kind = scene === "trip" ? "city" : scene === "market" ? "market" : tall ? "walk" : "diorama";
   return (
     <group>
-      {(p.quality === "high" || p.scene !== "inside" || flying) && <City floors={p.ws.floors.length} name={p.ws.settings.name} quality={p.quality} marketShell={!showMarketInside} night={night} xmas={xmas} />}
-      {p.scene === "inside" && p.quality === "low" && !flying && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 0]} material={mat(xmas ? "#eef2f6" : night ? "#5b5a78" : "#cfe3c4")}><planeGeometry args={[80, 60]} /></mesh>}
-      {(flying || p.scene === "city") && <Building floors={p.ws.floors.length} name={p.ws.settings.name} night={night} xmas={xmas} />}
-      {showInside && y0 > 0 && <Building floors={baseOf(floor.level)} name={p.ws.settings.name} base night={night} xmas={xmas} />}
-      {showInside && (
-        <group position={[0, y0, 0]}>
-          <Resto ws={p.ws} plan={plan} viewer={p.viewer} onTable={p.onTable} quality={p.quality} pickTable={p.pickTable} liftOpen={p.liftOpen} night={night} xmas={xmas} />
-          {p.walk && <Walker plan={plan} viewer={p.viewer} y0={y0} input={p.walkInput} onNear={p.onNear} />}
-        </group>
+      <Atmos kind={kind} night={night} xmas={xmas} />
+      {scene === "inside" && (
+        <>
+          <hemisphereLight args={["#ffe9d2", "#3a1822", tall ? 0.55 : 0.75]} />
+          <ambientLight color="#ffd9b0" intensity={tall ? 0.18 : 0.25} />
+          <directionalLight position={[8, 18, 14]} color="#fff0dc" intensity={tall ? 0.5 : 1.15} castShadow={hi} shadow-mapSize={[1536, 1536]} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={plan.H + 2} shadow-camera-bottom={-10} shadow-bias={-0.0004} />
+          <Resto ws={p.ws} plan={plan} viewer={p.viewer} onTable={p.onTable} quality={p.quality} pickTable={p.pickTable} liftOpen={p.liftOpen} night={night} xmas={xmas} tall={tall} />
+          {!tall && <Plinth plan={plan} night={night} />}
+          {tall && <ParisBackdrop night={night} xmas={xmas} depth={plan.H + BACK_H} />}
+          {tall && xmas && <Snow count={hi ? 900 : 400} area={[60, 16, 18]} center={[0, 0, plan.H + 9]} />}
+          <SpotHits plan={plan} viewer={p.viewer} onSpot={p.onSpot} />
+          {tall && <Walker plan={plan} viewer={p.viewer} mode={walk} input={p.walkInput} onNear={p.onNear} xmas={xmas} />}
+        </>
       )}
-      {showMarketInside && <MarketInside ingredients={p.ws.ingredients} cart={p.cart || {}} onPick={(i) => p.onPickProduct?.(i)} />}
-      {xmas && !showMarketInside && <Snow count={p.quality === "high" ? 1400 : 600} area={p.scene === "inside" && !flying ? [70, 24, 60] : [240, 60, 240]} center={p.scene === "inside" && !flying ? [0, y0, 6] : [20, 0, -20]} />}
-      {xmas && showMarketInside && <Snow count={500} area={[90, 30, 60]} center={[MARKET.x, 0, MARKET.z + 30]} />}
-      <Rig {...p} plan={plan} y0={y0} />
+      {scene === "trip" && (
+        <>
+          <SkyDome night={night} xmas={xmas} />
+          <hemisphereLight args={night ? ["#9fa0ff", "#2a1d2a", 0.7] : ["#fff6ea", "#a89a8c", 1.1]} />
+          <directionalLight position={night ? [-30, 40, 20] : [40, 60, 30]} color={night ? "#b8b4ff" : "#fff2dc"} intensity={night ? 0.6 : 1.6} />
+          <City floors={p.ws.floors.length} name={p.ws.settings.name} quality={p.quality} night={night} xmas={xmas} />
+          <Building floors={p.ws.floors.length} name={p.ws.settings.name} night={night} xmas={xmas} />
+          {xmas && <Snow count={hi ? 1600 : 700} area={[260, 70, 260]} center={[40, 0, -40]} />}
+        </>
+      )}
+      {scene === "market" && (
+        <>
+          <hemisphereLight args={["#ffffff", "#d8cfc2", 1.0]} />
+          <directionalLight position={[MARKET.x + 10, 30, MARKET.z + 20]} intensity={0.6} />
+          <MarketInside ingredients={p.ws.ingredients} cart={p.cart || {}} onPick={(i) => p.onPickProduct?.(i)} night={night} xmas={xmas} quality={p.quality} />
+        </>
+      )}
+      <Rig {...p} plan={plan} />
     </group>
   );
 }
 
-/* ===== Kamera: bingkai per peran, orbit, ikuti avatar, dan penerbangan ala kamera udara ===== */
-function fitPose(box: Box2, y0: number, aspect: number, fov: number) {
+/** Alas diorama: lempeng batu gelap berlis emas di bawah gedung. */
+function Plinth({ plan, night }: { plan: FloorPlan; night: boolean }) {
+  const w = plan.W * 2 + 1.4, d = plan.H + BACK_H + 1.4;
+  return (
+    <group position={[0, 0, (plan.H - BACK_H) / 2]}>
+      <mesh position={[0, -0.42, 0]} receiveShadow><boxGeometry args={[w, 0.7, d]} /><meshStandardMaterial color={night ? "#1a0d14" : "#2a1620"} roughness={0.4} metalness={0.2} /></mesh>
+      <mesh position={[0, -0.045, 0]}><boxGeometry args={[w + 0.08, 0.05, d + 0.08]} /><meshStandardMaterial color="#d4a857" metalness={1} roughness={0.3} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.72, 0]}><circleGeometry args={[Math.max(w, d) * 0.85, 48]} /><meshBasicMaterial color="#000" transparent opacity={0.25} depthWrite={false} /></mesh>
+    </group>
+  );
+}
+
+/** Area klik tak terlihat di tiap benda fitur + cincin emas saat disorot. */
+function SpotHits({ plan, viewer, onSpot }: { plan: FloorPlan; viewer: string; onSpot?: (s: Spot) => void }) {
+  const [hover, setHover] = useState<string | null>(null);
+  const ring = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => { if (ring.current) { const s = 1 + Math.sin(clock.elapsedTime * 5) * 0.06; ring.current.scale.set(s, s, s); } });
+  if (!onSpot) return null;
+  const list = plan.spots.filter((s) => !(viewer === "guest" && s.staffOnly) && s.area !== "meja" && s.area !== "kantor");
+  const h = list.find((s) => s.id === hover);
+  return (
+    <group>
+      {list.map((s) => (
+        <mesh key={s.id} position={[s.x, Math.max(0.8, s.y / 2), s.z]} visible={false}
+          onClick={(e) => { e.stopPropagation(); onSpot(s); }}
+          onPointerOver={(e) => { e.stopPropagation(); setHover(s.id); document.body.style.cursor = "pointer"; }}
+          onPointerOut={() => { setHover(null); document.body.style.cursor = ""; }}>
+          <boxGeometry args={[1.25, Math.max(1.6, s.y), 1.25]} />
+        </mesh>
+      ))}
+      {h && <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[h.x, 0.03, h.z]}><ringGeometry args={[0.62, 0.72, 48]} /><meshBasicMaterial color="#f2cf7a" transparent opacity={0.9} toneMapped={false} depthWrite={false} /></mesh>}
+    </group>
+  );
+}
+
+/* ===== Kamera ===== */
+function fitPose(box: Box2, aspect: number, fov: number) {
   const portrait = aspect < 0.95;
   const cx = (box.x0 + box.x1) / 2, cz = (box.z0 + box.z1) / 2;
-  const wide = portrait ? box.z1 - box.z0 : box.x1 - box.x0; // lebar di layar
-  const deep = portrait ? box.x1 - box.x0 : box.z1 - box.z0; // kedalaman di layar
-  const elev = THREE.MathUtils.degToRad(portrait ? 62 : 54);
+  const wide = portrait ? box.z1 - box.z0 : box.x1 - box.x0;
+  const deep = portrait ? box.x1 - box.x0 : box.z1 - box.z0;
+  const elev = THREE.MathUtils.degToRad(portrait ? 60 : 50);
   const t = Math.tan(THREE.MathUtils.degToRad(fov / 2));
   const needV = (deep * Math.sin(elev) + 2.6 * Math.cos(elev)) / (2 * t);
   const needH = wide / (2 * t * aspect);
-  const dist = Math.max(needV, needH) * (portrait ? 1.28 : 1.14) + 2.5;
-  const dir = portrait ? new THREE.Vector3(Math.cos(elev), Math.sin(elev), 0) : new THREE.Vector3(0, Math.sin(elev), Math.cos(elev));
-  const target = new THREE.Vector3(cx + (portrait ? 0.8 : 0), y0 + 0.6, cz + (portrait ? 0 : 0.9));
+  const dist = Math.max(needV, needH) * (portrait ? 1.22 : 1.1) + 2.5;
+  const dir = portrait ? new THREE.Vector3(Math.cos(elev), Math.sin(elev), Math.cos(elev) * 0.22).normalize() : new THREE.Vector3(0.12, Math.sin(elev), Math.cos(elev)).normalize();
+  const target = new THREE.Vector3(cx, 0.4, cz + 0.4);
   return { pos: target.clone().add(dir.multiplyScalar(dist)), target };
 }
+const poseOf = (c: CamPose, aspect = 1.6) => {
+  const target = new THREE.Vector3(c[3], c[4], c[5]);
+  const pos = new THREE.Vector3(c[0], c[1], c[2]);
+  // layar potret (HP): mundurkan kamera agar objek tidak terpotong
+  if (aspect < 0.95) pos.sub(target).multiplyScalar(1 + Math.min(0.6, (0.95 - aspect) * 1.1)).add(target);
+  return { pos, target };
+};
 
-function Rig(p: WorldProps & { plan: FloorPlan; y0: number }) {
+/** Jalur terbang di atas atap: naik dari jalan depan rumah makan, melintas tinggi, turun di atas jalan menuju supermarket. */
+function tripPath(to: "market" | "inside") {
+  const R = [new THREE.Vector3(0, 12, 42), new THREE.Vector3(4, 22, 40), new THREE.Vector3(18, 48, 10), new THREE.Vector3(48, 58, -34), new THREE.Vector3(66, 32, -60), new THREE.Vector3(80, 9, -63), new THREE.Vector3(MARKET.x, 4.2, MARKET.z + 46)];
+  const L = [new THREE.Vector3(0, 3.6, 8), new THREE.Vector3(0, 4, 8), new THREE.Vector3(40, 0, -40), new THREE.Vector3(MARKET.x, 0, MARKET.z), new THREE.Vector3(MARKET.x, 4, MARKET.z + 10), new THREE.Vector3(MARKET.x, 6, MARKET.z + 18), new THREE.Vector3(MARKET.x, 6, MARKET.z + 18)];
+  if (to === "inside") {
+    R.reverse();
+    const B = [[MARKET.x - 30, 5, -62], [55, 4, -60], [30, 0, -20], [6, 2, 6], [0, 3.6, 8], [0, 3.6, 8], [0, 3.6, 8]];
+    return { pos: new THREE.CatmullRomCurve3(R, false, "centripetal"), look: new THREE.CatmullRomCurve3(B.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, "centripetal") };
+  }
+  return { pos: new THREE.CatmullRomCurve3(R, false, "centripetal"), look: new THREE.CatmullRomCurve3(L, false, "centripetal") };
+}
+
+function Rig(p: WorldProps & { plan: FloorPlan }) {
   const { camera, size } = useThree();
   const controls = useRef<any>(null);
-  const anim = useRef<{ from: THREE.Vector3; to: THREE.Vector3; ft: THREE.Vector3; tt: THREE.Vector3; t: number; d: number } | null>(null);
-  const fly = useRef<{ curve: THREE.CatmullRomCurve3; look: THREE.CatmullRomCurve3; t: number; d: number; to: Scene } | null>(null);
   const cam = camera as THREE.PerspectiveCamera;
+  const anim = useRef<{ curve: THREE.QuadraticBezierCurve3; ft: THREE.Vector3; tt: THREE.Vector3; t0: number; d: number } | null>(null);
+  const fly = useRef<{ pos: THREE.CatmullRomCurve3; look: THREE.CatmullRomCurve3; t0: number; d: number; to: Trip["to"] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const scene = p.scene ?? "inside";
+  const walk = p.walk ?? "off";
+  const mk = useMemo(() => marketLayout(p.ws.ingredients), [p.ws.ingredients]);
+  const focusKey = p.focus ? p.focus.id : "";
+  const mfKey = p.marketFocus ? JSON.stringify(p.marketFocus) : "";
 
   const goal = () => {
-    if (p.scene === "market") return { pos: new THREE.Vector3(MARKET.x, 13, MARKET.z + 33), target: new THREE.Vector3(MARKET.x, 0.5, MARKET.z - 3) };
-    if (p.scene === "city") return { pos: new THREE.Vector3(30, 30, 58), target: new THREE.Vector3(2, 4, 2) };
-    return fitPose(focusBox(p.plan, p.viewer), p.y0, size.width / Math.max(1, size.height), cam.fov);
+    const asp = size.width / Math.max(1, size.height);
+    const pose = (c: CamPose) => { const r = poseOf(c, asp); if (scene === "market") r.pos.z = Math.min(r.pos.z, MARKET.z + 17.2); return r; };
+    if (scene === "market") {
+      const f = p.marketFocus;
+      if (f?.kind === "product" && mk.products[f.id]) return pose(mk.products[f.id].cam);
+      if (f?.kind === "aisle" && mk.aisles[f.cat]) return pose(mk.aisles[f.cat]);
+      if (f?.kind === "cashier") return pose(mk.cashier);
+      return pose(mk.entrance);
+    }
+    if (p.focus) return pose(p.focus.cam);
+    return fitPose(focusBox(p.plan, p.viewer), size.width / Math.max(1, size.height), cam.fov);
   };
 
-  // pindah sudut pandang saat peran, lantai, adegan, atau ukuran layar berubah
   useEffect(() => {
-    if (p.walk || fly.current) return;
+    if (walk !== "off" || scene === "trip" || fly.current) return;
     const g = goal();
-    const tgt = controls.current?.target ?? new THREE.Vector3();
-    anim.current = { from: cam.position.clone(), to: g.pos, ft: tgt.clone(), tt: g.target, t: 0, d: 0.9 };
+    const from = cam.position.clone();
+    const ft = controls.current?.target?.clone() ?? g.target.clone();
+    const dist = from.distanceTo(g.pos);
+    const mid = from.clone().lerp(g.pos, 0.5);
+    mid.y += Math.min(4, dist * 0.18);
+    const instant = scene === "market" && !p.marketFocus && dist > 40;
+    if (instant) { cam.position.copy(g.pos); controls.current?.target.copy(g.target); controls.current?.update(); return; }
+    anim.current = { curve: new THREE.QuadraticBezierCurve3(from, mid, g.pos), ft, tt: g.target, t0: performance.now(), d: THREE.MathUtils.clamp(dist / 14, 0.9, 1.9) };
+    setBusy(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.viewer, p.floorId, p.scene, p.walk, size.width, size.height, p.plan]);
+  }, [p.viewer, p.floorId, scene, walk, size.width, size.height, p.plan, focusKey, mfKey]);
 
-  // mulai terbang
   useEffect(() => {
-    if (!p.flight) return;
-    const start = cam.position.clone();
-    const home = new THREE.Vector3(0, 6, 30), mk = new THREE.Vector3(MARKET.x, 9, MARKET.z + 40);
-    const mid = new THREE.Vector3(MARKET.x * 0.5, 95, MARKET.z * 0.5 + 30);
-    const toMarket = p.flight.to === "market";
-    const pts = toMarket
-      ? [start, new THREE.Vector3(start.x * 0.4, Math.max(start.y, 30) + 25, start.z + 10), mid, new THREE.Vector3(MARKET.x, 40, MARKET.z + 75), mk, new THREE.Vector3(MARKET.x, 13, MARKET.z + 33)]
-      : [start, new THREE.Vector3(MARKET.x, 40, MARKET.z + 60), mid, new THREE.Vector3(10, 45, 70), home, goalFor(p, size, cam).pos];
-    const looks = toMarket
-      ? [controls.current?.target?.clone() ?? new THREE.Vector3(), new THREE.Vector3(10, 0, -10), new THREE.Vector3(MARKET.x, 0, MARKET.z), new THREE.Vector3(MARKET.x, 6, MARKET.z), new THREE.Vector3(MARKET.x, 5, MARKET.z), new THREE.Vector3(MARKET.x, 0.5, MARKET.z - 3)]
-      : [new THREE.Vector3(MARKET.x, 2, MARKET.z), new THREE.Vector3(MARKET.x * 0.6, 0, MARKET.z * 0.6), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 4, 0), new THREE.Vector3(0, 3, 0), goalFor(p, size, cam).target];
-    fly.current = { curve: new THREE.CatmullRomCurve3(pts), look: new THREE.CatmullRomCurve3(looks), t: 0, d: 4.2, to: p.flight.to };
+    if (!p.trip) return;
+    const c = tripPath(p.trip.to);
+    fly.current = { ...c, t0: performance.now(), d: 6.2, to: p.trip.to };
+    cam.position.copy(c.pos.getPoint(0)); cam.lookAt(c.look.getPoint(0));
     anim.current = null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.flight?.key]);
+  }, [p.trip?.key]);
 
-  useFrame((_, dt) => {
-    const d = Math.min(dt, 0.05);
+  // saat fokus: lensa lebih lebar & komposisi digeser ke kanan (kartu fitur ada di kiri bawah)
+  const wantFov = walk === "tps" ? 58 : walk === "fps" ? 66 : p.focus ? 50 : scene === "market" ? 52 : 40;
+  useEffect(() => {
+    if (p.focus && size.width >= 768) cam.setViewOffset(size.width, size.height, -size.width * 0.13, size.height * 0.03, size.width, size.height);
+    else cam.clearViewOffset();
+    cam.updateProjectionMatrix();
+    return () => { cam.clearViewOffset(); cam.updateProjectionMatrix(); };
+  }, [focusKey, size.width, size.height, cam]);
+  useFrame(() => {
+    const now = performance.now();
+    if (!fly.current && Math.abs(cam.fov - wantFov) > 0.05) { cam.fov += (wantFov - cam.fov) * 0.08; cam.updateProjectionMatrix(); }
     if (fly.current) {
       const f = fly.current;
-      f.t = Math.min(1, f.t + d / f.d);
-      const e = f.t * f.t * (3 - 2 * f.t);
-      cam.position.copy(f.curve.getPoint(e));
-      const lk = f.look.getPoint(Math.min(1, e + 0.02));
-      cam.lookAt(lk);
-      cam.fov = 40 + Math.sin(f.t * Math.PI) * 14; cam.updateProjectionMatrix();
-      controls.current?.target.copy(lk);
-      if (f.t >= 1) { fly.current = null; cam.fov = 40; cam.updateProjectionMatrix(); p.onFlightDone?.(f.to); }
+      const t = Math.min(1, (now - f.t0) / (f.d * 1000));
+      const e = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+      cam.position.copy(f.pos.getPoint(e));
+      cam.lookAt(f.look.getPoint(Math.min(1, e + 0.015)));
+      cam.fov = 40 + Math.sin(t * Math.PI) * 16; cam.updateProjectionMatrix();
+      if (t >= 1) { fly.current = null; cam.fov = 40; cam.updateProjectionMatrix(); p.onTripDone?.(f.to); }
       return;
     }
     if (anim.current) {
       const a = anim.current;
-      a.t = Math.min(1, a.t + d / a.d);
-      const e = 1 - Math.pow(1 - a.t, 3);
-      cam.position.lerpVectors(a.from, a.to, e);
+      const k = Math.min(1, (now - a.t0) / (a.d * 1000));
+      const e = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
+      cam.position.copy(a.curve.getPoint(e));
       const t = new THREE.Vector3().lerpVectors(a.ft, a.tt, e);
       if (controls.current) { controls.current.target.copy(t); controls.current.update(); } else cam.lookAt(t);
-      if (a.t >= 1) anim.current = null;
-    } else if (p.autoRotate && controls.current) controls.current.update();
+      if (k >= 1) { anim.current = null; setBusy(false); }
+    }
   });
 
-  if (p.walk) return null;
-  return <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.12} autoRotate={p.autoRotate} autoRotateSpeed={0.35}
-    minDistance={6} maxDistance={p.scene === "inside" ? 70 : p.scene === "market" ? 48 : 160} maxPolarAngle={Math.PI * 0.46} minPolarAngle={0.15} enabled={!p.flight} />;
-}
-function goalFor(p: WorldProps & { plan: FloorPlan; y0: number }, size: { width: number; height: number }, cam: THREE.PerspectiveCamera) {
-  return fitPose(focusBox(p.plan, p.viewer), p.y0, size.width / Math.max(1, size.height), cam.fov);
+  if (walk !== "off" || scene === "trip") return null;
+  const focus = !!p.focus || (scene === "market");
+  return <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.1} autoRotate={p.autoRotate && !busy} autoRotateSpeed={0.35} enabled={!busy} enablePan={!focus}
+    minDistance={focus ? 1.2 : 6} maxDistance={focus ? (scene === "market" ? 14 : 9) : 70} maxPolarAngle={focus ? Math.PI * 0.52 : Math.PI * 0.45} minPolarAngle={focus ? 0.35 : 0.15} />;
 }
 
-/* ===== Mode jalan ===== */
-const ROLE_COLOR: Record<string, string> = { owner: "#7a2f72", deputy: "#b8456b", cashier: "#2d5b86", chef: "#f4f1ea", waiter: "#a8792e", guest: "#b0392a" };
-
-function Walker({ plan, viewer, y0, input, onNear }: { plan: FloorPlan; viewer: string; y0: number; input?: MutableRefObject<{ x: number; y: number }>; onNear?: (n: Near) => void }) {
-  const me = useRef<THREE.Group>(null);
-  const body = useRef<THREE.Group>(null);
-  const { camera } = useThree();
+/* ===== Mode jalan: orang ketiga (TPS) & orang pertama (FPS) dengan karakter maid ===== */
+function Walker({ plan, viewer, mode, input, onNear, xmas }: { plan: FloorPlan; viewer: string; mode: WalkMode; input?: MutableRefObject<{ x: number; y: number }>; onNear?: (n: Near) => void; xmas: boolean }) {
+  const me = useRef<ChibiHandle>(null);
+  const { camera, gl } = useThree();
   const keys = useRef<Record<string, boolean>>({});
   const near = useRef<string>("");
   const walls = useMemo(() => colliders(plan).concat(viewer === "guest" ? plan.rooms.filter((r) => r.staffOnly).map((r) => ({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 })) : []), [plan, viewer]);
-  const start = useMemo(() => (plan.level === 1 ? new THREE.Vector3(0, 0, 6.6) : new THREE.Vector3(4.75, 0, -4.4)), [plan.level]);
+  const camWalls = useMemo(() => walls.filter((b) => b.x1 - b.x0 < 0.5 || b.z1 - b.z0 < 0.5), [walls]);
+  const start = useMemo(() => (plan.level === 1 ? new THREE.Vector3(0, 0, Math.max(1.5, plan.H - 3.2)) : new THREE.Vector3(4.75, 0, -4.2)), [plan.level, plan.H]);
   const pos = useRef(start.clone());
   const vel = useRef(new THREE.Vector3());
-  useEffect(() => { pos.current.copy(start); }, [start]);
+  const yaw = useRef(plan.level === 1 ? 0 : Math.PI);
+  const pitch = useRef(-0.18);
+  const phase = useRef(0);
+  const facing = useRef(yaw.current + Math.PI);
+  useEffect(() => { pos.current.copy(start); yaw.current = plan.level === 1 ? 0 : Math.PI; }, [start, plan.level]);
   useEffect(() => {
-    const dn = (e: KeyboardEvent) => { if ((e.target as HTMLElement)?.closest?.("input,textarea,select")) return; keys.current[e.key.toLowerCase()] = true; if (e.key.startsWith("Arrow")) e.preventDefault(); };
+    const dn = (e: KeyboardEvent) => { if ((e.target as HTMLElement)?.closest?.("input,textarea,select")) return; keys.current[e.key.toLowerCase()] = true; if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault(); };
     const up = (e: KeyboardEvent) => { keys.current[e.key.toLowerCase()] = false; };
+    const el = gl.domElement;
+    let drag: { x: number; y: number; id: number } | null = null;
+    const pd = (e: PointerEvent) => { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; };
+    const pm = (e: PointerEvent) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const k = e.pointerType === "touch" ? 0.0065 : 0.0045;
+      yaw.current -= (e.clientX - drag.x) * k;
+      pitch.current = THREE.MathUtils.clamp(pitch.current - (e.clientY - drag.y) * k, -0.75, 0.55);
+      drag.x = e.clientX; drag.y = e.clientY;
+    };
+    const pu = () => { drag = null; };
     window.addEventListener("keydown", dn); window.addEventListener("keyup", up);
-    return () => { window.removeEventListener("keydown", dn); window.removeEventListener("keyup", up); onNear?.(null); };
+    el.addEventListener("pointerdown", pd); window.addEventListener("pointermove", pm); window.addEventListener("pointerup", pu); window.addEventListener("pointercancel", pu);
+    el.style.touchAction = "none";
+    return () => {
+      window.removeEventListener("keydown", dn); window.removeEventListener("keyup", up);
+      el.removeEventListener("pointerdown", pd); window.removeEventListener("pointermove", pm); window.removeEventListener("pointerup", pu); window.removeEventListener("pointercancel", pu);
+      el.style.touchAction = ""; onNear?.(null);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const hit = (x: number, z: number) => {
-    const r = 0.28;
-    if (x < -W + r || x > W - r || z < -H + r || z > H - 0.3) return true;
-    return walls.some((b) => x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1);
+  }, [gl]);
+  const hit = (x: number, z: number, list: Box2[] = walls, r = 0.26) => {
+    if (x < -HALF_W + r || x > HALF_W - r || z < -BACK_H + r || z > plan.H - 0.3) return true;
+    return list.some((b) => x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1);
   };
-  useFrame(({ clock }, dt) => {
+  const tmp = useMemo(() => ({ t: new THREE.Vector3(), c: new THREE.Vector3(), dir: new THREE.Vector3() }), []);
+  useFrame((_, dt) => {
     const d = Math.min(dt, 0.05);
     const k = keys.current;
     let ix = (k["d"] || k["arrowright"] ? 1 : 0) - (k["a"] || k["arrowleft"] ? 1 : 0);
-    let iz = (k["s"] || k["arrowdown"] ? 1 : 0) - (k["w"] || k["arrowup"] ? 1 : 0);
-    if (input?.current && (input.current.x || input.current.y)) { ix = input.current.x; iz = input.current.y; }
+    let iz = (k["w"] || k["arrowup"] ? 1 : 0) - (k["s"] || k["arrowdown"] ? 1 : 0);
+    if (input?.current && (input.current.x || input.current.y)) { ix = input.current.x; iz = -input.current.y; }
     const len = Math.hypot(ix, iz);
-    const speed = k["shift"] ? 5.2 : 3.4;
-    const want = len > 0.05 ? new THREE.Vector3(ix / Math.max(1, len), 0, iz / Math.max(1, len)).multiplyScalar(speed) : new THREE.Vector3();
-    vel.current.lerp(want, 1 - Math.exp(-d * 12));
+    const sy = Math.sin(yaw.current), cy = Math.cos(yaw.current);
+    // maju = arah pandang kamera
+    const fx = -sy, fz = -cy, rx = cy, rz = -sy;
+    const speed = k["shift"] ? 4.4 : 2.7;
+    const want = len > 0.05 ? new THREE.Vector3((fx * iz + rx * ix) / Math.max(1, len), 0, (fz * iz + rz * ix) / Math.max(1, len)).multiplyScalar(speed) : new THREE.Vector3();
+    vel.current.lerp(want, 1 - Math.exp(-d * 10));
     const nx = pos.current.x + vel.current.x * d, nz = pos.current.z + vel.current.z * d;
     if (!hit(nx, pos.current.z)) pos.current.x = nx;
     if (!hit(pos.current.x, nz)) pos.current.z = nz;
-    const moving = vel.current.lengthSq() > 0.2;
-    if (me.current) {
-      me.current.position.set(pos.current.x, 0, pos.current.z);
-      if (moving) me.current.rotation.y = THREE.MathUtils.lerp(me.current.rotation.y, Math.atan2(vel.current.x, vel.current.z), 0.25);
+    const sp = vel.current.length();
+    const moving = sp > 0.25;
+    phase.current += d * sp * 3.2;
+    if (moving) facing.current = Math.atan2(vel.current.x, vel.current.z);
+    const g = me.current?.group;
+    if (g) {
+      g.position.set(pos.current.x, 0, pos.current.z);
+      let dy = facing.current - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      g.rotation.y += dy * Math.min(1, d * 12);
+      g.visible = mode === "tps";
+      me.current!.setPose(Math.min(1, sp / 2.2), phase.current);
     }
-    if (body.current) body.current.position.y = moving ? Math.abs(Math.sin(clock.elapsedTime * 9)) * 0.06 : 0;
-    // kamera ikut dari depan-atas (sudut tetap supaya tidak pusing)
-    const cp = new THREE.Vector3(pos.current.x, y0 + 9, pos.current.z + 5.6);
-    camera.position.lerp(cp, 1 - Math.exp(-d * 5));
-    camera.lookAt(pos.current.x, y0 + 0.6, pos.current.z - 1.2);
-    // benda terdekat
+    const cp = Math.cos(pitch.current);
+    tmp.dir.set(-sy * cp, Math.sin(pitch.current), -cy * cp);
+    if (mode === "fps") {
+      tmp.c.set(pos.current.x, 1.32 + (moving ? Math.abs(Math.sin(phase.current)) * 0.03 : 0), pos.current.z);
+      camera.position.lerp(tmp.c, 1 - Math.exp(-d * 20));
+      tmp.t.copy(camera.position).add(tmp.dir);
+      camera.lookAt(tmp.t);
+    } else {
+      tmp.t.set(pos.current.x, 1.0, pos.current.z);
+      let dist = 3.3;
+      // tabrakan kamera dengan dinding: tarik mendekat bila terhalang
+      for (let s = 0.3; s <= dist; s += 0.1) { const x = tmp.t.x - tmp.dir.x * s, z = tmp.t.z - tmp.dir.z * s; if (hit(x, z, camWalls, 0.12)) { dist = Math.max(0.35, s - 0.15); break; } }
+      tmp.c.copy(tmp.t).addScaledVector(tmp.dir, -dist);
+      // makin dekat (terhalang dinding) makin tinggi, supaya kepala tidak memenuhi layar
+      tmp.c.y = THREE.MathUtils.clamp(tmp.c.y + 0.55 + Math.max(0, 2.2 - dist) * 0.45, 0.4, STOREY - 0.25);
+      camera.position.lerp(tmp.c, 1 - Math.exp(-d * 14));
+      camera.lookAt(tmp.t.x + tmp.dir.x * 0.6, tmp.t.y + 0.1, tmp.t.z + tmp.dir.z * 0.6);
+    }
     let best: Near = null, bd = 1.9;
     for (const s of plan.spots) { if (viewer === "guest" && s.staffOnly) continue; const dd = Math.hypot(s.x - pos.current.x, s.z - pos.current.z); if (dd < bd) { bd = dd; best = { kind: "spot", spot: s }; } }
-    for (const t of plan.tables) { const dd = Math.hypot(t.x - pos.current.x, t.z - pos.current.z) - t.r; if (dd < Math.min(bd, 1.1)) { bd = dd; best = { kind: "table", table: t }; } }
+    for (const t of plan.tables) { const dd = Math.hypot(t.x - pos.current.x, t.z - pos.current.z) - t.r - 0.6; if (dd < Math.min(bd, 0.9)) { bd = dd; best = { kind: "table", table: t }; } }
     const id = best ? (best.kind === "spot" ? best.spot.id : best.table.table.id) : "";
     if (id !== near.current) { near.current = id; onNear?.(best); }
   });
-  const c = ROLE_COLOR[viewer] || ROLE_COLOR.owner;
-  return (
-    <group ref={me}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} material={mat("#000000", { opacity: 0.18 })}><circleGeometry args={[0.38, 20]} /></mesh>
-      <group ref={body}>
-        <mesh position={[0, 0.85, 0]} material={mat(c)} castShadow><capsuleGeometry args={[0.24, 0.7, 4, 10]} /></mesh>
-        {viewer === "chef" && <B p={[0, 0.5, 0.2]} s={[0.36, 0.6, 0.06]} c="#ffffff" />}
-        {viewer === "waiter" && <B p={[0, 0.4, 0.2]} s={[0.38, 0.45, 0.06]} c="#1b1e1a" />}
-        <Ball p={[0, 1.55, 0]} r={0.2} c="#c69a74" />
-        {viewer === "chef" && <mesh position={[0, 1.8, 0]} material={mat("#ffffff")}><cylinderGeometry args={[0.18, 0.15, 0.24, 14]} /></mesh>}
-        <Ball p={[0.08, 1.58, 0.18]} r={0.03} c="#1b1e1a" />
-        <Ball p={[-0.08, 1.58, 0.18]} r={0.03} c="#1b1e1a" />
-      </group>
-    </group>
-  );
+  const look = useMemo(() => lookFor("maid", 1, xmas), [xmas]);
+  return <Chibi ref={me} look={look} p={[start.x, 0, start.z]} s={1.08} auto="none" />;
 }
 
-/* ===== Label: titik fitur, meja, ruang khusus staf, harga di rak supermarket ===== */
+/* ===== Label: fitur, meja, ruang staf, harga rak supermarket ===== */
 function useAnchors(p: WorldProps): Anchor[] {
   const floor = p.ws.floors.find((f) => f.id === p.floorId) || p.ws.floors[0];
   const plan = useMemo(() => planFor(floor, p.ws.tables.filter((t) => t.floorId === floor.id)), [floor, p.ws.tables]);
-  const y0 = baseOf(floor.level) * STOREY;
+  const mk = useMemo(() => marketLayout(p.ws.ingredients), [p.ws.ingredients]);
   const guest = p.viewer === "guest";
-  if (p.scene === "market") {
-    return p.ws.ingredients.map((it, i, all) => {
-      const cats = ["Protein", "Sayur & buah", "Bumbu & rempah", "Bahan pokok", "Minuman", "Kemasan"].filter((c) => all.some((x) => x.category === c));
-      const k = cats.indexOf(it.category);
-      const items = all.filter((x) => x.category === it.category);
-      const j = items.indexOf(it);
-      const ax = MARKET.x - 20 + k * (40 / Math.max(1, cats.length - 1)) + 0.95;
-      const az = MARKET.z - 2 + (items.length === 1 ? 0 : -7.5 + (j * 15) / Math.max(1, items.length - 1));
+  const scene = p.scene ?? "inside";
+  if (scene === "market") {
+    return p.ws.ingredients.filter((it) => mk.products[it.id]).map((it) => {
+      const a = mk.products[it.id];
       const s = ingredientState(it);
       const n = p.cart?.[it.id];
-      return { id: "m" + it.id, x: ax, y: 2.75, z: az, node: (
-        <button type="button" onClick={() => p.onPickProduct?.(it)} className="w-max rounded-md border border-black/10 bg-white/95 px-2 py-1 text-left text-[12px] leading-tight text-ink shadow-md transition-transform hover:scale-105 focus-visible:scale-105">
-          <span className="block font-semibold">{it.name}{n ? <span className="ml-1.5 rounded-full bg-forest px-1.5 text-[10px] text-white">{n}</span> : null}</span>
-          <span className="block text-[11px] text-ink-2">{it.pack.label} · Rp {it.pack.price.toLocaleString("id-ID")}</span>
-          {s !== "ok" && <span className="block text-[10px] font-semibold text-bad">Stok rumah makan {s === "low" ? "menipis" : s === "empty" ? "habis" : "di bawah aman"}</span>}
+      return { id: "m" + it.id, x: a.x, y: a.y, z: a.z, node: (
+        <button type="button" onClick={() => p.onPickProduct?.(it)} className="group w-max rounded-lg border border-[#d9c6b0] bg-[#fffcf7]/95 px-2.5 py-1.5 text-left text-[12px] leading-tight text-ink shadow-[0_6px_18px_-8px_rgba(34,17,26,.5)] transition-transform hover:scale-105 focus-visible:scale-105">
+          <span className="flex items-center gap-1.5 font-semibold">{it.name}{n ? <span className="rounded-full bg-forest px-1.5 text-[10px] text-white">{n}</span> : null}</span>
+          <span className="block text-[11px] text-ink-2">{it.pack.label} · <b className="text-forest">Rp {it.pack.price.toLocaleString("id-ID")}</b></span>
+          {s !== "ok" && <span className="mt-0.5 block text-[10px] font-semibold text-chili">Stok {s === "low" ? "menipis" : s === "empty" ? "habis" : "di bawah aman"}</span>}
         </button>) };
     });
   }
-  if (p.scene !== "inside") return [];
+  if (scene !== "inside" || p.focus) return [];
   const out: Anchor[] = [];
-  if (guest) plan.rooms.filter((r) => r.staffOnly).forEach((r) => out.push({ id: "cap" + r.id, x: (r.x0 + r.x1) / 2, y: y0 + 2.9, z: (r.z0 + r.z1) / 2, node: <span className="pointer-events-none block rounded-full bg-ink/80 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-white/90">{r.name} · khusus staf</span> }));
+  if (guest) plan.rooms.filter((r) => r.staffOnly).forEach((r) => out.push({ id: "cap" + r.id, x: (r.x0 + r.x1) / 2, y: 3.1, z: (r.z0 + r.z1) / 2, node: <span className="pointer-events-none block rounded-full bg-[#22111a]/85 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-[#f6e7bf]">{r.name} · khusus staf</span> }));
   plan.tables.forEach((pt) => {
     const st = tableState(p.ws, pt.table);
     const chosen = p.pickTable === pt.table.id;
     const canPick = !!p.onTable && (!guest || st === "free" || chosen);
-    const dot = chosen ? "#a8792e" : guest ? (st === "free" ? "#2f6b3f" : "#9a9387") : TABLE_DOT[st];
+    const dot = chosen ? "#d4a857" : guest ? (st === "free" ? "#2f8a5a" : "#9a9387") : TABLE_DOT[st];
     const bill = !guest ? openBillOfTable(p.ws, pt.table.id) : null;
-    out.push({ id: "t" + pt.table.id, x: pt.x, y: y0 + 1.35, z: pt.z, z2: 2, node: (
+    out.push({ id: "t" + pt.table.id, x: pt.x, y: 1.45, z: pt.z, z2: 2, node: (
       <button type="button" onClick={() => canPick && p.onTable?.(pt)} disabled={!canPick}
         aria-label={`Meja ${pt.table.code}, ${pt.seats} kursi, ${guest ? (st === "free" ? "kosong" : "terisi") : TABLE_STATE_LABEL[st]}`}
-        className={"flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-sm transition-transform hover:scale-110 disabled:cursor-default disabled:hover:scale-100 " + (chosen ? "border-brass bg-brass text-white" : "border-black/10 bg-white/95 text-ink")}>
-        <span className="size-2 rounded-full" style={{ background: chosen ? "#fff" : dot }} />{pt.table.code}{bill?.guestName ? <span className="font-normal text-ink-3">· {bill.guestName.split(" ")[0]}</span> : null}
+        className={"flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-sm transition-transform hover:scale-110 disabled:cursor-default disabled:hover:scale-100 " + (chosen ? "border-[#c09248] bg-brass text-[#2a180c]" : "border-white/15 bg-[#22111a]/85 text-[#fbf1e2]")}>
+        <span className="size-2 rounded-full" style={{ background: chosen ? "#2a180c" : dot }} />{pt.table.code}{bill?.guestName ? <span className="font-normal text-[#fbf1e2]/65">· {bill.guestName.split(" ")[0]}</span> : null}
       </button>) });
   });
-  plan.spots.filter((s) => !(guest && s.staffOnly)).forEach((s) => {
+  plan.spots.filter((s) => !(guest && s.staffOnly) && s.area !== "meja" && !s.sub).forEach((s) => {
     const b = p.badges?.[s.area];
-    out.push({ id: "s" + s.id, x: s.x, y: y0 + s.y + 0.4, z: s.z, z2: 3, node: (
+    out.push({ id: "s" + s.id, x: s.x, y: s.y + 0.45, z: s.z, z2: 3, node: (
       <button type="button" onClick={() => p.onSpot?.(s)} disabled={!p.onSpot} title={s.desc}
-        className="flex items-center gap-1.5 rounded-full bg-forest-ink/92 py-1 pr-2.5 pl-2 text-[12px] font-semibold whitespace-nowrap text-white shadow-md ring-1 ring-white/15 transition-transform hover:scale-105 focus-visible:scale-105 disabled:cursor-default">
-        <span className="size-1.5 rounded-full bg-brass-2" />{s.label}
-        {!!b && <span className="grid min-w-[18px] place-items-center rounded-full bg-chili px-1 text-[10px] leading-[18px]">{b}</span>}
+        className="flex items-center gap-1.5 rounded-full border border-[#d4a857]/50 bg-[linear-gradient(135deg,#2a1320,#4a1a2c)] py-1 pr-2.5 pl-1.5 text-[12px] font-medium whitespace-nowrap text-[#fbf1e2] shadow-[0_8px_20px_-8px_rgba(0,0,0,.6)] transition-transform hover:scale-105 focus-visible:scale-105 disabled:cursor-default">
+        <span className="grid size-4 place-items-center rounded-full bg-[linear-gradient(135deg,#f6e7bf,#c09248)]"><span className="size-1.5 rounded-full bg-[#4a0f24]" /></span>{s.label}
+        {!!b && <span className="grid min-w-[18px] place-items-center rounded-full bg-chili px-1 text-[10px] leading-[18px] font-bold text-white">{b}</span>}
       </button>) });
   });
   return out;
 }
+
+export { BACK };

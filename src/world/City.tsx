@@ -5,7 +5,9 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { B, C, mat } from "./parts";
 import { useCanvasTex, SERIF, SANS } from "./tex";
 import { STOREY } from "./layout";
-import { StreetLamps, StringLights, Wreath, XmasTree, PASTEL } from "./decor";
+import { StreetLamps, StringLights, Wreath, XmasTree } from "./decor";
+import { Stroll } from "./MarketInside";
+import { lookFor } from "./chibi";
 
 /* Kota di sekitar rumah makan. Semua yang berulang memakai InstancedMesh: ratusan benda, belasan draw call. */
 export const MARKET = { x: 92, z: -96 }; // pusat supermarket
@@ -13,82 +15,108 @@ const ROAD_Z = 16, ROAD2_Z = -60, ROAD_X = 44;
 
 function rng(seed: number) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
 
-export function City({ quality, marketShell = true, night = false, xmas = false }: { floors: number; name: string; quality: "low" | "high"; marketShell?: boolean; night?: boolean; xmas?: boolean }) {
-  const lamps = useMemo(() => { const o: [number, number][] = []; for (let x = -150; x <= 150; x += 18) { o.push([x + 3, ROAD_Z - 4.6], [x + 12, ROAD_Z + 4.6], [x + 6, ROAD2_Z + 4.6]); } return o; }, []);
+export function City({ quality, night = false, xmas = false }: { floors: number; name: string; quality: "low" | "high"; night?: boolean; xmas?: boolean }) {
+  const lamps = useMemo(() => { const o: [number, number][] = []; for (let x = -260; x <= 260; x += 18) { o.push([x + 3, ROAD_Z - 4.6], [x + 12, ROAD_Z + 4.6], [x + 6, ROAD2_Z + 4.6]); } for (let z = -260; z <= 120; z += 18) o.push([ROAD_X - 4.6, z]); return o; }, []);
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow material={mat(xmas ? "#f1f5fa" : night ? "#56607a" : "#bfe0b4")}><planeGeometry args={[420, 420]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow material={mat(xmas ? "#eef2f6" : night ? "#3b3442" : "#d8cfc0")}><planeGeometry args={[2400, 2400]} /></mesh>
       <Roads xmas={xmas} />
       <Blocks quality={quality} night={night} xmas={xmas} />
       <Trees xmas={xmas} />
       <StreetLamps pts={lamps} night={night} />
       <Cars count={quality === "high" ? 26 : 14} />
-      <Walkers count={quality === "high" ? 26 : 12} />
-      {marketShell && <Market />}
+      <Walkers count={quality === "high" ? 10 : 5} xmas={xmas} />
+      <Market />
     </group>
   );
 }
 
 function Roads({ xmas }: { xmas: boolean }) {
-  const walk = xmas ? "#e6ebf1" : "#efc9cf";
-  const dash = useMemo(() => Array.from({ length: 40 }, (_, i) => -200 + i * 10), []);
+  const walk = xmas ? "#e6ebf1" : "#cdbfae";
+  const dash = useMemo(() => Array.from({ length: 70 }, (_, i) => -350 + i * 10), []);
   return (
     <group>
       {/* jalan depan, jalan belakang, jalan melintang */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, ROAD_Z]} material={mat("#45474a", { rough: 0.95 })}><planeGeometry args={[420, 8]} /></mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, ROAD2_Z]} material={mat("#45474a", { rough: 0.95 })}><planeGeometry args={[420, 8]} /></mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[ROAD_X, 0.002, -60]} material={mat("#45474a", { rough: 0.95 })}><planeGeometry args={[8, 420]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, ROAD_Z]} material={mat("#45474a", { rough: 0.95 })}><planeGeometry args={[1400, 8]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, ROAD2_Z]} material={mat("#45474a", { rough: 0.95 })}><planeGeometry args={[1400, 8]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[ROAD_X, 0.002, -60]} material={mat("#45474a", { rough: 0.95 })}><planeGeometry args={[8, 1400]} /></mesh>
       {dash.map((x) => <mesh key={x} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.01, ROAD_Z]} material={mat("#efe9d8")}><planeGeometry args={[3, 0.18]} /></mesh>)}
       {dash.map((x) => <mesh key={"b" + x} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.01, ROAD2_Z]} material={mat("#efe9d8")}><planeGeometry args={[3, 0.18]} /></mesh>)}
       {/* trotoar */}
-      <B p={[0, 0, ROAD_Z - 5.75]} s={[420, 0.14, 3.5]} c={walk} cast={false} />
-      <B p={[0, 0, ROAD_Z + 5.75]} s={[420, 0.14, 3.5]} c={walk} cast={false} />
-      <B p={[0, 0, ROAD2_Z - 5.75]} s={[420, 0.14, 3.5]} c={walk} cast={false} />
-      <B p={[0, 0, ROAD2_Z + 5.75]} s={[420, 0.14, 3.5]} c={walk} cast={false} />
+      <B p={[0, 0, ROAD_Z - 5.75]} s={[1400, 0.14, 3.5]} c={walk} cast={false} />
+      <B p={[0, 0, ROAD_Z + 5.75]} s={[1400, 0.14, 3.5]} c={walk} cast={false} />
+      <B p={[0, 0, ROAD2_Z - 5.75]} s={[1400, 0.14, 3.5]} c={walk} cast={false} />
+      <B p={[0, 0, ROAD2_Z + 5.75]} s={[1400, 0.14, 3.5]} c={walk} cast={false} />
       {/* zebra cross di depan rumah makan */}
       {Array.from({ length: 8 }).map((_, i) => <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[-3.5 + i, 0.012, ROAD_Z]} material={mat("#f3efe4")}><planeGeometry args={[0.5, 7]} /></mesh>)}
     </group>
   );
 }
 
-/** Gedung rumah makan: tinggi mengikuti jumlah lantai (maks 5 divisualkan). */
+/** Gedung rumah makan: fasad brasserie bordeaux-hitam berlis emas, kanopi bergaris, tinggi mengikuti jumlah lantai (maks 5). */
 export function Building({ floors, name, base, night = false, xmas = false }: { floors: number; name: string; base?: boolean; night?: boolean; xmas?: boolean }) {
   const n = Math.max(1, Math.min(5, floors));
   const sign = useCanvasTex(1024, 160, (g) => {
-    const gr = g.createLinearGradient(0, 0, 1024, 0); gr.addColorStop(0, "#5b2a5e"); gr.addColorStop(0.5, "#8a3b6e"); gr.addColorStop(1, "#5b2a5e");
-    g.fillStyle = gr; g.fillRect(0, 0, 1024, 160);
-    g.strokeStyle = "#e8c06a"; g.lineWidth = 6; g.strokeRect(10, 10, 1004, 140);
-    g.fillStyle = "#f6dc9c"; g.font = `600 78px ${SERIF}`; g.textAlign = "center"; g.textBaseline = "middle";
-    let s = 78; while (g.measureText(name).width > 940 && s > 30) { s -= 4; g.font = `600 ${s}px ${SERIF}`; }
+    g.fillStyle = "#160b11"; g.fillRect(0, 0, 1024, 160);
+    g.strokeStyle = "#d4a857"; g.lineWidth = 5; g.strokeRect(10, 10, 1004, 140);
+    g.fillStyle = "#f6e7bf"; g.font = `italic 600 78px ${SERIF}`; g.textAlign = "center"; g.textBaseline = "middle";
+    let s = 78; while (g.measureText(name).width > 940 && s > 30) { s -= 4; g.font = `italic 600 ${s}px ${SERIF}`; }
     g.fillText(name, 512, 84);
   }, [name]);
+  const stone = xmas ? "#efe9e2" : "#e9dcc8";
+  const win = night ? "#ffcf86" : "#2a2a34";
   return (
     <group>
       {Array.from({ length: n }).map((_, i) => (
         <group key={i} position={[0, i * STOREY, 0]}>
-          {i > 0 && <B p={[0, 0, 0]} s={[24.4, 0.3, 16.4]} c="#e7dfd0" />}
-          {/* fasad: dinding samping & belakang solid, depan kaca */}
-          <B p={[0, i === 0 ? 0 : 0.3, -8]} s={[24.2, STOREY - (i === 0 ? 0 : 0.3), 0.25]} c="#f7e4e9" />
-          <B p={[-12, i === 0 ? 0 : 0.3, 0]} s={[0.25, STOREY - (i === 0 ? 0 : 0.3), 16]} c="#f7e4e9" />
-          <B p={[12, i === 0 ? 0 : 0.3, 0]} s={[0.25, STOREY - (i === 0 ? 0 : 0.3), 16]} c="#f7e4e9" />
-          <B p={[0, i === 0 ? 0 : 0.3, 8]} s={[23.8, STOREY - 0.6, 0.1]} c={night ? "#ffd99a" : "#a9d6e6"} o={{ opacity: night ? 0.45 : 0.5, rough: 0.08, metal: 0.2, emissive: night ? "#a8722e" : undefined }} cast={false} />
-          {Array.from({ length: 7 }).map((_, k) => <B key={k} p={[-12 + k * 4, 0, 8.05]} s={[0.2, STOREY, 0.2]} c="#7b3f73" />)}
-          <B p={[0, STOREY - 0.3, 8.05]} s={[24.4, 0.3, 0.25]} c="#7b3f73" />
-          <B p={[0, STOREY - 0.36, 8.12]} s={[24.4, 0.06, 0.2]} c={PASTEL.gold} o={{ metal: 0.6, rough: 0.3 }} cast={false} />
+          <B p={[0, 0, -8]} s={[24.4, STOREY, 0.3]} c={stone} />
+          <B p={[-12.1, 0, 0]} s={[0.3, STOREY, 16.4]} c={stone} />
+          <B p={[12.1, 0, 0]} s={[0.3, STOREY, 16.4]} c={stone} />
+          {i === 0 ? (
+            <>
+              <B p={[0, 0, 8.05]} s={[24.4, 0.9, 0.3]} c="#2a0f1a" />
+              <B p={[0, 0.9, 8]} s={[23.6, 2.0, 0.08]} c={win} o={{ opacity: night ? 0.85 : 0.55, rough: 0.05, metal: 0.3, emissive: night ? "#a8622e" : undefined }} cast={false} />
+              {Array.from({ length: 9 }).map((_, k) => <B key={k} p={[-12 + k * 3, 0, 8.12]} s={[0.22, STOREY, 0.22]} c="#2a0f1a" />)}
+              <B p={[0, 2.9, 8.12]} s={[24.6, 0.5, 0.3]} c="#2a0f1a" />
+              <B p={[0, 2.88, 8.3]} s={[24.6, 0.05, 0.1]} c="#d4a857" o={{ metal: 0.9, rough: 0.3 }} cast={false} />
+            </>
+          ) : (
+            <>
+              <B p={[0, 0, 8.05]} s={[24.4, STOREY, 0.25]} c={stone} />
+              {Array.from({ length: 6 }).map((_, k) => (
+                <group key={k}>
+                  <B p={[-10 + k * 4, 0.7, 8.2]} s={[1.5, 2.0, 0.06]} c={win} o={{ emissive: night ? "#b8742e" : undefined, rough: 0.1, metal: 0.3 }} cast={false} />
+                  <B p={[-10 + k * 4, 0.55, 8.35]} s={[1.9, 0.08, 0.4]} c="#1b1416" cast={false} />
+                  {[-0.8, -0.4, 0, 0.4, 0.8].map((dx) => <B key={dx} p={[-10 + k * 4 + dx, 0.6, 8.52]} s={[0.03, 0.42, 0.03]} c="#1b1416" cast={false} />)}
+                  <B p={[-10 + k * 4, 1.02, 8.52]} s={[1.9, 0.04, 0.04]} c="#1b1416" cast={false} />
+                </group>
+              ))}
+              <B p={[0, STOREY - 0.12, 8.2]} s={[24.6, 0.12, 0.3]} c="#cdbba0" cast={false} />
+            </>
+          )}
         </group>
       ))}
-      {!base && <B p={[0, n * STOREY, 0]} s={[24.6, 0.35, 16.6]} c={xmas ? "#ffffff" : "#e7c6d3"} />}
-      {!base && <B p={[0, n * STOREY + 0.35, -6]} s={[3, 1.2, 2.4]} c={xmas ? "#f4f7fb" : "#cfa7b9"} />}
-      {!base && <StringLights a={[-12.2, n * STOREY + 0.1, 8.35]} b={[12.2, n * STOREY + 0.1, 8.35]} n={28} sag={0.25} night={night} />}
-      {/* papan nama & kanopi */}
-      {!base && <mesh position={[0, STOREY - 0.3, 8.3]}><planeGeometry args={[11, 1.7]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>}
-      {/* kanopi bergaris */}
-      {Array.from({ length: 10 }).map((_, k) => <B key={k} p={[-3.15 + k * 0.7, 2.45, 9]} s={[0.7, 0.14, 1.9]} c={k % 2 ? "#ffffff" : "#e5637f"} />)}
-      <B p={[0, 2.38, 9.95]} s={[7.1, 0.12, 0.06]} c={PASTEL.gold} />
-      {xmas && !base && <Wreath p={[0, 2.0, 8.2]} />}
-      {xmas && <XmasTree p={[-5, 0, 10.6]} s={1.1} night={night} />}
-      {[-3.6, 3.6].map((x) => <group key={x}><B p={[x, 0, 9.6]} s={[0.7, 0.5, 0.7]} c="#7b3f73" /><mesh position={[x, 0.95, 9.6]} material={mat("#3f8a5a")}><sphereGeometry args={[0.5, 10, 8]} /></mesh></group>)}
-      <B p={[0, -0.01, 9.4]} s={[24.4, 0.02, 2.6]} c={xmas ? "#eef2f7" : "#f0d8de"} cast={false} />
+      {!base && <>
+        {/* atap mansard */}
+        <mesh position={[0, n * STOREY + 1.1, 0]} material={mat(xmas ? "#f7f9fb" : "#4a5562", { rough: 0.6, metal: 0.2 })}><cylinderGeometry args={[11.5, 14.2, 2.2, 4, 1]} /></mesh>
+        <B p={[0, n * STOREY, 0]} s={[24.8, 0.25, 16.8]} c="#cdbba0" />
+        {[-8, -4, 0, 4, 8].map((x) => <group key={x}><B p={[x, n * STOREY + 0.6, 7.4]} s={[1.2, 1.3, 0.6]} c={xmas ? "#f7f9fb" : "#4a5562"} /><B p={[x, n * STOREY + 0.8, 7.72]} s={[0.7, 0.8, 0.04]} c={win} o={{ emissive: night ? "#b8742e" : undefined }} cast={false} /></group>)}
+      </>}
+      {!base && <mesh position={[0, 2.62, 8.32]}><planeGeometry args={[10, 0.46]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>}
+      {/* kanopi bergaris bordeaux-krem */}
+      {Array.from({ length: 16 }).map((_, k) => <mesh key={k} position={[-7.5 + k + 0.5, 2.25, 9.15]} rotation={[0.42, 0, 0]} material={mat(k % 2 ? "#f4ecdc" : "#7a1f3a", { rough: 0.85 })}><boxGeometry args={[1, 0.05, 2.1]} /></mesh>)}
+      <B p={[0, 1.78, 10.12]} s={[16.1, 0.16, 0.06]} c="#7a1f3a" />
+      {xmas && !base && <Wreath p={[0, 1.95, 8.35]} />}
+      {xmas && <XmasTree p={[-9.5, 0, 10.6]} s={1.1} night={night} />}
+      {[-9.8, 9.8].map((x) => <group key={x}><B p={[x, 0, 9.6]} s={[0.7, 0.5, 0.7]} c="#2a0f1a" /><mesh position={[x, 1.05, 9.6]} material={mat("#3f6a46")}><sphereGeometry args={[0.55, 12, 10]} /></mesh></group>)}
+      {/* teras kafe: meja bistro bundar & kursi */}
+      {[-5, -2.6, 2.6, 5].map((x) => <group key={x} position={[x, 0, 10.6]}>
+        <B p={[0, 0, 0]} s={[0.05, 0.72, 0.05]} c="#1b1416" />
+        <mesh position={[0, 0.74, 0]} material={mat("#efe7da", { rough: 0.2 })}><cylinderGeometry args={[0.32, 0.32, 0.03, 20]} /></mesh>
+        {[-0.45, 0.45].map((dx) => <B key={dx} p={[dx, 0.42, 0]} s={[0.36, 0.04, 0.36]} c="#7a1f3a" />)}
+      </group>)}
+      <B p={[0, -0.01, 9.6]} s={[24.4, 0.02, 3]} c={xmas ? "#eef2f7" : "#cfc4b4"} cast={false} />
+      <StringLights a={[-12.2, 3.2, 8.5]} b={[12.2, 3.2, 8.5]} n={30} sag={0.2} night={night} />
     </group>
   );
 }
@@ -99,17 +127,19 @@ function Blocks({ quality, night, xmas }: { quality: "low" | "high"; night: bool
   const items = useMemo(() => {
     const r = rng(7);
     const out: { x: number; z: number; w: number; d: number; h: number; c: THREE.Color }[] = [];
-    const tones = ["#f4b6c2", "#b8e0d2", "#f9e2ae", "#c7b8ea", "#a8d8f0", "#f7c59f", "#e8a6c8", "#9fd8cb", "#ffd6a5", "#cdb4db"];
+    const tones = ["#efe2cc", "#e9d7bd", "#f3e6d2", "#e2d0b6", "#d9c8b0", "#ead9c6", "#cdbba6", "#f1e4d4", "#e7d3c2", "#d6c4ae"];
     const step = quality === "high" ? 15 : 19;
-    for (let x = -180; x <= 180; x += step)
-      for (let z = -180; z <= 70; z += step) {
+    for (let x = -330; x <= 330; x += step)
+      for (let z = -330; z <= 160; z += step) {
+        if ((Math.abs(x) > 200 || z < -220) && r() < 0.35) continue;
         const near = (v: number, c: number, m: number) => Math.abs(v - c) < m;
         if (near(z, ROAD_Z, 13) || near(z, ROAD2_Z, 13) || near(x, ROAD_X, 13)) continue;
         if (Math.abs(x) < 24 && z > -26 && z < 12) continue;
         if (x > -16 && x < 70 && z > 12 && z < 80) continue; // sudut pandang kamera ke gedung tetap terbuka
         if (x > MARKET.x - 44 && x < MARKET.x + 44 && z > MARKET.z - 40 && z < ROAD2_Z - 6) continue;
+        if (x > 0 && x < 90 && z > -70 && z < 20 && Math.abs(z - ROAD2_Z) < 16) continue;
         const w = 8 + r() * 5, d = 8 + r() * 5;
-        const far = Math.hypot(x, z) > 110;
+        const far = Math.hypot(x - 40, z + 40) > 120;
         out.push({ x: x + (r() - 0.5) * 2, z: z + (r() - 0.5) * 2, w, d, h: (far ? 10 : 5) + r() * (far ? 40 : 16), c: new THREE.Color(tones[Math.floor(r() * tones.length)]) });
       }
     return out;
@@ -150,7 +180,7 @@ function Trees({ xmas }: { xmas: boolean }) {
   const snow = useRef<THREE.InstancedMesh>(null);
   const pts = useMemo(() => {
     const out: [number, number][] = [];
-    for (let x = -150; x <= 150; x += 12) { if (Math.abs(x) > 14) out.push([x, ROAD_Z - 6.6]); out.push([x + 6, ROAD_Z + 6.6]); out.push([x, ROAD2_Z + 6.6]); }
+    for (let x = -260; x <= 260; x += 12) { if (Math.abs(x) > 14) out.push([x, ROAD_Z - 6.6]); out.push([x + 6, ROAD_Z + 6.6]); if (Math.abs(x - MARKET.x) > 26) out.push([x, ROAD2_Z + 6.6]); }
     return out;
   }, []);
   useLayoutEffect(() => {
@@ -159,7 +189,7 @@ function Trees({ xmas }: { xmas: boolean }) {
       o.position.set(x, 1, z); o.scale.set(0.18, 2, 0.18); o.updateMatrix(); trunk.current!.setMatrixAt(i, o.matrix);
       const sc = 1.3 + ((i * 37) % 10) / 20;
       o.position.set(x, 2.8, z); o.scale.setScalar(sc); o.updateMatrix(); crown.current!.setMatrixAt(i, o.matrix);
-      crown.current!.setColorAt(i, new THREE.Color(xmas ? (i % 2 ? "#2f7d4f" : "#3e9160") : ["#7cc47f", "#5fae6e", "#f3a6c0", "#8fd3a8"][i % 4]));
+      crown.current!.setColorAt(i, new THREE.Color(xmas ? (i % 2 ? "#2f6a46" : "#3a7a52") : ["#5f8a4e", "#4f7a44", "#6c9658", "#55804a"][i % 4]));
       if (snow.current) { o.position.set(x, 2.8 + sc * 0.55, z); o.scale.set(sc * 0.8, sc * 0.35, sc * 0.8); o.updateMatrix(); snow.current.setMatrixAt(i, o.matrix); }
     });
     trunk.current!.instanceMatrix.needsUpdate = crown.current!.instanceMatrix.needsUpdate = true;
@@ -189,10 +219,10 @@ function Cars({ count }: { count: number }) {
   const dark = useRef<THREE.InstancedMesh>(null);
   const cars = useMemo(() => {
     const r = rng(11);
-    const tones = ["#e5637f", "#ffffff", "#4fa3e0", "#f6c453", "#8fd3bf", "#b9a3e3", "#ff9671", "#3b3a4a"];
+    const tones = ["#7a1f3a", "#f4f1ea", "#22232a", "#2d3e5a", "#94692a", "#1f4a3c", "#c9c2b6", "#3b3a4a"];
     return Array.from({ length: count }, (_, i) => {
       const lane = i % 5; // 0,1: jalan depan; 2: jalan belakang; 3,4: jalan melintang
-      return { lane, t: r() * 400, speed: 7 + r() * 6, c: new THREE.Color(tones[i % tones.length]) };
+      return { lane, t: r() * 700, speed: 7 + r() * 6, c: new THREE.Color(tones[i % tones.length]) };
     });
   }, [count]);
   useLayoutEffect(() => { cars.forEach((c, i) => body.current!.setColorAt(i, c.c)); body.current!.instanceColor!.needsUpdate = true; }, [cars]);
@@ -200,8 +230,8 @@ function Cars({ count }: { count: number }) {
   useFrame((_, dt) => {
     const d = Math.min(dt, 0.05);
     cars.forEach((c, i) => {
-      c.t = (c.t + c.speed * d) % 400;
-      const s = c.t - 200;
+      c.t = (c.t + c.speed * d) % 700;
+      const s = c.t - 350;
       if (c.lane === 0) { o.position.set(s, 0, ROAD_Z - 2); o.rotation.y = Math.PI / 2; }
       else if (c.lane === 1) { o.position.set(-s, 0, ROAD_Z + 2); o.rotation.y = -Math.PI / 2; }
       else if (c.lane === 2) { o.position.set(s, 0, ROAD2_Z + (i % 2 ? 2 : -2)); o.rotation.y = i % 2 ? -Math.PI / 2 : Math.PI / 2; if (i % 2) o.position.x = -s; }
@@ -220,57 +250,52 @@ function Cars({ count }: { count: number }) {
   );
 }
 
-function Walkers({ count }: { count: number }) {
-  const body = useRef<THREE.InstancedMesh>(null);
-  const head = useRef<THREE.InstancedMesh>(null);
-  const ppl = useMemo(() => {
+/** Pejalan kaki chibi di trotoar depan rumah makan & alun-alun supermarket. */
+function Walkers({ count, xmas }: { count: number; xmas: boolean }) {
+  const routes = useMemo(() => {
     const r = rng(23);
-    const tones = ["#e5637f", "#4fa3e0", "#3fa7a0", "#f6c453", "#7b3f73", "#ff9671", "#b9a3e3"];
-    return Array.from({ length: count }, (_, i) => ({ side: i % 3, x: (r() - 0.5) * 240, dir: r() > 0.5 ? 1 : -1, speed: 1 + r() * 0.6, c: new THREE.Color(tones[i % tones.length]), ph: r() * 6 }));
-  }, [count]);
-  useLayoutEffect(() => { ppl.forEach((p, i) => body.current!.setColorAt(i, p.c)); body.current!.instanceColor!.needsUpdate = true; }, [ppl]);
-  const o = useMemo(() => new THREE.Object3D(), []);
-  useFrame(({ clock }, dt) => {
-    const d = Math.min(dt, 0.05);
-    ppl.forEach((p, i) => {
-      p.x += p.dir * p.speed * d;
-      if (p.x > 120) p.x = -120; if (p.x < -120) p.x = 120;
-      const z = p.side === 0 ? ROAD_Z - 5 - (i % 2) * 1.2 : p.side === 1 ? ROAD_Z + 5 + (i % 2) * 1.2 : ROAD2_Z + 5.5;
-      const bob = Math.abs(Math.sin(clock.elapsedTime * 6 + p.ph)) * 0.06;
-      o.position.set(p.x, 0.14 + 0.75 + bob, z); o.rotation.set(0, p.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 0); o.scale.set(0.42, 1.5, 0.3); o.updateMatrix();
-      body.current!.setMatrixAt(i, o.matrix);
-      o.position.y = 0.14 + 1.72 + bob; o.scale.setScalar(0.17); o.updateMatrix();
-      head.current!.setMatrixAt(i, o.matrix);
+    return Array.from({ length: count }, (_, i) => {
+      const nearShop = i % 3 === 2;
+      if (nearShop) { const z = ROAD2_Z - 8 - r() * 6; return { a: [MARKET.x - 18 + r() * 8, z] as [number, number], b: [MARKET.x + 10 + r() * 8, z] as [number, number], i }; }
+      const z = i % 2 ? ROAD_Z - 5 - r() * 1.4 : ROAD_Z + 5 + r() * 1.4;
+      const x0 = -40 + r() * 30;
+      return { a: [x0, z] as [number, number], b: [x0 + 40 + r() * 30, z] as [number, number], i };
     });
-    body.current!.instanceMatrix.needsUpdate = head.current!.instanceMatrix.needsUpdate = true;
-  });
-  return (
-    <group>
-      <instancedMesh ref={body} args={[undefined, undefined, ppl.length]} frustumCulled={false}><capsuleGeometry args={[0.5, 0.5, 3, 8]} /><meshStandardMaterial roughness={0.8} /></instancedMesh>
-      <instancedMesh ref={head} args={[undefined, mat("#c69a74"), ppl.length]} frustumCulled={false}><sphereGeometry args={[1, 10, 8]} /></instancedMesh>
-    </group>
-  );
+  }, [count]);
+  return <>{routes.map((w) => <Stroll key={w.i} a={w.a} b={w.b} look={lookFor(w.i % 2 ? "dress" : w.i % 3 ? "casual" : "suit", 50 + w.i * 11, xmas)} speed={1 + (w.i % 3) * 0.15} />)}</>;
 }
 
-/** Grand Pangan Market: tampak luar supermarket tujuan belanja. */
+/** Grand Pangan Market: gedung tiga lantai kaca & batu dengan papan nama, kanopi, dan parkir. */
 export function Market() {
   const sign = useCanvasTex(1024, 180, (g) => {
-    g.fillStyle = "#f7f3ec"; g.fillRect(0, 0, 1024, 180);
-    g.fillStyle = "#b0392a"; g.font = `700 86px ${SANS}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("GRAND PANGAN", 512, 72);
-    g.fillStyle = "#7a2f72"; g.font = `600 34px ${SANS}`; g.fillText("M A R K E T  ·  segar setiap hari", 512, 144);
+    g.fillStyle = "#1d1418"; g.fillRect(0, 0, 1024, 180);
+    g.strokeStyle = "#d4a857"; g.lineWidth = 6; g.strokeRect(10, 10, 1004, 160);
+    g.fillStyle = "#f6e7bf"; g.font = `italic 600 84px ${SERIF}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Grand Pangan", 512, 74);
+    g.fillStyle = "#d4a857"; g.font = `600 28px ${SANS}`; g.fillText("M A R K E T   ·   S E G A R   S E T I A P   H A R I", 512, 140);
   }, []);
   const { x, z } = MARKET;
   return (
     <group position={[x, 0, z]}>
-      <B p={[0, 0, 0]} s={[56, 11, 36]} c="#efe8db" />
-      <B p={[0, 11, 0]} s={[57, 0.6, 37]} c="#b0392a" />
-      <B p={[0, 0, 18.05]} s={[40, 5, 0.1]} c="#9fc1c4" o={{ opacity: 0.6, rough: 0.08, metal: 0.2 }} cast={false} />
-      <mesh position={[0, 8, 18.1]}><planeGeometry args={[30, 5.3]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>
-      <B p={[0, 5, 21]} s={[20, 0.3, 6]} c="#b0392a" />
-      {[-9, 9].map((px) => <B key={px} p={[px, 0, 23.6]} s={[0.3, 5, 0.3]} c="#e9e0cf" />)}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 30]} material={mat("#55585b")}><planeGeometry args={[60, 20]} /></mesh>
-      {Array.from({ length: 12 }).map((_, i) => <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[-27 + i * 5, 0.02, 30]} material={mat("#efe9d8")}><planeGeometry args={[0.15, 6]} /></mesh>)}
-      {[-22, -12, 3, 18].map((px, i) => <B key={px} p={[px, 0, 30]} s={[1.8, 1.4, 4]} c={["#f2efe8", "#2d5b86", "#a8792e", "#3d6b54"][i]} />)}
+      {[0, 1, 2].map((lv) => (
+        <group key={lv} position={[0, lv * 5.5, 0]}>
+          <B p={[0, 0, 0]} s={[56, 5.5, 36]} c="#efe7da" />
+          <B p={[0, 0, 18.05]} s={[50, lv === 0 ? 4.2 : 3.8, 0.12]} c="#8fb3b8" o={{ opacity: 0.75, rough: 0.05, metal: 0.4 }} cast={false} />
+          {Array.from({ length: 11 }).map((_, k) => <B key={k} p={[-25 + k * 5, 0, 18.15]} s={[0.25, 5.5, 0.25]} c="#1d1418" cast={false} />)}
+          <B p={[0, lv === 0 ? 4.25 : 3.85, 18.12]} s={[56.2, 0.3, 0.4]} c="#d6c7b2" cast={false} />
+          <B p={[0, 5.3, 18.2]} s={[56.4, 0.2, 0.5]} c="#d4a857" o={{ metal: 0.9, rough: 0.3 }} cast={false} />
+        </group>
+      ))}
+      <B p={[0, 16.5, 0]} s={[57, 0.6, 37]} c="#1d1418" />
+      <mesh position={[0, 13.9, 18.4]}><planeGeometry args={[26, 4.6]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>
+      {/* kanopi pintu masuk */}
+      <B p={[0, 4.4, 21.5]} s={[18, 0.25, 7]} c="#1d1418" />
+      <B p={[0, 4.35, 25]} s={[18.1, 0.12, 0.1]} c="#d4a857" o={{ metal: 0.9, rough: 0.3 }} cast={false} />
+      {[-8.6, 8.6].map((px) => <B key={px} p={[px, 0, 24.6]} s={[0.3, 4.4, 0.3]} c="#d4a857" o={{ metal: 0.9, rough: 0.3 }} />)}
+      {/* alun-alun & parkir */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 27]} material={mat("#cbbfae", { rough: 0.9 })}><planeGeometry args={[60, 18]} /></mesh>
+      {Array.from({ length: 12 }).map((_, i) => <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[-27 + i * 5, 0.02, 31]} material={mat("#efe9d8")}><planeGeometry args={[0.15, 6]} /></mesh>)}
+      {[-22, -12, 13, 23].map((px, i) => <B key={px} p={[px, 0, 31]} s={[1.8, 1.4, 4]} c={["#f2efe8", "#2d3e5a", "#7a1f3a", "#1f4a3c"][i]} />)}
+      {[-14, -6, 6, 14].map((px) => <group key={"p" + px}><B p={[px, 0, 22.5]} s={[1.2, 0.5, 1.2]} c="#1d1418" /><mesh position={[px, 1.0, 22.5]} material={mat("#3f6a46")}><sphereGeometry args={[0.6, 12, 10]} /></mesh></group>)}
     </group>
   );
 }

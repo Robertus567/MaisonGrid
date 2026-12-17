@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Bell, LogOut, MoreHorizontal, CloudOff, Cloud, HardDrive, X, ChevronRight } from "lucide-react";
+import { Bell, LogOut, MoreHorizontal, CloudOff, Cloud, HardDrive, X, ChevronRight, PanelLeftClose, Crown, Sparkles, Box, Square, Sun, Moon, TreePine } from "lucide-react";
+import { create } from "zustand";
+import { useMood } from "../world/mood";
+import { hasWebGL } from "../world/env";
+import { SoundToggle } from "../site/Chrome";
 import { useWs, useMe, act } from "../store/ws";
-import { NAV, GROUP_LABEL, MOBILE_TABS, type NavItem } from "./nav";
+import { NAV, GROUP_LABEL, MOBILE_TABS, TONE, HOME_2D, type NavItem } from "./nav";
 import { can, ROLE_LABEL, type Area } from "../domain/roles";
 import { Logo, LogoMark } from "../ui/Logo";
 import { cx } from "../lib/format";
@@ -57,7 +61,7 @@ export function Guard({ area, children }: { area: Area; children: ReactNode }) {
       <div className="mx-auto max-w-lg py-16 text-center">
         <h1 className="text-[1.75rem] font-semibold">Bagian ini bukan untuk {ROLE_LABEL[me.role].toLowerCase()}</h1>
         <p className="mt-2 text-ink-2">Supaya layarmu tetap ringkas, MaisonGrid hanya menampilkan bagian yang kamu perlukan. Minta pemilik bila butuh akses.</p>
-        <Link to="/app" className="mt-5 inline-flex h-11 items-center rounded-md bg-forest px-4 font-semibold text-white">Kembali ke ruang</Link>
+        <Link to="/app" className="btn-shine mt-5 inline-flex h-11 items-center rounded-full bg-forest px-5 font-semibold text-[#fff7ec]">Kembali ke ruang</Link>
       </div>
     );
   return <>{children}</>;
@@ -71,7 +75,7 @@ function SyncDot() {
     ? ["Tersimpan di perangkat ini", HardDrive, "text-ink-3"]
     : offline ? ["Offline · disimpan sementara", CloudOff, "text-warn"]
     : queue ? ["Menyimpan…", Cloud, "text-ink-3"] : ["Tersinkron", Cloud, "text-ok"];
-  return <span title={label} className={cx("inline-flex items-center gap-1.5 text-[0.75rem] font-medium", color)}><Icon size={14} /><span className="hidden xl:inline">{label}</span></span>;
+  return <span title={label} role="img" aria-label={label} className={cx("hidden size-9 place-items-center sm:grid", color)}><Icon size={16} /></span>;
 }
 
 /** Hitungan kecil di samping menu: berapa hal yang menunggu peran ini */
@@ -89,6 +93,24 @@ export function useBadges() {
   }, [ws]);
 }
 
+const SIDE_KEY = "mg:side";
+export const useSide = create<{ open: boolean; set: (o: boolean) => void }>((set) => ({
+  open: (() => { try { return localStorage.getItem(SIDE_KEY) !== "0"; } catch { return true; } })(),
+  set: (open) => { try { localStorage.setItem(SIDE_KEY, open ? "1" : "0"); } catch {} set({ open }); },
+}));
+const LAST_KEY = "mg:last2d";
+
+/** Ubin ikon berwarna (warna khas tiap bagian). */
+export function IconTile({ area, icon: I, active, size = 34 }: { area: Area; icon: NavItem["icon"]; active?: boolean; size?: number }) {
+  const [soft, ink, grad] = TONE[area] || TONE.ruang;
+  return (
+    <span className={cx("grid shrink-0 place-items-center rounded-[10px] transition-all duration-300", active && "shadow-[0_6px_14px_-6px_rgba(74,15,36,.55)]")}
+      style={{ width: size, height: size, background: active ? grad : soft, color: active ? "#fff" : ink }}>
+      <I size={Math.round(size * 0.5)} strokeWidth={2.1} />
+    </span>
+  );
+}
+
 export function Shell() {
   const ws = useWs((s) => s.ws)!;
   const me = useMe()!;
@@ -96,6 +118,7 @@ export function Shell() {
   const loc = useLocation();
   const [bell, setBell] = useState(false);
   const [more, setMore] = useState(false);
+  const side = useSide();
   const viewer = { role: me.role, reader: me.id };
   const { unread } = useMyNotices(viewer);
   useNoticeToasts(viewer);
@@ -104,6 +127,18 @@ export function Shell() {
   const tabs = MOBILE_TABS[me.role].map((a) => items.find((i) => i.area === a)!).filter(Boolean);
   const current = items.slice().sort((a, b) => b.to.length - a.to.length).find((i) => loc.pathname === i.to || loc.pathname.startsWith(i.to + "/"));
   const immersive = loc.pathname === "/app";
+  const home2d = HOME_2D[me.role];
+
+  // ingat halaman 2D terakhir supaya tombol 2D kembali ke sana
+  useEffect(() => { if (!immersive) try { localStorage.setItem(LAST_KEY, loc.pathname); } catch {} }, [loc.pathname, immersive]);
+  const go2d = () => { let last = home2d; try { last = localStorage.getItem(LAST_KEY) || home2d; } catch {} const fokus = new URLSearchParams(loc.search).get("fokus"); const f = fokus && items.find((i) => i.area === fokus); nav(f && f.to !== "/app" ? f.to : last); };
+  const go3d = () => nav(current && current.area !== "ruang" ? `/app?fokus=${current.area}` : "/app");
+  /** Di tampilan 3D, memilih bagian menerbangkan kamera ke bendanya; di 2D langsung membuka halamannya. */
+  const pick = (i: NavItem) => (e: React.MouseEvent) => {
+    if (!immersive || i.area === "ruang" || i.area === "notifikasi" || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    nav(`/app?fokus=${i.area}`);
+  };
 
   // Pengingat berbasis waktu (masak terlambat, makanan menunggu diantar) — dicek tiap 30 detik
   useEffect(() => {
@@ -120,108 +155,127 @@ export function Shell() {
     }, 30000);
     return () => clearInterval(t);
   }, []);
-
   useEffect(() => { setMore(false); setBell(false); }, [loc.pathname]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "\\" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); side.set(!side.open); } };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [side]);
 
+  const sideOpen = side.open;
   return (
     <div className="min-h-dvh bg-paper">
       <a href="#isi" className="skip-link">Lompat ke isi halaman</a>
-      {/* Sidebar desktop */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[256px] flex-col border-r border-line bg-card lg:flex">
-        <div className="px-5 pt-5 pb-4">
-          <Link to="/app" aria-label="MaisonGrid, ke ruang rumah makan"><Logo size={30} /></Link>
-          <p className="mt-3 truncate font-display text-[1.05rem] font-semibold text-ink" title={ws.settings.name}>{ws.settings.name}</p>
-          <p className="text-[0.75rem] text-ink-3">{ws.floors.length} lantai · {ws.tables.length} meja</p>
+      {/* Sidebar desktop: bisa disembunyikan sepenuhnya */}
+      <aside aria-label="Menu samping" aria-hidden={!sideOpen} inert={!sideOpen}
+        className={cx("fixed inset-y-0 left-0 z-40 hidden w-[272px] flex-col border-r border-[#ead9c4] bg-[linear-gradient(180deg,#fffaf3,#f7ede1)] transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] lg:flex", !sideOpen && "-translate-x-full")}>
+        <div className="flex items-center justify-between px-5 pt-5">
+          <Link to="/app" aria-label="MaisonGrid, ke ruang rumah makan"><Logo size={32} /></Link>
+          <button type="button" onClick={() => side.set(false)} title="Sembunyikan menu (Ctrl+\)" aria-label="Sembunyikan menu samping" className="grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-[#f1e2d2] hover:text-[#4a0f24]"><PanelLeftClose size={18} /></button>
         </div>
-        <nav aria-label="Menu utama" className="flex-1 overflow-y-auto px-3 pb-4 scroll-thin">
+        <div className="mx-4 mt-4 overflow-hidden rounded-2xl border border-[#ecd6c4] bg-[linear-gradient(150deg,#fbeef0,#fbf3e3)] p-4">
+          <p className="truncate font-display text-[1.15rem] font-medium" title={ws.settings.name}>{ws.settings.name}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.75rem] text-ink-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#fff7ec] px-2 py-0.5 font-semibold text-[#94692a] ring-1 ring-[#efdcb6]"><Crown size={11} />{ROLE_LABEL[me.role]}</span>
+            {ws.floors.length} lantai · {ws.tables.length} meja
+          </p>
+          {ws.demo && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-forest px-2.5 py-0.5 text-[0.6875rem] font-semibold tracking-wide text-[#fff7ec]"><Sparkles size={11} />Mode coba · data contoh</p>}
+        </div>
+        <nav aria-label="Menu utama" className="mt-2 flex-1 overflow-y-auto px-3 pb-4 scroll-thin">
           {(["ruang", "ops", "usaha", "lain"] as const).map((g) => {
             const list = items.filter((i) => i.group === g && i.area !== "notifikasi");
             if (!list.length) return null;
             return (
-              <div key={g} className="mb-3">
-                {GROUP_LABEL[g] && <p className="px-2 pt-3 pb-1.5 text-[0.6875rem] font-bold tracking-[0.14em] uppercase text-ink-3">{GROUP_LABEL[g]}</p>}
-                {list.map((i) => <SideLink key={i.to} item={i} badge={badges[i.area]} />)}
+              <div key={g} className="mb-2">
+                {GROUP_LABEL[g] && <p className="px-3 pt-3 pb-1.5 text-[0.66rem] font-semibold tracking-[0.2em] uppercase text-[#a08a78]">{GROUP_LABEL[g]}</p>}
+                {list.map((i) => <SideLink key={i.to} item={i} badge={badges[i.area]} onClick={pick(i)} focused={immersive && new URLSearchParams(loc.search).get("fokus") === i.area} />)}
               </div>
             );
           })}
         </nav>
-        <div className="border-t border-line p-3">
-          <div className="flex items-center gap-3 rounded-md px-2 py-2">
+        <div className="border-t border-[#ead9c4] p-3">
+          <div className="flex items-center gap-3 rounded-xl px-2 py-2">
             <Avatar name={me.name} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[0.875rem] font-semibold">{me.name}</p>
               <p className="text-[0.75rem] text-ink-3">{ROLE_LABEL[me.role]}</p>
             </div>
-            <button type="button" onClick={() => nav("/app/masuk")} title="Ganti pengguna" aria-label="Ganti pengguna" className="grid size-9 place-items-center rounded-md text-ink-3 hover:bg-paper-2 hover:text-ink"><LogOut size={17} /></button>
+            <button type="button" onClick={() => nav("/app/masuk")} title="Ganti pengguna" aria-label="Ganti pengguna" className="grid size-9 place-items-center rounded-full text-ink-3 hover:bg-[#f1e2d2] hover:text-ink"><LogOut size={17} /></button>
           </div>
         </div>
       </aside>
 
-      <div className="lg:pl-[256px]">
+      <div className={cx("transition-[padding] duration-500 ease-[cubic-bezier(.22,1,.36,1)]", sideOpen && "lg:pl-[272px]")}>
         {/* Bilah atas */}
-        <header className={cx("sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur-md pt-safe", immersive && "lg:border-transparent lg:bg-transparent lg:backdrop-blur-none")}>
-          <div className="relative flex h-14 items-center gap-3 px-3 md:px-6">
+        <header className={cx("z-30 pt-safe", immersive ? "absolute inset-x-0 top-0 lg:pointer-events-none" : "sticky top-0 border-b border-[#ead9c4]/80 bg-paper/85 backdrop-blur-xl")} style={immersive && sideOpen ? undefined : undefined}>
+          <div className={cx("relative flex h-16 items-center gap-2 px-3 md:px-5", immersive && "lg:pt-2")}>
+            {!sideOpen && <button type="button" onClick={() => side.set(true)} title="Tampilkan menu (Ctrl+\)" aria-label="Tampilkan menu samping" className="pointer-events-auto hidden size-11 place-items-center rounded-2xl border border-[#ead9c4] bg-[#fffaf3]/95 shadow-[0_8px_20px_-12px_rgba(74,15,36,.5)] backdrop-blur transition-transform hover:scale-105 lg:grid"><LogoMark size={28} /></button>}
             <Link to="/app" className="lg:hidden" aria-label="Ke ruang rumah makan"><LogoMark size={30} /></Link>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[0.95rem] font-semibold lg:hidden">{current?.label || "MaisonGrid"}</p>
-              <p className="hidden truncate text-[0.8125rem] text-ink-3 lg:block">{current?.hint}</p>
+              {!immersive && <p className="truncate text-[0.95rem] font-semibold lg:hidden">{current?.label || "MaisonGrid"}</p>}
+              {!immersive && <p className="hidden truncate text-[0.8125rem] text-ink-3 lg:block">{current?.hint}</p>}
             </div>
-            <SyncDot />
-            <div className="relative">
-              <button data-bell type="button" onClick={() => setBell((b) => !b)} aria-label={`Notifikasi${unread ? `, ${unread} belum dibaca` : ""}`} aria-expanded={bell}
-                className="relative grid size-10 place-items-center rounded-md text-ink-2 hover:bg-paper-2 hover:text-ink">
-                <Bell size={20} />
-                {!!unread && <span className="absolute top-1 right-1 min-w-[18px] h-[18px] rounded-full bg-chili px-1 text-center text-[11px] font-bold leading-[18px] text-white num">{unread > 99 ? "99+" : unread}</span>}
-              </button>
-              <NoticePanel open={bell} onClose={() => setBell(false)} viewer={viewer} />
+            <div className={cx("pointer-events-auto flex items-center gap-1 rounded-full p-1", immersive ? "border border-[#ead9c4] bg-[#fffaf3]/92 shadow-[0_10px_30px_-16px_rgba(74,15,36,.6)] backdrop-blur-xl" : "")}>
+              <ViewSwitch is3d={immersive} on3d={go3d} on2d={go2d} />
+              <span className="mx-1 hidden h-6 w-px bg-[#e6d3bb] sm:block" />
+              <MoodButtons />
+              <SoundToggle className="hidden size-9 sm:grid" />
+              <SyncDot />
+              <div className="relative">
+                <button data-bell type="button" onClick={() => setBell((b) => !b)} aria-label={`Notifikasi${unread ? `, ${unread} belum dibaca` : ""}`} aria-expanded={bell}
+                  className="relative grid size-9 place-items-center rounded-full text-ink-2 transition-colors hover:bg-[#f4e6d6] hover:text-[#4a0f24]">
+                  <Bell size={18} />
+                  {!!unread && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] rounded-full bg-chili px-1 text-center text-[11px] font-bold leading-[18px] text-white num">{unread > 99 ? "99+" : unread}</span>}
+                </button>
+                <NoticePanel open={bell} onClose={() => setBell(false)} viewer={viewer} />
+              </div>
+              <button type="button" onClick={() => nav("/app/masuk")} className="lg:hidden" aria-label={`${me.name}, ganti pengguna`}><Avatar name={me.name} size={32} /></button>
             </div>
-            <button type="button" onClick={() => nav("/app/masuk")} className="lg:hidden" aria-label={`${me.name}, ganti pengguna`}><Avatar name={me.name} /></button>
           </div>
         </header>
 
-        <main id="isi" tabIndex={-1} className={cx(immersive ? "" : "mx-auto w-full max-w-[1280px] px-4 pt-5 pb-28 md:px-6 md:pt-7 lg:pb-12")}>
+        <main id="isi" tabIndex={-1} key={immersive ? "3d" : "2d"} className={cx(immersive ? "anim-fade" : "page-in mx-auto w-full max-w-[1280px] px-4 pt-5 pb-28 md:px-6 md:pt-7 lg:pb-12")}>
           <Outlet />
         </main>
       </div>
 
       {/* Tab bawah HP/tablet */}
-      <nav aria-label="Menu cepat" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card/95 backdrop-blur-md pb-safe lg:hidden">
+      <nav aria-label="Menu cepat" className="fixed inset-x-0 bottom-0 z-40 border-t border-[#ead9c4] bg-[#fffaf3]/95 backdrop-blur-md pb-safe lg:hidden">
         <div className="mx-auto grid max-w-xl grid-cols-5">
           {tabs.map((i) => (
-            <NavLink key={i.to} to={i.to} end={i.to === "/app"} className={({ isActive }) => cx("relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[0.6875rem] font-semibold", isActive ? "text-forest" : "text-ink-3")}>
+            <NavLink key={i.to} to={i.to} end={i.to === "/app"} onClick={pick(i)} className={({ isActive }) => cx("relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[0.6875rem] font-semibold", isActive ? "text-[#4a0f24]" : "text-ink-3")}>
               {({ isActive }) => (<>
-                <span className={cx("grid h-7 w-12 place-items-center rounded-full transition-colors", isActive && "bg-forest-soft")}><i.icon size={19} /></span>
+                <IconTile area={i.area} icon={i.icon} active={isActive} size={30} />
                 {i.short || i.label}
                 {!!badges[i.area] && <span className="absolute top-1 left-1/2 ml-2.5 min-w-[16px] rounded-full bg-chili px-1 text-[10px] leading-4 text-white num">{badges[i.area]}</span>}
               </>)}
             </NavLink>
           ))}
           <button type="button" onClick={() => setMore(true)} className="flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[0.6875rem] font-semibold text-ink-3">
-            <span className="grid h-7 w-12 place-items-center"><MoreHorizontal size={20} /></span>Lainnya
+            <span className="grid size-[30px] place-items-center rounded-[10px] bg-[#f1e7da]"><MoreHorizontal size={18} /></span>Lainnya
           </button>
         </div>
       </nav>
 
       {more && (
         <div className="fixed inset-0 z-[96] lg:hidden" role="dialog" aria-modal="true" aria-label="Semua bagian">
-          <div className="absolute inset-0 bg-[#141a16]/45 anim-fade" onClick={() => setMore(false)} />
-          <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-xl bg-card pb-safe anim-sheet">
-            <div className="sticky top-0 flex items-center justify-between border-b border-line bg-card px-5 py-3">
+          <div className="absolute inset-0 bg-[#1d1418]/45 anim-fade" onClick={() => setMore(false)} />
+          <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-[#fffaf3] pb-safe anim-sheet">
+            <div className="sticky top-0 flex items-center justify-between border-b border-line bg-[#fffaf3] px-5 py-3">
               <div className="flex items-center gap-3"><Avatar name={me.name} /><div><p className="text-[0.9rem] font-semibold">{me.name}</p><p className="text-[0.75rem] text-ink-3">{ROLE_LABEL[me.role]} · {ws.settings.name}</p></div></div>
-              <button type="button" onClick={() => setMore(false)} aria-label="Tutup" className="grid size-10 place-items-center rounded-md hover:bg-paper-2"><X size={20} /></button>
+              <button type="button" onClick={() => setMore(false)} aria-label="Tutup" className="grid size-10 place-items-center rounded-full hover:bg-paper-2"><X size={20} /></button>
             </div>
-            <ul className="p-2">
+            <ul className="grid grid-cols-1 gap-1 p-2">
               {items.map((i) => (
                 <li key={i.to}>
-                  <Link to={i.to} className="flex items-center gap-3 rounded-md px-3 py-3 hover:bg-paper">
-                    <span className="grid size-9 place-items-center rounded-md bg-paper-2 text-ink-2"><i.icon size={18} /></span>
+                  <Link to={i.to} onClick={pick(i)} className="flex items-center gap-3 rounded-2xl px-3 py-2.5 hover:bg-paper">
+                    <IconTile area={i.area} icon={i.icon} size={38} />
                     <span className="min-w-0 flex-1"><span className="block text-[0.9375rem] font-semibold">{i.label}</span><span className="block truncate text-[0.8125rem] text-ink-3">{i.hint}</span></span>
                     {!!badges[i.area] && <span className="rounded-full bg-chili px-2 text-[11px] font-bold leading-5 text-white num">{badges[i.area]}</span>}
                     <ChevronRight size={16} className="text-ink-3" />
                   </Link>
                 </li>
               ))}
-              <li><Link to="/app/masuk" className="flex items-center gap-3 rounded-md px-3 py-3 text-bad hover:bg-bad-soft"><span className="grid size-9 place-items-center rounded-md bg-bad-soft"><LogOut size={18} /></span><span className="text-[0.9375rem] font-semibold">Ganti pengguna</span></Link></li>
+              <li><Link to="/app/masuk" className="flex items-center gap-3 rounded-2xl px-3 py-2.5 text-bad hover:bg-bad-soft"><span className="grid size-[38px] place-items-center rounded-[10px] bg-bad-soft"><LogOut size={18} /></span><span className="text-[0.9375rem] font-semibold">Ganti pengguna</span></Link></li>
             </ul>
           </div>
         </div>
@@ -230,13 +284,35 @@ export function Shell() {
   );
 }
 
-function SideLink({ item, badge }: { item: NavItem; badge?: number }) {
+/** Tombol 3D / 2D: 3D = ruang rumah makan, 2D = halaman kerja biasa. */
+function ViewSwitch({ is3d, on3d, on2d }: { is3d: boolean; on3d: () => void; on2d: () => void }) {
+  const gl = useMemo(hasWebGL, []);
   return (
-    <NavLink to={item.to} end={item.to === "/app"} className={({ isActive }) => cx("group flex items-center gap-3 rounded-md px-2.5 py-2 text-[0.9rem] font-medium transition-colors", isActive ? "bg-forest text-[#fffcfd]" : "text-ink-2 hover:bg-paper-2 hover:text-ink")}>
+    <div role="radiogroup" aria-label="Tampilan" className="relative inline-flex rounded-full bg-[#f1e4d4] p-0.5">
+      <span aria-hidden className={cx("absolute inset-y-0.5 w-[calc(50%-2px)] rounded-full bg-forest shadow-[0_4px_12px_-6px_rgba(122,31,58,.9)] transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)]", is3d ? "translate-x-0.5" : "translate-x-[calc(100%+2px)]")} />
+      <button type="button" role="radio" aria-checked={is3d} disabled={!gl} onClick={on3d} className={cx("relative z-10 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-semibold transition-colors disabled:opacity-40", is3d ? "text-[#fff7ec]" : "text-ink-2")}><Box size={15} />3D</button>
+      <button type="button" role="radio" aria-checked={!is3d} onClick={on2d} className={cx("relative z-10 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-semibold transition-colors", !is3d ? "text-[#fff7ec]" : "text-ink-2")}><Square size={14} />2D</button>
+    </div>
+  );
+}
+
+function MoodButtons() {
+  const { night, xmas, set } = useMood();
+  return (
+    <>
+      <button type="button" onClick={() => set({ night: !night })} aria-pressed={night} title={night ? "Suasana malam (klik untuk siang)" : "Suasana siang (klik untuk malam)"} aria-label={night ? "Ganti ke suasana siang" : "Ganti ke suasana malam"} className={cx("grid size-9 place-items-center rounded-full transition-colors", night ? "bg-[#2a1a3a] text-[#f3d48a]" : "text-ink-2 hover:bg-[#f4e6d6]")}>{night ? <Moon size={17} /> : <Sun size={17} />}</button>
+      <button type="button" onClick={() => set({ xmas: !xmas })} aria-pressed={xmas} title={xmas ? "Dekorasi Natal: nyala" : "Dekorasi Natal: mati"} aria-label={xmas ? "Matikan dekorasi Natal" : "Nyalakan dekorasi Natal"} className={cx("grid size-9 place-items-center rounded-full transition-colors", xmas ? "bg-[#1f5a3c] text-[#ffe2a8]" : "text-ink-2 hover:bg-[#f4e6d6]")}><TreePine size={17} /></button>
+    </>
+  );
+}
+
+function SideLink({ item, badge, onClick, focused }: { item: NavItem; badge?: number; onClick?: (e: React.MouseEvent) => void; focused?: boolean }) {
+  return (
+    <NavLink to={item.to} end={item.to === "/app"} onClick={onClick} className={({ isActive }) => cx("group relative flex items-center gap-3 rounded-xl px-2 py-1.5 text-[0.9rem] font-medium transition-all duration-200", isActive || focused ? "bg-[#fff7ec] text-[#4a0f24] shadow-[0_6px_18px_-12px_rgba(74,15,36,.6)] ring-1 ring-[#ecd6c4]" : "text-ink-2 hover:translate-x-0.5 hover:bg-[#f6eadc] hover:text-ink")}>
       {({ isActive }) => (<>
-        <item.icon size={18} className={isActive ? "text-brass-2" : "text-ink-3 group-hover:text-ink-2"} />
+        <IconTile area={item.area} icon={item.icon} active={isActive || focused} />
         <span className="flex-1 truncate">{item.label}</span>
-        {!!badge && <span className={cx("min-w-[20px] rounded-full px-1.5 text-center text-[11px] font-bold leading-5 num", isActive ? "bg-[#fffcfd] text-forest" : "bg-chili text-white")}>{badge}</span>}
+        {!!badge && <span className="min-w-[20px] rounded-full bg-chili px-1.5 text-center text-[11px] font-bold leading-5 text-white num">{badge}</span>}
       </>)}
     </NavLink>
   );
@@ -245,8 +321,8 @@ function SideLink({ item, badge }: { item: NavItem; badge?: number }) {
 export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   const init = name.replace(/^(bu|pak|mas|mbak)\s+/i, "").split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   const hue = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 5;
-  const bg = ["#7A2F72", "#B07C22", "#4F6BB5", "#C23A5A", "#2F8A86"][hue];
-  return <span className="grid shrink-0 place-items-center rounded-full font-semibold text-white" style={{ width: size, height: size, background: bg, fontSize: size * 0.36 }} aria-hidden>{init}</span>;
+  const bg = ["linear-gradient(135deg,#a6354f,#5e1429)", "linear-gradient(135deg,#d6a956,#8c6420)", "linear-gradient(135deg,#5b78c9,#2f4a95)", "linear-gradient(135deg,#3f9a7d,#1f6450)", "linear-gradient(135deg,#9a62c4,#5f3388)"][hue];
+  return <span className="grid shrink-0 place-items-center rounded-full font-semibold text-white ring-2 ring-[#fff7ec]" style={{ width: size, height: size, background: bg, fontSize: size * 0.36 }} aria-hidden>{init}</span>;
 }
 
 export function PageSkeleton() {

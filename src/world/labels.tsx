@@ -20,7 +20,7 @@ export function LabelLayer({ anchors, reg, hidden }: { anchors: Anchor[]; reg: R
   );
 }
 
-export function Projector({ reg, ver }: { reg: React.MutableRefObject<Registry>; ver: string }) {
+export function Projector({ reg, ver, fade }: { reg: React.MutableRefObject<Registry>; ver: string; fade?: number }) {
   const { camera, size, invalidate } = useThree();
   useEffect(() => { invalidate(); }, [ver, invalidate]);
   const tmp = useRef(new THREE.Vector3());
@@ -29,6 +29,12 @@ export function Projector({ reg, ver }: { reg: React.MutableRefObject<Registry>;
       const p = tmp.current.copy(v).project(camera);
       const vis = p.z < 1 && p.x > -1.2 && p.x < 1.2 && p.y > -1.2 && p.y < 1.2;
       if (!vis) { el.style.visibility = "hidden"; return; }
+      if (fade) {
+        const d = camera.position.distanceTo(v);
+        const o = Math.max(0, Math.min(1, (fade - d) / 2));
+        if (o <= 0) { el.style.visibility = "hidden"; return; }
+        el.style.opacity = o.toFixed(2);
+      } else if (el.style.opacity) el.style.opacity = "";
       const x = (p.x * 0.5 + 0.5) * size.width, y = (-p.y * 0.5 + 0.5) * size.height;
       el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       el.style.visibility = "visible";

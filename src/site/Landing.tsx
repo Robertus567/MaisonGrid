@@ -180,7 +180,7 @@ function Preview() {
       <div ref={box} className="relative aspect-[4/3] overflow-hidden rounded-[22px] border-gold-grad bg-[#2a1219] p-0 shadow-[0_40px_80px_-40px_rgba(74,15,36,.7)]">
         {gl ? (visible && (
           <Suspense fallback={<div className="absolute inset-0 grid place-items-center text-[0.875rem] text-[#d9c6b6]">Menyiapkan denah 3D…</div>}>
-            <World key={viewer + floor.id} ws={ws} viewer={viewer} floorId={floor.id} scene="inside" walk={false} flight={null} quality={isMobile() ? "low" : "high"} autoRotate labels onSpot={setSpot} onTable={() => setSpot(null)} />
+            <World key={viewer + floor.id} ws={ws} viewer={viewer} floorId={floor.id} scene="inside" quality={isMobile() ? "low" : "high"} autoRotate labels onSpot={setSpot} onTable={() => setSpot(null)} />
           </Suspense>
         )) : <div className="absolute inset-0 p-2"><Plan2D ws={ws} floorId={floor.id} viewer={viewer} onSpot={setSpot} /></div>}
         {spot && <div role="status" className="anim-rise absolute right-3 bottom-3 left-3 rounded-2xl border border-[#e6d3bb] bg-[#fffaf2]/95 px-4 py-3 text-[0.875rem] shadow-[var(--shadow-2)] backdrop-blur"><b>{spot.label}.</b> {spot.desc}</div>}

@@ -176,3 +176,6 @@ textarea:focus-visible, select:focus-visible { outline: none; }
 /* pita berjalan */
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .marquee { animation: marquee 38s linear infinite; }
+
+@keyframes page-in { from { opacity: 0; transform: translateY(10px) scale(.995); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+.page-in { animation: page-in .5s var(--ease-soft) both; }

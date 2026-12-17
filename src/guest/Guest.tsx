@@ -115,7 +115,7 @@ function Welcome({ ws, onStart, voided }: { ws: WorkspaceState; onStart: (billId
             <div className={cx("relative overflow-hidden rounded-lg border border-line bg-card", view === "3d" ? "h-[360px] md:h-[440px]" : "")}>
               {view === "3d" ? (
                 <Suspense fallback={<div className="grid h-full place-items-center text-ink-3">Menyiapkan ruang 3D…</div>}>
-                  <World ws={ws} viewer="guest" floorId={floorId} scene="inside" walk={false} quality={isMobile() ? "low" : "high"} flight={null} pickTable={pick?.id} onTable={(pt) => { setPick(pt.table); setErr({}); }} />
+                  <World ws={ws} viewer="guest" floorId={floorId} scene="inside" quality={isMobile() ? "low" : "high"} pickTable={pick?.id} onTable={(pt) => { setPick(pt.table); setErr({}); }} />
                 </Suspense>
               ) : <div className="aspect-[3/2] p-1"><Plan2D ws={ws} floorId={floorId} viewer="guest" pickTable={pick?.id} onTable={(pt) => { setPick(pt.table); setErr({}); }} /></div>}
             </div>
