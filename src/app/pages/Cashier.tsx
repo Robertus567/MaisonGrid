@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Receipt as ReceiptIcon, Banknote, QrCode, CreditCard, Landmark, ShoppingBag, Printer, AlertCircle, CheckCircle2, ChevronRight, DoorOpen } from "lucide-react";
+import { Receipt as ReceiptIcon, Banknote, QrCode, CreditCard, Landmark, ShoppingBag, Printer, AlertCircle, CheckCircle2, ChevronRight, DoorOpen, HandCoins, Utensils } from "lucide-react";
 import { useWs, act } from "../../store/ws";
 import type { Bill, PayMethod } from "../../domain/types";
 import { billPlace, billStage, BILL_STAGE_LABEL, billTotals, payBlockers, readyToServe } from "../../domain/logic";
@@ -122,7 +122,14 @@ export default function Cashier() {
 
   const List = (
     <div className="grid gap-3">
-      <Segmented label="Daftar tagihan" value={tab} onChange={setTab} options={[{ value: "tagih", label: "Minta tagihan", count: lists.tagih.length }, { value: "makan", label: "Masih makan", count: lists.makan.length }, { value: "bungkus", label: "Bungkus", count: lists.bungkus.length }, { value: "lunas", label: "Lunas, masih duduk", count: lists.lunas.length }]} />
+      <div role="tablist" aria-label="Daftar tagihan" className="grid grid-cols-2 gap-1.5 rounded-2xl border border-line bg-paper-2 p-1.5">
+        {([["tagih", "Minta bayar", HandCoins], ["makan", "Masih makan", Utensils], ["bungkus", "Bungkus", ShoppingBag], ["lunas", "Lunas, belum pulang", DoorOpen]] as const).map(([v, l, I]) => (
+          <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={cx("flex h-10 min-w-0 items-center gap-2 rounded-xl px-3 text-left text-[0.8125rem] font-semibold transition-colors", tab === v ? "bg-card text-ink shadow-[var(--shadow-1)]" : "text-ink-2 hover:bg-card/60")}>
+            <I size={15} className={tab === v ? "text-forest" : "text-ink-3"} /><span className="min-w-0 flex-1 truncate">{l}</span>
+            <span className={cx("rounded-full px-1.5 text-[11px] num", tab === v ? "bg-forest text-white" : "bg-paper-3 text-ink-2")}>{lists[v].length}</span>
+          </button>
+        ))}
+      </div>
       {lists[tab].length ? (
         <ul className="grid gap-2">
           {tab === "lunas" ? lists.lunas.map((b) => (

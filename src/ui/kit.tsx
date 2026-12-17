@@ -137,7 +137,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
     <div role="tablist" aria-label={label} className="inline-flex max-w-full overflow-x-auto no-scrollbar rounded-md border border-line bg-paper-2 p-1 gap-1">
       {options.map((o) => (
         <button key={o.value} role="tab" type="button" aria-selected={value === o.value} onClick={() => onChange(o.value)}
-          className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-[5px] font-semibold transition-colors", size === "sm" ? "h-8 px-2.5 text-[0.8125rem]" : "h-9 px-3 text-[0.875rem]",
+          className={cx("inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] font-semibold transition-colors", size === "sm" ? "h-8 px-2.5 text-[0.8125rem]" : "h-9 px-3 text-[0.875rem]",
             value === o.value ? "bg-card text-ink shadow-[var(--shadow-1)]" : "text-ink-2 hover:text-ink")}>
           {o.label}
           {o.count !== undefined && <span className={cx("rounded-full px-1.5 text-[11px] num", value === o.value ? "bg-forest text-white" : "bg-paper-3 text-ink-2")}>{o.count}</span>}

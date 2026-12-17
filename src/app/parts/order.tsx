@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, ShoppingBag, Trash2, Flame, ChevronUp, MessageSquare } from "lucide-react";
+import { Plus, Search, ShoppingBag, Trash2, Flame, ChevronUp, MessageSquare } from "lucide-react";
 import type { ItemStatus, MenuCategory, MenuItem, WorkspaceState, Bill } from "../../domain/types";
 import { availabilityAll, billTotals, billableLines, ITEM_LABEL, ITEM_LABEL_GUEST, type Availability } from "../../domain/logic";
 import { money, cx, qtyUnit, time } from "../../lib/format";
@@ -24,7 +24,7 @@ export function availText(a: Availability | undefined) {
 }
 
 /** Pemilih menu + keranjang. Dipakai pelayan, kasir, dan tamu. */
-export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest }: { ws: WorkspaceState; onSubmit: (lines: CartLine[], note: string) => boolean | void; submitLabel: string; guest?: boolean; busy?: boolean; addRequest?: { menuId: string; key: number } | null }) {
+export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest, page }: { page?: boolean; ws: WorkspaceState; onSubmit: (lines: CartLine[], note: string) => boolean | void; submitLabel: string; guest?: boolean; busy?: boolean; addRequest?: { menuId: string; key: number } | null }) {
   const avail = useMemo(() => availabilityAll(ws), [ws]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<MenuCategory | "all">("all");
@@ -92,21 +92,22 @@ export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest 
   );
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
+    <div className="@container">
+    <div className="grid gap-5 @3xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0">
-        <div className="sticky top-14 z-10 -mx-1 mb-3 grid gap-2 bg-paper/95 px-1 pt-1 pb-2 backdrop-blur">
+        <div className={cx("sticky z-10 -mx-1 mb-3 grid gap-2 bg-paper/95 px-1 pt-0 pb-2 backdrop-blur @2xl:grid-cols-[260px_minmax(0,1fr)] @2xl:items-center", page || guest ? "top-14" : "top-0")}>
           <label className="relative block">
             <span className="sr-only">Cari menu</span>
             <Search size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari menu…" className="h-11 w-full rounded-md border border-line-2 bg-card pr-3 pl-9 text-[0.9375rem] field-ring" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari menu…" className="h-10 w-full rounded-full border border-line-2 bg-card pr-3 pl-9 text-[0.9375rem] field-ring" />
           </label>
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar" role="tablist" aria-label="Kategori menu">
             {(["all", ...cats] as const).map((c) => (
-              <button key={c} type="button" role="tab" aria-selected={cat === c} onClick={() => setCat(c as any)} className={cx("h-9 shrink-0 rounded-full border px-3.5 text-[0.8125rem] font-semibold transition-colors", cat === c ? "border-forest bg-forest text-white" : "border-line-2 bg-card text-ink-2 hover:border-ink-3")}>{c === "all" ? "Semua" : c}</button>
+              <button key={c} type="button" role="tab" aria-selected={cat === c} onClick={() => setCat(c as any)} className={cx("h-8 shrink-0 rounded-full border px-3 text-[0.8125rem] font-semibold transition-colors", cat === c ? "border-forest bg-forest text-white" : "border-line-2 bg-card text-ink-2 hover:border-ink-3")}>{c === "all" ? "Semua" : c}</button>
             ))}
           </div>
         </div>
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid gap-2 @xl:grid-cols-2">
           {shown.map((m) => {
             const a = avail[m.id];
             const out = (a?.portions ?? 0) <= 0;
@@ -129,7 +130,7 @@ export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest 
                   </div>
                   <div className="self-center">
                     {n ? <Stepper size="sm" label={m.name} value={n} min={0} max={Math.max(n, max)} onChange={(v) => setQty(m.id, v)} />
-                      : <Button size="sm" variant="secondary" disabled={out} onClick={() => setQty(m.id, 1)} aria-label={`Tambah ${m.name}`}>Tambah</Button>}
+                      : <button type="button" disabled={out} onClick={() => setQty(m.id, 1)} aria-label={`Tambah ${m.name}`} title="Tambah" className="grid size-9 place-items-center rounded-full border border-line-2 bg-card text-forest transition-colors hover:border-forest hover:bg-forest hover:text-white disabled:opacity-40"><Plus size={17} /></button>}
                   </div>
                 </div>
               </li>
@@ -140,15 +141,15 @@ export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest 
       </div>
 
       {/* Keranjang: panel samping di layar lebar, lembar bawah di HP */}
-      <aside className="hidden lg:block">
-        <div className="sticky top-20 card p-4">
+      <aside className="hidden @3xl:block">
+        <div className={cx("sticky card p-4", page || guest ? "top-20" : "top-0")}>
           <h2 className="mb-3 flex items-center gap-2 font-sans text-[1rem] font-semibold tracking-normal"><ShoppingBag size={18} className="text-brass" />Daftar pesanan</h2>
           {CartBody}
         </div>
       </aside>
-      <div className="lg:hidden">
+      <div className="contents @3xl:hidden">
         {!!cart.length && !open && (
-          <button type="button" onClick={() => setOpen(true)} className="fixed inset-x-3 bottom-[76px] z-30 flex h-14 items-center justify-between rounded-lg bg-forest px-4 text-white shadow-[var(--shadow-3)] anim-rise" style={guest ? { bottom: 16 } : undefined}>
+          <button type="button" onClick={() => setOpen(true)} className={cx("z-30 flex h-14 items-center justify-between rounded-2xl bg-forest px-4 text-white shadow-[var(--shadow-3)] anim-rise", page || guest ? "fixed inset-x-3 bottom-[76px]" : "sticky bottom-0 mt-3 w-full")} style={guest ? { bottom: 16 } : undefined}>
             <span className="flex items-center gap-2 font-semibold"><ShoppingBag size={18} />{count} item · {money(total)}</span>
             <span className="flex items-center gap-1 text-[0.875rem] font-semibold">Lihat<ChevronUp size={16} /></span>
           </button>
@@ -164,6 +165,7 @@ export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest 
           </div>
         )}
       </div>
+    </div>
     </div>
   );
 }
