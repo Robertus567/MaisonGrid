@@ -23,7 +23,6 @@ const World = lazy(() => import("../../world/World").then((m) => ({ default: m.W
 const INFO: Record<string, string> = {
   toilet: "Toilet terpisah untuk pria (urinoir + bilik) dan wanita (bilik WC duduk), masing-masing dengan wastafel.",
   wastafel: "Wastafel umum untuk cuci tangan sebelum dan sesudah makan.",
-  mushola: "Mushola dengan tempat wudu dan rak sepatu, terbuka untuk tamu.",
 };
 
 export default function Room() {
@@ -118,7 +117,7 @@ export default function Room() {
       {scene === "inside" && !flight && (
         <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[min(420px,calc(100%-24px))] rounded-lg bg-card/92 px-4 py-3 shadow-sm ring-1 ring-line backdrop-blur">
           <p className="text-[0.75rem] font-semibold tracking-[0.12em] text-brass uppercase">Sudut pandang {ROLE_LABEL[me.role].toLowerCase()} · {floor.name}</p>
-          <p className="mt-0.5 hidden text-[0.875rem] text-ink-2 sm:block">{walk ? (coarse ? "Geser joystick untuk berjalan. Dekati benda lalu ketuk tombolnya." : "Jalan dengan W A S D atau panah. Dekati benda lalu tekan E.") : (floor.level === 1 ? roleHint[me.role] : `Lantai ini berisi meja tamu, ${floor.level === 2 ? "mushola" : "ruang keluarga"}, toilet pria & wanita, wastafel, dan lift.`) + " Klik benda untuk membukanya."}</p>
+          <p className="mt-0.5 hidden text-[0.875rem] text-ink-2 sm:block">{walk ? (coarse ? "Geser joystick untuk berjalan. Dekati benda lalu ketuk tombolnya." : "Jalan dengan W A S D atau panah. Dekati benda lalu tekan E.") : (floor.level === 1 ? roleHint[me.role] : `Lantai ini berisi meja tamu, ruang keluarga, toilet pria & wanita, wastafel, dan lift.`) + " Klik benda untuk membukanya."}</p>
         </div>
       )}
 
@@ -214,7 +213,7 @@ function FloorList({ floors, current, onPick, big }: { floors: { id: string; lev
             <button type="button" onClick={() => onPick(f.id)} aria-current={f.id === current ? "true" : undefined}
               className={cx("flex w-full items-center gap-3 px-3 text-left hover:bg-paper", big ? "py-3" : "py-2", f.id === current && "bg-forest-soft")}>
               <span className={cx("grid size-8 shrink-0 place-items-center rounded-full border text-[0.8125rem] font-bold num", f.id === current ? "border-forest bg-forest text-white" : "border-line-2")}>{f.level}</span>
-              <span className="min-w-0"><span className="block truncate text-[0.875rem] font-semibold">{f.label || f.name}</span><span className="text-[0.75rem] text-ink-3">{busy}/{ts.length} meja terisi{f.level === 2 ? " · mushola" : ""}</span></span>
+              <span className="min-w-0"><span className="block truncate text-[0.875rem] font-semibold">{f.label || f.name}</span><span className="text-[0.75rem] text-ink-3">{busy}/{ts.length} meja terisi</span></span>
             </button>
           </li>
         );

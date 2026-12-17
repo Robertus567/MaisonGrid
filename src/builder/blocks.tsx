@@ -18,13 +18,13 @@ export const themeStyle = (t: SiteTheme): CSSProperties => Object.fromEntries(Ob
 export interface LinkCtx { view: PublicView; base: string; onNav?: (pageId: string, blockId?: string) => void }
 export function resolve(to: LinkTarget, c: LinkCtx): { href?: string; external?: boolean; label: string } {
   const pageOf = (id: string) => c.view.site.pages.find((p) => p.id === id);
-  const wa = c.view.settings.whatsapp.replace(/\D/g, "").replace(/^0/, "62");
+  const wa = (c.view.settings.whatsapp || "").replace(/\D/g, "").replace(/^0/, "62");
   switch (to.kind) {
     case "page": { const p = pageOf(to.pageId); return { href: p ? `${c.base}${p.slug ? "/" + p.slug : ""}` : undefined, label: p ? `Halaman ${p.title}` : "Halaman terhapus" }; }
     case "section": { const p = pageOf(to.pageId); return { href: p ? `${c.base}${p.slug ? "/" + p.slug : ""}#${to.blockId}` : undefined, label: p ? `Bagian di ${p.title}` : "Bagian terhapus" }; }
     case "order": return { href: `/tamu/${c.view.id}`, label: "Halaman pesan online" };
     case "whatsapp": return { href: `https://wa.me/${wa}${to.text ? `?text=${encodeURIComponent(to.text)}` : ""}`, external: true, label: "Chat WhatsApp" };
-    case "phone": return { href: `tel:${c.view.settings.phone.replace(/\s/g, "")}`, label: "Telepon" };
+    case "phone": return { href: `tel:${(c.view.settings.phone || "").replace(/\s/g, "")}`, label: "Telepon" };
     case "maps": return { href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${c.view.settings.name} ${c.view.settings.address} ${c.view.settings.city}`)}`, external: true, label: "Google Maps" };
     case "url": return { href: to.url || undefined, external: true, label: to.url };
     default: return { label: "Tanpa tautan" };

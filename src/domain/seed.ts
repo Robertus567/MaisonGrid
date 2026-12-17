@@ -146,7 +146,7 @@ export function seedFloors(count: number, tablesPerFloor: number[]): { floors: F
   const tables: Table[] = [];
   for (let l = 1; l <= count; l++) {
     const fid = `f-${l}`;
-    floors.push({ id: fid, level: l, name: `Lantai ${l}`, label: l === 1 ? "Ruang makan utama" : l === 2 ? "Ruang keluarga & mushola" : undefined });
+    floors.push({ id: fid, level: l, name: `Lantai ${l}`, label: l === 1 ? "Ruang makan utama" : l === 2 ? "Ruang keluarga" : undefined });
     const letter = String.fromCharCode(64 + l);
     const n = tablesPerFloor[l - 1] ?? 6;
     for (let i = 1; i <= n; i++) tables.push({ id: `t-${letter}${i}`, floorId: fid, code: `${letter}${i}`, seats: i % 3 === 0 ? 2 : i % 4 === 0 ? 6 : 4 });

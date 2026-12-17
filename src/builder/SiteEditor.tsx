@@ -1,1 +1,503 @@
-export default function P() { return <div className="p-8">builder/SiteEditor</div>; }
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowLeft, ArrowDown, ArrowUp, Eye, EyeOff, Trash2, Plus, Laptop, Tablet, Smartphone, Undo2, ExternalLink, ChevronLeft,
+  Megaphone, PanelTop, Star, BookOpen, Feather, Clock, MapPin, ListChecks, Images, Quote, MousePointerClick, HelpCircle, Type, Wand2, Check, AlertTriangle,
+} from "lucide-react";
+import type { Block, BlockType, Cta, LinkTarget, Site, SitePage, SiteTheme } from "../domain/types";
+import { publicView } from "../domain/public";
+import type { SiteCopyInput, SiteCopyOutput } from "../domain/ai-shared";
+import { useWs, act } from "../store/ws";
+import { toast } from "../store/toast";
+import { askAi, AI_SOURCE_LABEL } from "../lib/ai";
+import { siteUrl } from "../lib/links";
+import { cx, slugify, uid } from "../lib/format";
+import { Badge, Button, Field, Input, Modal, Segmented, Select, Stepper, Switch, Textarea } from "../ui/kit";
+import { ART_OPTIONS } from "../ui/FoodArt";
+import { LogoMark } from "../ui/Logo";
+import { SitePageView, THEMES, resolve } from "./blocks";
+
+/* ===== Katalog widget rumah makan ===== */
+type Meta = { label: string; desc: string; icon: typeof Star; make: () => Record<string, any> };
+export const BLOCKS: Record<BlockType, Meta> = {
+  hero: { label: "Sambutan utama", desc: "Judul besar, kalimat pembuka, dan dua tombol.", icon: PanelTop, make: () => ({ eyebrow: "Selamat datang", title: "Judul utama halaman", text: "Ceritakan dalam satu atau dua kalimat apa yang membuat rumah makan Anda istimewa.", primary: { label: "Lihat menu", to: { kind: "order" } }, secondary: { label: "", to: { kind: "none" } }, art: "rice-plate" }) },
+  announce: { label: "Pengumuman", desc: "Satu baris kabar singkat di bagian paling atas.", icon: Megaphone, make: () => ({ text: "Tulis kabar singkat, misalnya jam buka saat libur." }) },
+  signature: { label: "Menu andalan", desc: "Tiga sampai enam hidangan unggulan, ikut status habis.", icon: Star, make: () => ({ eyebrow: "Paling sering dipesan", title: "Hidangan andalan", count: 3, cta: { label: "Semua menu", to: { kind: "none" } } }) },
+  menu: { label: "Daftar menu lengkap", desc: "Semua menu aktif per kategori, harga, dan tanda habis.", icon: BookOpen, make: () => ({ showSoldOut: true }) },
+  about: { label: "Cerita usaha", desc: "Kisah singkat dan tiga angka penting.", icon: Feather, make: () => ({ eyebrow: "Cerita kami", title: "Tentang kami", text: "Tuliskan asal-usul rumah makan, resep keluarga, atau cara Anda memasak.", stat1: "", stat1Label: "", stat2: "", stat2Label: "", stat3: "", stat3Label: "" }) },
+  hours: { label: "Jam buka", desc: "Diambil otomatis dari Pengaturan, hari ini ditandai.", icon: Clock, make: () => ({ title: "Jam buka" }) },
+  location: { label: "Lokasi & kontak", desc: "Alamat, petunjuk arah, tombol Maps dan WhatsApp.", icon: MapPin, make: () => ({ title: "Lokasi dan kontak", note: "" }) },
+  facilities: { label: "Fasilitas", desc: "Daftar fasilitas dengan ikon yang dipilih otomatis.", icon: ListChecks, make: () => ({ title: "Fasilitas", items: ["Toilet pria & wanita", "Parkir", "Ruang ber-AC"] }) },
+  gallery: { label: "Galeri", desc: "Kisi foto hidangan dari menu Anda.", icon: Images, make: () => ({ title: "Galeri" }) },
+  reviews: { label: "Ulasan tamu", desc: "Tiga kutipan dari pelanggan.", icon: Quote, make: () => ({ title: "Kata tamu kami", items: [{ name: "Nama tamu", text: "Tulis ulasan yang pernah Anda terima." }] }) },
+  cta: { label: "Ajakan bertindak", desc: "Pita berwarna dengan satu tombol penting.", icon: MousePointerClick, make: () => ({ title: "Mau pesan tempat?", text: "Hubungi kami sehari sebelumnya.", button: { label: "Hubungi via WhatsApp", to: { kind: "whatsapp" } } }) },
+  faq: { label: "Tanya jawab", desc: "Pertanyaan yang sering diajukan tamu.", icon: HelpCircle, make: () => ({ title: "Pertanyaan umum", items: [{ q: "Pertanyaan?", a: "Jawaban singkat." }] }) },
+  text: { label: "Teks bebas", desc: "Judul, paragraf, dan tombol opsional.", icon: Type, make: () => ({ eyebrow: "", title: "Judul bagian", text: "Isi paragraf.", button: { label: "", to: { kind: "none" } } }) },
+};
+
+type FieldDef = { k: string; label: string; kind: "text" | "area" | "cta" | "count" | "switch" | "art" | "strings" | "reviews" | "faq"; hint?: string; req?: boolean };
+const FIELDS: Record<BlockType, FieldDef[]> = {
+  announce: [{ k: "text", label: "Isi pengumuman", kind: "text", req: true }],
+  hero: [{ k: "eyebrow", label: "Teks kecil di atas judul", kind: "text" }, { k: "title", label: "Judul", kind: "area", req: true }, { k: "text", label: "Kalimat pembuka", kind: "area" }, { k: "primary", label: "Tombol utama", kind: "cta" }, { k: "secondary", label: "Tombol kedua", kind: "cta" }, { k: "art", label: "Gambar hidangan", kind: "art" }],
+  signature: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text", req: true }, { k: "count", label: "Jumlah hidangan", kind: "count", hint: "Menu bertanda unggulan tampil lebih dulu." }, { k: "cta", label: "Tombol", kind: "cta" }],
+  menu: [{ k: "showSoldOut", label: "Tampilkan menu yang habis", kind: "switch", hint: "Dicoret dengan tulisan Habis, supaya tamu tahu menu itu ada." }],
+  about: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text", req: true }, { k: "text", label: "Cerita", kind: "area" }, { k: "stat1", label: "Angka 1", kind: "text" }, { k: "stat1Label", label: "Keterangan angka 1", kind: "text" }, { k: "stat2", label: "Angka 2", kind: "text" }, { k: "stat2Label", label: "Keterangan angka 2", kind: "text" }, { k: "stat3", label: "Angka 3", kind: "text" }, { k: "stat3Label", label: "Keterangan angka 3", kind: "text" }],
+  hours: [{ k: "title", label: "Judul", kind: "text", hint: "Jam diambil dari Pengaturan > Jam buka." }],
+  location: [{ k: "title", label: "Judul", kind: "text" }, { k: "note", label: "Petunjuk arah", kind: "area", hint: "Alamat dan nomor diambil dari Pengaturan > Profil usaha." }],
+  facilities: [{ k: "title", label: "Judul", kind: "text" }, { k: "items", label: "Fasilitas", kind: "strings" }],
+  gallery: [{ k: "title", label: "Judul", kind: "text", hint: "Gambar diambil dari foto menu." }],
+  reviews: [{ k: "title", label: "Judul", kind: "text" }, { k: "items", label: "Ulasan", kind: "reviews" }],
+  cta: [{ k: "title", label: "Judul", kind: "text", req: true }, { k: "text", label: "Keterangan", kind: "area" }, { k: "button", label: "Tombol", kind: "cta" }],
+  faq: [{ k: "title", label: "Judul", kind: "text" }, { k: "items", label: "Pertanyaan", kind: "faq" }],
+  text: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "text", label: "Paragraf", kind: "area" }, { k: "button", label: "Tombol", kind: "cta" }],
+};
+
+/* ===== Pemeriksaan sebelum simpan ===== */
+type Problem = { pageId: string; blockId?: string; msg: string };
+function ctaProblem(c: Cta | undefined, site: Site): string | null {
+  if (!c || !c.label?.trim() || c.to.kind === "none") return null;
+  if (c.to.kind === "url" && !/^https?:\/\/\S+\.\S+/.test(c.to.url || "")) return `Tombol "${c.label}": alamat web harus diawali https://`;
+  if ((c.to.kind === "page" || c.to.kind === "section") && !site.pages.some((p) => p.id === (c.to as any).pageId)) return `Tombol "${c.label}" menuju halaman yang sudah dihapus.`;
+  if (c.to.kind === "section") { const pg = site.pages.find((p) => p.id === (c.to as any).pageId); if (pg && !pg.blocks.some((b) => b.id === (c.to as any).blockId)) return `Tombol "${c.label}" menuju bagian yang sudah dihapus.`; }
+  return null;
+}
+export function problemsOf(site: Site): Problem[] {
+  const out: Problem[] = [];
+  const slugs = new Set<string>();
+  for (const p of site.pages) {
+    if (!p.title.trim()) out.push({ pageId: p.id, msg: "Ada halaman tanpa nama." });
+    if (slugs.has(p.slug)) out.push({ pageId: p.id, msg: `Alamat halaman "${p.title}" sama dengan halaman lain.` });
+    slugs.add(p.slug);
+    for (const b of p.blocks) {
+      for (const f of FIELDS[b.type]) {
+        if (f.req && !String(b.props[f.k] ?? "").trim()) out.push({ pageId: p.id, blockId: b.id, msg: `${BLOCKS[b.type].label}: ${f.label.toLowerCase()} wajib diisi.` });
+        if (f.kind === "cta") { const m = ctaProblem(b.props[f.k], site); if (m) out.push({ pageId: p.id, blockId: b.id, msg: m }); }
+      }
+    }
+  }
+  const n = ctaProblem(site.navCta, site); if (n) out.push({ pageId: site.pages[0]?.id, msg: `Tombol navigasi: ${n}` });
+  return out;
+}
+
+const DEVICES = { laptop: { w: 1240, label: "Laptop", icon: Laptop }, tablet: { w: 820, label: "Tablet", icon: Tablet }, hp: { w: 390, label: "HP", icon: Smartphone } } as const;
+type Device = keyof typeof DEVICES;
+
+export default function SiteEditor() {
+  const ws = useWs((s) => s.ws)!;
+  const nav = useNavigate();
+  const [draft, setDraft] = useState<Site>(() => structuredClone(ws.site));
+  const [hist, setHist] = useState<Site[]>([]);
+  const [pageId, setPageId] = useState(draft.pages[0].id);
+  const [sel, setSel] = useState<string | null>(null);
+  const [tab, setTab] = useState<"bagian" | "halaman" | "tema">("bagian");
+  const [device, setDevice] = useState<Device>(() => (innerWidth < 900 ? "hp" : "laptop"));
+  const [mobileView, setMobileView] = useState<"edit" | "lihat">("edit");
+  const [palette, setPalette] = useState(false);
+  const [mnav, setMnav] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [boxW, setBoxW] = useState(1000);
+  const [boxH, setBoxH] = useState(700);
+
+  const saved = JSON.stringify(ws.site);
+  const dirty = JSON.stringify(draft) !== saved;
+  const problems = useMemo(() => problemsOf(draft), [draft]);
+  const page = draft.pages.find((p) => p.id === pageId) || draft.pages[0];
+  const block = page.blocks.find((b) => b.id === sel) || null;
+  const view = useMemo(() => ({ ...publicView(ws), site: draft }), [ws, draft]);
+
+  useEffect(() => { const h = (e: BeforeUnloadEvent) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } }; addEventListener("beforeunload", h); return () => removeEventListener("beforeunload", h); }, [dirty]);
+  useEffect(() => { document.title = `Website restoran · ${ws.settings.name}`; }, [ws.settings.name]);
+  useEffect(() => {
+    if (!box.current) return;
+    const ro = new ResizeObserver(([e]) => { setBoxW(e.contentRect.width); setBoxH(e.contentRect.height); });
+    ro.observe(box.current);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !(e.target as HTMLElement).closest("input,textarea")) { e.preventDefault(); undo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); }
+    };
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  });
+
+  /* --- perubahan --- */
+  const commit = (fn: (s: Site) => void) => {
+    setHist((h) => [...h.slice(-39), draft]);
+    const next = structuredClone(draft); fn(next); setDraft(next);
+  };
+  const undo = () => { if (!hist.length) return; setDraft(hist[hist.length - 1]); setHist((h) => h.slice(0, -1)); };
+  const pg = (s: Site) => s.pages.find((p) => p.id === page.id)!;
+  const setProp = (k: string | Record<string, any>, v?: any) => commit((s) => { const b = pg(s).blocks.find((x) => x.id === sel); if (b) Object.assign(b.props, typeof k === "string" ? { [k]: v } : k); });
+  const move = (id: string, d: -1 | 1) => commit((s) => { const bs = pg(s).blocks; const i = bs.findIndex((b) => b.id === id); const j = i + d; if (j < 0 || j >= bs.length) return; [bs[i], bs[j]] = [bs[j], bs[i]]; });
+  const toggle = (id: string) => commit((s) => { const b = pg(s).blocks.find((x) => x.id === id)!; b.hidden = !b.hidden; });
+  const remove = (id: string) => { commit((s) => { const p = pg(s); p.blocks = p.blocks.filter((b) => b.id !== id); }); if (sel === id) setSel(null); toast({ tone: "info", title: "Bagian dihapus", body: "Tekan Urungkan (Ctrl+Z) bila tidak sengaja." }); };
+  const add = (t: BlockType) => {
+    const b: Block = { id: uid("b-"), type: t, props: BLOCKS[t].make() };
+    commit((s) => { const bs = pg(s).blocks; const i = sel ? bs.findIndex((x) => x.id === sel) : -1; bs.splice(i >= 0 ? i + 1 : bs.length, 0, b); });
+    setSel(b.id); setPalette(false); setTab("bagian");
+    setTimeout(() => frame.current?.querySelector(`[data-bid="${b.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  };
+
+  const save = (): boolean => {
+    if (problems.length) { toast({ tone: "bad", title: "Belum bisa disimpan", body: problems[0].msg }); jump(problems[0]); return false; }
+    if (!dirty) return true;
+    const r = act({ type: "site/save", site: draft } as any);
+    if (r.ok) { setHist([]); toast({ tone: "good", title: "Website tersimpan", body: draft.published ? "Perubahan langsung tampil di website." : "Website belum terbit. Terbitkan agar tamu bisa membukanya." }); }
+    return r.ok;
+  };
+  const publish = (on: boolean) => {
+    if (on && !save()) return;
+    const r = act({ type: "site/publish", published: on } as any);
+    if (r.ok) { setDraft((d) => ({ ...d, published: on })); if (!on) toast({ tone: "info", title: "Website disembunyikan", body: "Tamu yang membuka tautan akan melihat pesan belum terbit." }); }
+  };
+  const jump = (p: Problem) => { setPageId(p.pageId); setSel(p.blockId || null); setTab("bagian"); setMobileView("edit"); };
+  const leave = () => (dirty ? setConfirmLeave(true) : nav("/app"));
+
+  /* --- pratinjau --- */
+  const dev = DEVICES[device];
+  const scale = Math.min(1, (boxW - 32) / dev.w);
+  const onPreviewClick = (e: React.MouseEvent) => {
+    const a = (e.target as HTMLElement).closest("a");
+    if (a) {
+      e.preventDefault();
+      const href = a.getAttribute("href") || "";
+      toast({ tone: "info", title: "Di website asli, tombol ini membuka:", body: href.startsWith("/tamu") ? "Halaman pesan online untuk tamu" : href.startsWith("https://wa.me") ? "WhatsApp rumah makan" : href.startsWith("tel:") ? "Panggilan telepon" : href });
+    }
+  };
+  const site = siteUrl(ws);
+
+  return (
+    <div className="flex h-dvh flex-col bg-paper-2">
+      {/* Bar atas */}
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-card px-2 sm:gap-3 sm:px-4">
+        <button type="button" onClick={leave} className="inline-flex h-10 items-center gap-2 rounded-md px-2 text-[0.9rem] font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink" aria-label="Kembali ke aplikasi">
+          <ArrowLeft size={18} /><LogoMark size={26} className="hidden sm:block" /><span className="hidden md:inline">Kembali</span>
+        </button>
+        <div className="min-w-0">
+          <p className="truncate text-[0.9375rem] font-semibold leading-tight">Website restoran</p>
+          <p className="truncate text-[0.75rem] text-ink-3">{dirty ? "Ada perubahan belum disimpan" : "Semua perubahan tersimpan"}</p>
+        </div>
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <div className="hidden lg:block"><Segmented size="sm" label="Ukuran pratinjau" value={device} onChange={setDevice} options={(Object.keys(DEVICES) as Device[]).map((d) => { const I = DEVICES[d].icon; return { value: d, label: <span className="inline-flex items-center gap-1.5"><I size={15} />{DEVICES[d].label}</span> }; })} /></div>
+          {problems.length > 0 && <button type="button" onClick={() => jump(problems[0])} className="hidden items-center gap-1.5 rounded-md bg-warn-soft px-2.5 py-1.5 text-[0.8125rem] font-semibold text-warn sm:inline-flex"><AlertTriangle size={14} />{problems.length} perlu diperbaiki</button>}
+          <Button variant="ghost" size="sm" icon={<Undo2 size={16} />} onClick={undo} disabled={!hist.length} aria-label="Urungkan"><span className="hidden xl:inline">Urungkan</span></Button>
+          <a href={site} target="_blank" rel="noopener noreferrer" className="hidden h-9 items-center gap-1.5 rounded-md px-3 text-[0.875rem] font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink md:inline-flex"><ExternalLink size={15} />Buka website</a>
+          <Button variant="secondary" size="sm" onClick={save} disabled={!dirty}>Simpan</Button>
+          {draft.published && ws.site.published
+            ? <Button size="sm" variant="ghost" onClick={() => publish(false)} className="hidden sm:inline-flex">Sembunyikan</Button>
+            : <Button size="sm" onClick={() => publish(true)}>Terbitkan</Button>}
+        </div>
+      </header>
+
+      {/* Ganti tampilan di HP */}
+      <div className="flex shrink-0 justify-center border-b border-line bg-card py-2 lg:hidden">
+        <Segmented size="sm" label="Tampilan editor" value={mobileView} onChange={setMobileView} options={[{ value: "edit", label: "Atur isi" }, { value: "lihat", label: "Lihat hasil" }]} />
+      </div>
+
+      <div className="flex min-h-0 flex-1">
+        {/* Panel kiri */}
+        <aside className={cx("min-h-0 w-full shrink-0 flex-col border-r border-line bg-card lg:flex lg:w-[360px]", mobileView === "edit" ? "flex" : "hidden")} aria-label="Pengaturan website">
+          {block ? (
+            <BlockPanel key={block.id} block={block} site={draft} onBack={() => setSel(null)} setProp={setProp} onRemove={() => remove(block.id)} ws={ws} problems={problems.filter((p) => p.blockId === block.id)} />
+          ) : (
+            <>
+              <div className="flex shrink-0 gap-1 border-b border-line p-2">
+                {(["bagian", "halaman", "tema"] as const).map((t) => (
+                  <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t} className={cx("h-9 flex-1 rounded-md text-[0.875rem] font-semibold capitalize", tab === t ? "bg-forest text-white" : "text-ink-2 hover:bg-paper-2")}>{t}</button>
+                ))}
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                {tab === "bagian" && (
+                  <>
+                    <Field label="Halaman yang diubah">
+                      <Select value={page.id} onChange={(e) => { setPageId(e.target.value); setSel(null); }}>
+                        {draft.pages.map((p) => <option key={p.id} value={p.id}>{p.title}{p.slug ? ` (/${p.slug})` : " (beranda)"}</option>)}
+                      </Select>
+                    </Field>
+                    <p className="mt-5 mb-2 text-[0.75rem] font-semibold tracking-[0.12em] text-ink-3 uppercase">Urutan bagian · atas ke bawah</p>
+                    <ol className="grid gap-1.5">
+                      {page.blocks.map((b, i) => {
+                        const M = BLOCKS[b.type];
+                        return (
+                          <li key={b.id} className={cx("group flex items-center gap-2 rounded-md border bg-card p-1.5 pl-2", b.hidden ? "border-dashed border-line-2 opacity-60" : "border-line")}>
+                            <button type="button" onClick={() => { setSel(b.id); frame.current?.querySelector(`[data-bid="${b.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="flex min-w-0 flex-1 items-center gap-2.5 rounded py-1 text-left">
+                              <span className="grid size-8 shrink-0 place-items-center rounded-md bg-forest-soft text-forest"><M.icon size={16} /></span>
+                              <span className="min-w-0 flex-1 overflow-hidden"><span className="block truncate text-[0.875rem] font-semibold">{M.label}</span><span className="block truncate text-[0.75rem] text-ink-3">{b.hidden ? "Disembunyikan" : summary(b)}</span></span>
+                            </button>
+                            <span className="flex shrink-0">
+                              <Mini label="Naikkan" onClick={() => move(b.id, -1)} disabled={i === 0}><ArrowUp size={15} /></Mini>
+                              <Mini label="Turunkan" onClick={() => move(b.id, 1)} disabled={i === page.blocks.length - 1}><ArrowDown size={15} /></Mini>
+                              <Mini label={b.hidden ? "Tampilkan" : "Sembunyikan"} onClick={() => toggle(b.id)}>{b.hidden ? <EyeOff size={15} /> : <Eye size={15} />}</Mini>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                    {!page.blocks.length && <p className="rounded-md border border-dashed border-line-2 p-4 text-center text-[0.875rem] text-ink-3">Halaman ini masih kosong.</p>}
+                    <Button block variant="secondary" className="mt-3" icon={<Plus size={16} />} onClick={() => setPalette(true)}>Tambah bagian</Button>
+                    <p className="mt-4 text-[0.8125rem] leading-relaxed text-ink-3">Klik bagian di pratinjau untuk langsung mengubahnya. Data menu, jam buka, dan alamat selalu ikut data aplikasi, jadi tidak perlu diketik dua kali.</p>
+                  </>
+                )}
+                {tab === "halaman" && <PagesPanel site={draft} commit={commit} current={page.id} open={(id) => { setPageId(id); setTab("bagian"); setSel(null); }} />}
+                {tab === "tema" && <ThemePanel site={draft} commit={commit} />}
+              </div>
+              <div className="shrink-0 border-t border-line bg-paper px-4 py-3 text-[0.8125rem]">
+                <p className="flex items-center gap-2">{ws.site.published ? <Badge tone="good" dot>Sudah terbit</Badge> : <Badge tone="warn" dot>Belum terbit</Badge>}<span className="truncate text-ink-3">{location.host}{site}</span></p>
+              </div>
+            </>
+          )}
+        </aside>
+
+        {/* Pratinjau */}
+        <div ref={box} className={cx("min-h-0 min-w-0 flex-1 flex-col items-center overflow-auto p-4 lg:flex", mobileView === "lihat" ? "flex" : "hidden")}>
+          <div className="mb-3 flex w-full max-w-full items-center justify-between gap-2 text-[0.8125rem] text-ink-3">
+            <span className="truncate">Pratinjau: <b className="text-ink-2">{page.title}</b> · {dev.label} {Math.round(scale * 100) < 100 && `(diperkecil ${Math.round(scale * 100)}%)`}</span>
+            <span className="lg:hidden"><Segmented size="sm" label="Ukuran pratinjau" value={device} onChange={setDevice} options={(Object.keys(DEVICES) as Device[]).map((d) => { const I = DEVICES[d].icon; return { value: d, label: <I size={15} aria-label={DEVICES[d].label} /> }; })} /></span>
+          </div>
+          <div style={{ width: dev.w * scale, height: Math.max(320, boxH - 44) }} className="shrink-0">
+            <div ref={frame} onClickCapture={onPreviewClick} style={{ width: dev.w, height: Math.max(320, boxH - 44) / scale, transform: `scale(${scale})`, transformOrigin: "top left" }}
+              className="overflow-y-auto rounded-[10px] border border-line-2 bg-white shadow-[var(--shadow-2)]">
+              <SitePageView view={view} page={page} mobileNav={mnav} setMobileNav={setMnav}
+                c={{ view, base: site, onNav: (pid, bid) => { setPageId(pid); setSel(null); setTimeout(() => { const el = bid ? frame.current?.querySelector(`[data-bid="${bid}"]`) : null; el ? el.scrollIntoView() : frame.current?.scrollTo(0, 0); }, 40); } }}
+                wrap={(b, node) => (
+                  <div key={b.id} data-bid={b.id} onClick={() => setSel(b.id)} className={cx("relative cursor-pointer outline-offset-[-3px] hover:outline-2 hover:outline-dashed hover:outline-[#a8792e]", sel === b.id && "outline-3 outline-solid! outline-[#a8792e]")}>
+                    {sel === b.id && <span className="absolute top-2 left-2 z-10 rounded bg-[#a8792e] px-2 py-0.5 text-[11px] font-semibold text-white">{BLOCKS[b.type].label}</span>}
+                    {node}
+                  </div>
+                )} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <Modal open={palette} onClose={() => setPalette(false)} title="Tambah bagian" desc={`Bagian baru diletakkan ${sel ? "setelah bagian yang dipilih" : "di akhir halaman"} ${page.title}.`} size="lg">
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(Object.keys(BLOCKS) as BlockType[]).map((t) => { const M = BLOCKS[t]; return (
+            <button key={t} type="button" onClick={() => add(t)} className="flex items-start gap-3 rounded-md border border-line p-3 text-left transition-colors hover:border-forest hover:bg-forest-soft/40">
+              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-forest-soft text-forest"><M.icon size={18} /></span>
+              <span><span className="block font-semibold">{M.label}</span><span className="block text-[0.8125rem] leading-snug text-ink-3">{M.desc}</span></span>
+            </button>
+          ); })}
+        </div>
+      </Modal>
+
+      <Modal open={confirmLeave} onClose={() => setConfirmLeave(false)} size="sm" title="Simpan perubahan dulu?" desc="Perubahan website belum disimpan. Kalau keluar sekarang, perubahan itu hilang."
+        footer={<><Button variant="ghost" onClick={() => nav("/app")}>Keluar tanpa simpan</Button><Button onClick={() => { if (save()) nav("/app"); else setConfirmLeave(false); }}>Simpan lalu keluar</Button></>}>
+        <span />
+      </Modal>
+    </div>
+  );
+}
+
+function summary(b: Block) {
+  const p = b.props;
+  return p.title || p.text || (b.type === "menu" ? "Semua menu aktif" : "") || BLOCKS[b.type].desc;
+}
+const Mini = ({ label, children, ...r }: { label: string; children: ReactNode; onClick: () => void; disabled?: boolean }) => (
+  <button type="button" aria-label={label} title={label} className="grid size-8 place-items-center rounded text-ink-3 hover:bg-paper-2 hover:text-ink disabled:opacity-30" {...r}>{children}</button>
+);
+
+/* ===== Panel ubah bagian ===== */
+function BlockPanel({ block, site, onBack, setProp, onRemove, ws, problems }: { block: Block; site: Site; onBack: () => void; setProp: (k: string | Record<string, any>, v?: any) => void; onRemove: () => void; ws: any; problems: Problem[] }) {
+  const M = BLOCKS[block.type];
+  const [ai, setAi] = useState<{ busy: boolean; src?: string }>({ busy: false });
+  const [del, setDel] = useState(false);
+  const canAi = block.type === "hero" || block.type === "about";
+  const runAi = async () => {
+    setAi({ busy: true });
+    const input: SiteCopyInput = {
+      name: ws.settings.name, city: ws.settings.city, tagline: ws.settings.tagline,
+      dishes: ws.menu.filter((m: any) => m.active).sort((a: any, b: any) => Number(!!b.featured) - Number(!!a.featured)).slice(0, 5).map((m: any) => m.name),
+      facilities: (site.pages.flatMap((p) => p.blocks).find((b) => b.type === "facilities")?.props.items || []).slice(0, 6),
+    };
+    const r = await askAi<SiteCopyOutput>("site-copy", input);
+    setProp(block.type === "hero" ? { title: r.data.heroTitle, text: r.data.heroText } : { title: r.data.aboutTitle, text: r.data.aboutText });
+    setAi({ busy: false, src: AI_SOURCE_LABEL[r.source] });
+  };
+  return (
+    <>
+      <div className="flex shrink-0 items-center gap-2 border-b border-line p-2">
+        <button type="button" onClick={onBack} className="inline-flex h-9 items-center gap-1 rounded-md px-2 text-[0.875rem] font-semibold text-ink-2 hover:bg-paper-2"><ChevronLeft size={17} />Semua bagian</button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="mb-5 flex items-center gap-3">
+          <span className="grid size-10 place-items-center rounded-md bg-forest-soft text-forest"><M.icon size={18} /></span>
+          <div><h2 className="font-display text-[1.25rem] leading-tight">{M.label}</h2><p className="text-[0.8125rem] text-ink-3">{M.desc}</p></div>
+        </div>
+        {problems.map((p, i) => <p key={i} role="alert" className="mb-3 flex gap-2 rounded-md bg-warn-soft px-3 py-2 text-[0.8125rem] text-warn"><AlertTriangle size={15} className="mt-0.5 shrink-0" />{p.msg}</p>)}
+        {canAi && (
+          <div className="mb-5 rounded-md border border-brass/30 bg-brass-soft/60 p-3">
+            <p className="text-[0.8125rem] text-ink-2">Bingung merangkai kata? AI menulis {block.type === "hero" ? "judul dan kalimat pembuka" : "cerita usaha"} dari nama, kota, dan menu andalan Anda.</p>
+            <Button size="sm" variant="secondary" className="mt-2" icon={<Wand2 size={15} />} loading={ai.busy} onClick={runAi}>Tulis dengan AI</Button>
+            {ai.src && <p className="mt-2 flex items-center gap-1.5 text-[0.75rem] text-ink-3"><Check size={13} />{ai.src}. Silakan sunting bila perlu.</p>}
+          </div>
+        )}
+        <div className="grid gap-4">
+          {FIELDS[block.type].map((f) => <FieldEditor key={f.k} f={f} value={block.props[f.k]} onChange={(v) => setProp(f.k, v)} site={site} />)}
+        </div>
+        <div className="mt-8 border-t border-line pt-4">
+          {del ? (
+            <div className="flex flex-wrap items-center gap-2"><span className="text-[0.875rem]">Hapus bagian ini?</span><Button size="sm" variant="danger" onClick={onRemove}>Ya, hapus</Button><Button size="sm" variant="ghost" onClick={() => setDel(false)}>Batal</Button></div>
+          ) : <Button size="sm" variant="ghost" icon={<Trash2 size={15} />} onClick={() => setDel(true)} className="text-bad">Hapus bagian</Button>}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function FieldEditor({ f, value, onChange, site }: { f: FieldDef; value: any; onChange: (v: any) => void; site: Site }) {
+  const err = f.req && !String(value ?? "").trim() ? "Wajib diisi." : null;
+  switch (f.kind) {
+    case "text": return <Field label={f.label} hint={f.hint} error={err} required={f.req}><Input value={value || ""} onChange={(e) => onChange(e.target.value)} invalid={!!err} /></Field>;
+    case "area": return <Field label={f.label} hint={f.hint} error={err} required={f.req}><Textarea rows={3} value={value || ""} onChange={(e) => onChange(e.target.value)} invalid={!!err} /></Field>;
+    case "count": return <Field label={f.label} hint={f.hint}><Stepper label={f.label} value={value || 3} min={1} max={6} onChange={onChange} /></Field>;
+    case "switch": return <Switch label={f.label} desc={f.hint} checked={!!value} onChange={onChange} />;
+    case "art": return <Field label={f.label}><Select value={value || "rice-plate"} onChange={(e) => onChange(e.target.value)}>{ART_OPTIONS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</Select></Field>;
+    case "cta": return <CtaEditor label={f.label} value={value || { label: "", to: { kind: "none" } }} onChange={onChange} site={site} />;
+    case "strings": {
+      const items: string[] = value || [];
+      return (
+        <fieldset><legend className="mb-1.5 text-[0.875rem] font-semibold">{f.label}</legend>
+          <div className="grid gap-2">{items.map((s, i) => (
+            <div key={i} className="flex gap-2"><Input aria-label={`${f.label} ${i + 1}`} value={s} onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} /><Mini label="Hapus" onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 size={15} /></Mini></div>
+          ))}</div>
+          <Button size="sm" variant="ghost" className="mt-2" icon={<Plus size={15} />} onClick={() => onChange([...items, ""])} disabled={items.length >= 12}>Tambah fasilitas</Button>
+        </fieldset>
+      );
+    }
+    case "reviews":
+    case "faq": {
+      const items: any[] = value || [];
+      const [a, b, la, lb] = f.kind === "reviews" ? ["name", "text", "Nama tamu", "Ulasan"] : ["q", "a", "Pertanyaan", "Jawaban"];
+      return (
+        <fieldset><legend className="mb-1.5 text-[0.875rem] font-semibold">{f.label}</legend>
+          <div className="grid gap-3">{items.map((it, i) => (
+            <div key={i} className="grid gap-2 rounded-md border border-line p-3">
+              <div className="flex gap-2"><Input aria-label={`${la} ${i + 1}`} placeholder={la} value={it[a] || ""} onChange={(e) => onChange(items.map((x, j) => (j === i ? { ...x, [a]: e.target.value } : x)))} /><Mini label="Hapus" onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 size={15} /></Mini></div>
+              <Textarea aria-label={`${lb} ${i + 1}`} placeholder={lb} rows={2} value={it[b] || ""} onChange={(e) => onChange(items.map((x, j) => (j === i ? { ...x, [b]: e.target.value } : x)))} />
+            </div>
+          ))}</div>
+          <Button size="sm" variant="ghost" className="mt-2" icon={<Plus size={15} />} onClick={() => onChange([...items, { [a]: "", [b]: "" }])} disabled={items.length >= 8}>Tambah</Button>
+        </fieldset>
+      );
+    }
+  }
+}
+
+/* ===== Tombol & tujuannya: dipilih dari daftar, bukan diketik ===== */
+const enc = (t: LinkTarget) => (t.kind === "page" ? `page:${t.pageId}` : t.kind === "section" ? `section:${t.pageId}:${t.blockId}` : t.kind);
+function dec(v: string, prev: LinkTarget): LinkTarget {
+  const [k, a, b] = v.split(":");
+  if (k === "page") return { kind: "page", pageId: a };
+  if (k === "section") return { kind: "section", pageId: a, blockId: b };
+  if (k === "whatsapp") return { kind: "whatsapp", text: prev.kind === "whatsapp" ? prev.text : "" };
+  if (k === "url") return { kind: "url", url: prev.kind === "url" ? prev.url : "https://" };
+  return { kind: k as any };
+}
+export function CtaEditor({ label, value, onChange, site }: { label: string; value: Cta; onChange: (c: Cta) => void; site: Site }) {
+  const t = value.to;
+  const urlErr = t.kind === "url" && !/^https?:\/\/\S+\.\S+/.test(t.url || "") ? "Alamat harus lengkap, contoh https://instagram.com/namaresto" : null;
+  const labelErr = t.kind !== "none" && !value.label.trim() ? "Tulis teks tombol, atau pilih Tanpa tombol." : null;
+  return (
+    <fieldset className="grid gap-2.5 rounded-md border border-line bg-paper/60 p-3">
+      <legend className="px-1 text-[0.875rem] font-semibold">{label}</legend>
+      <Field label="Teks tombol" error={labelErr}><Input value={value.label} placeholder="Contoh: Pesan sekarang" onChange={(e) => onChange({ ...value, label: e.target.value })} invalid={!!labelErr} /></Field>
+      <Field label="Saat diklik, buka">
+        <Select value={enc(t)} onChange={(e) => onChange({ ...value, to: dec(e.target.value, t) })}>
+          <optgroup label="Tindakan untuk tamu">
+            <option value="order">Halaman pesan online (dari meja / bawa pulang)</option>
+            <option value="whatsapp">Chat WhatsApp rumah makan</option>
+            <option value="phone">Telepon rumah makan</option>
+            <option value="maps">Petunjuk arah di Google Maps</option>
+          </optgroup>
+          <optgroup label="Halaman di website ini">
+            {site.pages.map((p) => <option key={p.id} value={`page:${p.id}`}>Halaman: {p.title}</option>)}
+          </optgroup>
+          <optgroup label="Bagian tertentu (gulir langsung)">
+            {site.pages.flatMap((p) => p.blocks.map((b) => <option key={b.id} value={`section:${p.id}:${b.id}`}>{p.title} › {BLOCKS[b.type].label}{b.props.title ? `: ${String(b.props.title).slice(0, 28)}` : ""}</option>))}
+          </optgroup>
+          <optgroup label="Lainnya">
+            <option value="url">Alamat web lain (Instagram, GoFood, dll.)</option>
+            <option value="none">Tanpa tombol</option>
+          </optgroup>
+        </Select>
+      </Field>
+      {t.kind === "whatsapp" && <Field label="Pesan pembuka (opsional)" hint="Terisi otomatis di WhatsApp tamu."><Input value={t.text || ""} onChange={(e) => onChange({ ...value, to: { kind: "whatsapp", text: e.target.value } })} /></Field>}
+      {t.kind === "url" && <Field label="Alamat web" error={urlErr}><Input type="url" inputMode="url" value={t.url} onChange={(e) => onChange({ ...value, to: { kind: "url", url: e.target.value.trim() } })} invalid={!!urlErr} /></Field>}
+      {t.kind !== "none" && t.kind !== "url" && <p className="text-[0.75rem] text-ink-3">Tujuan: {resolve(t, { view: { site, settings: {} as any } as any, base: "" }).label}{t.kind === "whatsapp" || t.kind === "phone" || t.kind === "maps" ? " · nomor & alamat dari Pengaturan" : ""}</p>}
+    </fieldset>
+  );
+}
+
+/* ===== Halaman ===== */
+function PagesPanel({ site, commit, current, open }: { site: Site; commit: (fn: (s: Site) => void) => void; current: string; open: (id: string) => void }) {
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState("");
+  const [del, setDel] = useState<string | null>(null);
+  const taken = (slug: string, except?: string) => site.pages.some((p) => p.slug === slug && p.id !== except);
+  const newSlug = slugify(title) || "halaman";
+  const tErr = adding && title.trim() && taken(newSlug) ? "Sudah ada halaman dengan nama ini." : null;
+  const create = () => {
+    if (!title.trim() || tErr) return;
+    const id = uid("pg-");
+    commit((s) => { s.pages.push({ id, title: title.trim(), slug: newSlug, inNav: true, blocks: [{ id: uid("b-"), type: "text", props: { eyebrow: "", title: title.trim(), text: "Tulis isi halaman ini.", button: { label: "", to: { kind: "none" } } } }] }); });
+    setAdding(false); setTitle(""); open(id);
+  };
+  const usedBy = (pid: string) => [...site.pages.flatMap((p) => p.blocks.flatMap((b) => Object.values(b.props))), site.navCta].filter((v: any) => v?.to && (v.to.pageId === pid)).length;
+  return (
+    <div>
+      <ul className="grid gap-2">
+        {site.pages.map((p, i) => (
+          <li key={p.id} className={cx("rounded-md border p-3", p.id === current ? "border-forest bg-forest-soft/40" : "border-line")}>
+            <div className="grid gap-2.5">
+              <Field label={i === 0 ? "Nama halaman (beranda)" : "Nama halaman"} error={!p.title.trim() ? "Wajib diisi." : null}>
+                <Input value={p.title} onChange={(e) => commit((s) => { const x = s.pages.find((q) => q.id === p.id)!; x.title = e.target.value; if (i > 0) { const sl = slugify(e.target.value) || x.slug; if (!taken(sl, p.id)) x.slug = sl; } })} />
+              </Field>
+              <p className="text-[0.75rem] text-ink-3">Alamat: …/{p.slug || "(beranda)"}</p>
+              <Switch label="Tampil di menu navigasi" checked={p.inNav} onChange={(v) => commit((s) => { s.pages.find((q) => q.id === p.id)!.inNav = v; })} />
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" onClick={() => open(p.id)}>Ubah isi</Button>
+                {i > 0 && <Mini label="Geser ke atas di navigasi" onClick={() => commit((s) => { const a = s.pages; const k = a.findIndex((q) => q.id === p.id); if (k > 1) [a[k - 1], a[k]] = [a[k], a[k - 1]]; })} disabled={i <= 1}><ArrowUp size={15} /></Mini>}
+                {i > 0 && (del === p.id
+                  ? <span className="flex items-center gap-2 text-[0.8125rem]">{usedBy(p.id) > 0 && <span className="text-warn">Dipakai {usedBy(p.id)} tombol.</span>}<Button size="sm" variant="danger" onClick={() => { commit((s) => { s.pages = s.pages.filter((q) => q.id !== p.id); }); setDel(null); if (current === p.id) open(site.pages[0].id); }}>Hapus</Button><Button size="sm" variant="ghost" onClick={() => setDel(null)}>Batal</Button></span>
+                  : <Button size="sm" variant="ghost" className="ml-auto text-bad" icon={<Trash2 size={15} />} onClick={() => setDel(p.id)}>Hapus</Button>)}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {adding ? (
+        <form className="mt-3 grid gap-2 rounded-md border border-line p-3" onSubmit={(e) => { e.preventDefault(); create(); }}>
+          <Field label="Nama halaman baru" hint={title ? `Alamat: …/${newSlug}` : "Contoh: Promo Ramadan, Paket Nasi Kotak"} error={tErr}><Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={30} autoFocus /></Field>
+          <div className="flex gap-2"><Button size="sm" type="submit" disabled={!title.trim() || !!tErr}>Buat halaman</Button><Button size="sm" variant="ghost" onClick={() => setAdding(false)}>Batal</Button></div>
+        </form>
+      ) : <Button block variant="secondary" className="mt-3" icon={<Plus size={16} />} onClick={() => setAdding(true)} disabled={site.pages.length >= 8}>Tambah halaman</Button>}
+    </div>
+  );
+}
+
+/* ===== Tema & tombol navigasi ===== */
+function ThemePanel({ site, commit }: { site: Site; commit: (fn: (s: Site) => void) => void }) {
+  return (
+    <div className="grid gap-6">
+      <fieldset>
+        <legend className="mb-2 text-[0.875rem] font-semibold">Tema warna</legend>
+        <div className="grid gap-2" role="radiogroup">
+          {(Object.keys(THEMES) as SiteTheme[]).map((k) => { const T = THEMES[k]; const on = site.theme === k; return (
+            <button key={k} type="button" role="radio" aria-checked={on} onClick={() => commit((s) => { s.theme = k; })} className={cx("flex items-center gap-3 rounded-md border p-3 text-left", on ? "border-forest ring-2 ring-forest/25" : "border-line hover:border-line-2")}>
+              <span className="flex overflow-hidden rounded-md border border-black/10">{["bg", "accent", "brass", "soft"].map((c) => <span key={c} className="h-9 w-5" style={{ background: T.vars[c] }} />)}</span>
+              <span className="min-w-0 flex-1"><span className={cx("block font-semibold", T.serif && "font-display text-[1.05rem]")}>{T.name}</span><span className="block text-[0.8125rem] text-ink-3">{T.desc}</span></span>
+              {on && <Check size={18} className="text-forest" />}
+            </button>
+          ); })}
+        </div>
+      </fieldset>
+      <CtaEditor label="Tombol di pojok kanan atas" value={site.navCta} onChange={(c) => commit((s) => { s.navCta = c; })} site={site} />
+      <p className="text-[0.8125rem] leading-relaxed text-ink-3">Nama, logo huruf, alamat, nomor WhatsApp, dan jam buka diambil dari <Link to="/app/pengaturan" className="font-semibold text-forest underline underline-offset-2">Pengaturan</Link>.</p>
+    </div>
+  );
+}

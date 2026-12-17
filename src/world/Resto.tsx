@@ -45,7 +45,7 @@ export const Resto = memo(function Resto({ ws, plan, viewer, onTable, quality, p
       {/* list kayu di atas dinding luar belakang supaya bentuk ruang terbaca dari atas */}
       <B p={[0, 3, -8]} s={[24.2, 0.08, 0.2]} c={C.woodDark} cast={false} />
 
-      {ground ? <GroundRooms ws={ws} live={live} guest={guest} quality={quality} /> : <UpperRooms level={plan.level} quality={quality} />}
+      {ground ? <GroundRooms ws={ws} live={live} guest={guest} quality={quality} /> : <UpperRooms quality={quality} />}
       <Toilets />
       <Lift p={[4.75, 0, -5.5]} open={liftOpen} />
       <Sink p={ground ? [0.3, 0, -4.25] : [0.3, 0, -7.7]} />
@@ -143,26 +143,7 @@ function GroundRooms({ ws, live, guest, quality }: { ws: WorkspaceState; live: {
   );
 }
 
-function UpperRooms({ level, quality }: { level: number; quality: "low" | "high" }) {
-  if (level === 2) {
-    // mushola: karpet, sajadah menghadap kiblat (barat), tempat wudu, rak sepatu
-    return (
-      <group>
-        <B p={[-8, 0.008, -5.6]} s={[7.4, 0.02, 4.6]} c="#2e5b45" cast={false} />
-        {Array.from({ length: 8 }).map((_, i) => (
-          <group key={i} position={[-10.4 + Math.floor(i / 4) * 1.6, 0.03, -7.3 + (i % 4) * 1.05]}>
-            <B p={[0, 0, 0]} s={[1.1, 0.015, 0.62]} c={i % 2 ? "#8c3b2e" : "#a8792e"} cast={false} />
-            <B p={[-0.5, 0.016, 0]} s={[0.1, 0.006, 0.4]} c="#f0dfb5" cast={false} />
-          </group>
-        ))}
-        <B p={[-11.85, 0, -5.6]} s={[0.1, 2.3, 1.4]} c="#d8c59a" />
-        <B p={[-11.78, 1.9, -5.6]} s={[0.04, 0.12, 0.9]} c={C.brass} />
-        {[-6.8, -6.1, -5.4, -4.7].map((x) => <group key={x}><B p={[x, 0, -2.8]} s={[0.5, 0.25, 0.35]} c="#9fb2b4" /><B p={[x, 0.85, -2.65]} s={[0.04, 0.1, 0.18]} c={C.steel} o={{ metal: 0.8 }} /></group>)}
-        <B p={[-11.4, 0, -3.1]} s={[0.8, 1.1, 0.6]} c={C.wood} />
-        <B p={[-4.5, 0, -6.8]} s={[0.5, 1.7, 1.6]} c={C.woodLight} />
-      </group>
-    );
-  }
+function UpperRooms({ quality }: { quality: "low" | "high" }) {
   return (
     <group>
       <B p={[-8, 0.008, -5.5]} s={[6.5, 0.02, 4]} c="#c8b28c" cast={false} />

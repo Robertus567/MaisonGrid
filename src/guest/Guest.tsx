@@ -119,7 +119,7 @@ function Welcome({ ws, onStart, voided }: { ws: WorkspaceState; onStart: (billId
                 </Suspense>
               ) : <div className="aspect-[3/2] p-1"><Plan2D ws={ws} floorId={floorId} viewer="guest" pickTable={pick?.id} onTable={(pt) => { setPick(pt.table); setErr({}); }} /></div>}
             </div>
-            <p className="mt-2 text-[0.8125rem] text-ink-3">Hijau = kosong. Ruang dapur, gudang, dan kantor khusus staf. Toilet pria & wanita, wastafel{floors.length > 1 ? ", mushola di lantai 2," : ""} dan lift terbuka untuk tamu.</p>
+            <p className="mt-2 text-[0.8125rem] text-ink-3">Hijau = kosong. Ruang dapur, gudang, dan kantor khusus staf. Toilet pria & wanita, wastafel{floors.length > 1 ? ", ruang keluarga di lantai atas," : ""} dan lift terbuka untuk tamu.</p>
             <div className="mt-3">
               <p className="mb-1.5 text-[0.875rem] font-semibold">Meja kosong di lantai ini</p>
               {free.length ? (

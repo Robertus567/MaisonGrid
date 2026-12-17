@@ -10,7 +10,7 @@ export function defaultSite(name: string): Site {
       {
         id: "pg-home", title: "Beranda", slug: "", inNav: true,
         blocks: [
-          { id: "b-ann", type: "announce", props: { text: "Buka setiap hari. Jumat mulai pukul 13.00 setelah salat Jumat.", tone: "brass" } },
+          { id: "b-ann", type: "announce", props: { text: "Buka setiap hari. Pesan dari meja lewat HP, tanpa menunggu pelayan.", tone: "brass" } },
           { id: "b-hero", type: "hero", props: {
             eyebrow: "Masakan rumahan sejak 2011",
             title: `Makan siang yang rasanya seperti pulang ke rumah.`,
@@ -20,11 +20,11 @@ export function defaultSite(name: string): Site {
             art: "rice-plate",
           } },
           { id: "b-sig", type: "signature", props: { eyebrow: "Paling sering dipesan", title: "Hidangan andalan dapur kami", count: 3, cta: { label: "Semua menu", to: { kind: "page", pageId: "pg-menu" } } } },
-          { id: "b-fac", type: "facilities", props: { title: "Nyaman untuk keluarga", items: ["Mushola", "Toilet pria & wanita", "Wastafel cuci tangan", "Lift ke lantai 2", "Parkir motor & mobil", "Ruang ber-AC"] } },
+          { id: "b-fac", type: "facilities", props: { title: "Nyaman untuk keluarga", items: ["Toilet pria & wanita", "Wastafel cuci tangan", "Lift ke lantai 2", "Parkir motor & mobil", "Ruang ber-AC"] } },
           { id: "b-rev", type: "reviews", props: { title: "Kata mereka yang sudah mampir", items: [
             { name: "Andini, Tembalang", text: "Rendangnya empuk dan tidak terlalu manis. Pesan dari meja juga cepat, makanan datang belum 15 menit." },
             { name: "Pak Joko, pegawai kantor", text: "Langganan makan siang. Harga jelas di menu, struknya rapi, jadi gampang untuk reimburse." },
-            { name: "Keluarga Siregar", text: "Anak-anak suka ayam kremesnya. Ada mushola dan toiletnya bersih, itu penting buat kami." },
+            { name: "Keluarga Siregar", text: "Anak-anak suka ayam kremesnya. Ada ruang keluarga di lantai atas dan toiletnya bersih, itu penting buat kami." },
           ] } },
           { id: "b-hours", type: "hours", props: { title: "Jam buka" } },
           { id: "b-cta", type: "cta", props: { title: "Datang rombongan lebih dari 10 orang?", text: "Kabari kami sehari sebelumnya supaya meja dan masakan disiapkan lebih dulu.", button: { label: "Hubungi via WhatsApp", to: { kind: "whatsapp", text: "Halo, saya mau pesan tempat untuk rombongan." } } } },

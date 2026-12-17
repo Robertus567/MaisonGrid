@@ -11,11 +11,11 @@ export const W = 12; // setengah lebar gedung
 export const H = 8; // setengah kedalaman gedung
 export const STOREY = 3.2; // tinggi satu lantai (untuk tampilan luar)
 
-export type RoomKind = "dining" | "kitchen" | "storage" | "office" | "lift" | "wc-m" | "wc-f" | "mushola" | "lounge" | "hall";
+export type RoomKind = "dining" | "kitchen" | "storage" | "office" | "lift" | "wc-m" | "wc-f" | "lounge" | "hall";
 export interface Room { id: string; kind: RoomKind; name: string; x0: number; x1: number; z0: number; z1: number; staffOnly: boolean; floor: string }
 export interface Door { x: number; z: number; axis: "x" | "z"; w: number }
 export interface Wall { x0: number; z0: number; x1: number; z1: number; h: number; glass?: boolean }
-export interface Spot { id: string; area: Area | "lift" | "exit" | "toilet" | "mushola" | "wastafel"; label: string; x: number; z: number; y: number; staffOnly: boolean; desc: string; options?: Area[] }
+export interface Spot { id: string; area: Area | "lift" | "exit" | "toilet" | "wastafel"; label: string; x: number; z: number; y: number; staffOnly: boolean; desc: string; options?: Area[] }
 export interface PlacedTable { table: Table; x: number; z: number; r: number; seats: number }
 
 export interface FloorPlan {
@@ -80,10 +80,8 @@ export function planFor(floor: Floor, tables: Table[]): FloorPlan {
     walls.push({ x0: -0.5, z0: -H, x1: -0.5, z1: -4.5, h: 2.6 });
     doors.push({ x: -4.45, z: back, axis: "x", w: 0.9 }, { x: -2.7, z: -4.5, axis: "x", w: 1 }, { x: 2.5, z: -4.5, axis: "x", w: 1 });
   } else {
-    const mus = floor.level === 2;
-    rooms.push(R("back", mus ? "mushola" : "lounge", mus ? "Mushola" : "Ruang keluarga", -W, -4, -H, back, false, mus ? "#c7d3c4" : "#d9cdb8"));
+    rooms.push(R("back", "lounge", "Ruang keluarga", -W, -4, -H, back, false, "#d9cdb8"));
     rooms.push(R("hall", "hall", "Lorong", -4, 3.5, -H, back, false, "#d6cab4"));
-    if (mus) spots.push({ id: "mushola", area: "mushola", label: "Mushola", x: -8, z: -5.6, y: 1.8, staffOnly: false, desc: "Tempat salat & wudu" });
     spots.push({ id: "wastafel", area: "wastafel", label: "Wastafel", x: 0, z: -7.2, y: 1.5, staffOnly: false, desc: "Cuci tangan" });
     walls.push(...wallWithGaps(-W, back, -4, back, [[-6.4, -5.2]]));
     walls.push({ x0: -4, z0: -H, x1: -4, z1: back, h: 2.6 });
@@ -130,7 +128,7 @@ export const ROLE_FOCUS: Record<string, (Spot["area"])[]> = {
   cashier: ["kasir", "meja", "pesanan", "menu", "exit"],
   chef: ["dapur", "pesanan", "persediaan", "menu"],
   waiter: ["meja", "pesanan", "menu", "kasir"],
-  guest: ["meja", "toilet", "wastafel", "mushola", "lift", "menu"],
+  guest: ["meja", "toilet", "wastafel", "lift", "menu"],
 };
 
 export interface Box2 { x0: number; x1: number; z0: number; z1: number }
