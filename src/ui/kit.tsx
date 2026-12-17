@@ -76,7 +76,7 @@ const inputCls = (err?: boolean) =>
   cx("field-ring w-full rounded-md border bg-card px-3 text-[0.9375rem] text-ink placeholder:text-ink-3 transition-[border-color,box-shadow]",
     err ? "border-bad bg-bad-soft/30" : "border-line-2 hover:border-ink-3");
 
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; suffix?: ReactNode; prefix?: ReactNode }>(function Input({ invalid, className, suffix, prefix, ...rest }, ref) {
+export const Input = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<HTMLInputElement>, "prefix"> & { invalid?: boolean; suffix?: ReactNode; prefix?: ReactNode }>(function Input({ invalid, className, suffix, prefix, ...rest }, ref) {
   const fp = useFieldProps({ id: rest.id, invalid });
   if (suffix || prefix)
     return (

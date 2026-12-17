@@ -307,7 +307,7 @@ export function chairSpots(seats: number, r: number) {
   const out: { p: V3; r: number }[] = [];
   if (!long) {
     const ang = seats <= 2 ? [0, Math.PI] : [0, Math.PI / 2, Math.PI, -Math.PI / 2].slice(0, seats);
-    ang.forEach((a) => out.push({ p: [Math.sin(a) * (r + 0.36), 0, -Math.cos(a) * (r + 0.36)], r: a }));
+    ang.forEach((a) => out.push({ p: [Math.sin(a) * (r + 0.36), 0, -Math.cos(a) * (r + 0.36)], r: -a })); // kursi menghadap pusat meja
     return { out, w, d, long };
   }
   const per = Math.ceil(seats / 2);

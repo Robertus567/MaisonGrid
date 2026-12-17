@@ -11,6 +11,11 @@ export interface Staff {
   role: Role;
   active: boolean;
   since: number;
+  /** email untuk masuk (unik di satu rumah makan) */
+  email?: string;
+  phone?: string;
+  /** dihapus dari tim: tidak tampil & tidak bisa masuk, tapi namanya tetap terbaca di riwayat */
+  removed?: boolean;
 }
 
 export interface Floor {
@@ -28,9 +33,13 @@ export interface Table {
   needsCleaning?: boolean;
 }
 
-export type Unit = "g" | "ml" | "butir" | "pcs" | "lembar" | "ikat" | "bungkus" | "batang";
+/** Satuan bahan: bawaan ada di DEFAULT_UNITS, sisanya ditambah pemilik (Settings.units). */
+export type Unit = string;
+export const DEFAULT_UNITS = ["g", "kg", "ml", "liter", "butir", "pcs", "ekor", "lembar", "ikat", "bungkus", "batang", "siung", "sdm", "sdt"] as const;
 
-export type IngredientCategory = "Protein" | "Sayur & buah" | "Bumbu & rempah" | "Bahan pokok" | "Minuman" | "Kemasan";
+/** Kategori bawaan punya rak sendiri di supermarket 3D; kategori tambahan pemilik masuk rak "Lainnya". */
+export type IngredientCategory = string;
+export const DEFAULT_ING_CATS = ["Protein", "Sayur & buah", "Bumbu & rempah", "Bahan pokok", "Minuman", "Kemasan"] as const;
 
 export interface Ingredient {
   id: string;
@@ -135,6 +144,9 @@ export interface Bill {
   openedBy: string; // staffId atau "guest"
   requestedAt?: number;
   payment?: Payment;
+  /** tamu sudah meninggalkan meja (ditandai kasir/pelayan setelah bayar) */
+  leftAt?: number;
+  leftBy?: string;
   voidReason?: string;
 }
 
@@ -185,7 +197,7 @@ export type NoticeKind =
   | "order-new" | "order-confirmed" | "order-rejected" | "kitchen-new" | "item-cooking" | "item-ready"
   | "item-served" | "item-void" | "item-late" | "bill-requested" | "bill-paid" | "table-dirty"
   | "menu-soldout" | "menu-back" | "stock-low" | "stock-empty" | "stock-in" | "purchase" | "expense"
-  | "income" | "staff" | "site" | "floor";
+  | "income" | "staff" | "site" | "floor" | "table-left";
 
 export type Audience = Role | "guest";
 
@@ -255,6 +267,9 @@ export interface Settings {
   guestOrderNeedsConfirm: boolean;
   lateAfterMin: number; // ambang "terlambat" di dapur (tambahan dari target menu)
   logoText: string;
+  /** satuan & kategori bahan tambahan buatan pemilik */
+  units?: string[];
+  ingCategories?: string[];
 }
 
 export interface Counters { order: number; bill: number; purchase: number }

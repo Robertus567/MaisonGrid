@@ -69,9 +69,9 @@ export function Building({ floors, name, base, night = false, xmas = false }: { 
     <group>
       {Array.from({ length: n }).map((_, i) => (
         <group key={i} position={[0, i * STOREY, 0]}>
-          <B p={[0, 0, -8]} s={[24.4, STOREY, 0.3]} c={stone} />
-          <B p={[-12.1, 0, 0]} s={[0.3, STOREY, 16.4]} c={stone} />
-          <B p={[12.1, 0, 0]} s={[0.3, STOREY, 16.4]} c={stone} />
+          <B p={[0, 0, -11]} s={[24.4, STOREY, 0.3]} c={stone} />
+          <B p={[-12.1, 0, -1.5]} s={[0.3, STOREY, 19.4]} c={stone} />
+          <B p={[12.1, 0, -1.5]} s={[0.3, STOREY, 19.4]} c={stone} />
           {i === 0 ? (
             <>
               <B p={[0, 0, 8.05]} s={[24.4, 0.9, 0.3]} c="#2a0f1a" />
@@ -98,8 +98,8 @@ export function Building({ floors, name, base, night = false, xmas = false }: { 
       ))}
       {!base && <>
         {/* atap mansard */}
-        <mesh position={[0, n * STOREY + 1.1, 0]} material={mat(xmas ? "#f7f9fb" : "#4a5562", { rough: 0.6, metal: 0.2 })}><cylinderGeometry args={[11.5, 14.2, 2.2, 4, 1]} /></mesh>
-        <B p={[0, n * STOREY, 0]} s={[24.8, 0.25, 16.8]} c="#cdbba0" />
+        <mesh position={[0, n * STOREY + 1.1, -1.5]} scale={[1, 1, 1.18]} material={mat(xmas ? "#f7f9fb" : "#4a5562", { rough: 0.6, metal: 0.2 })}><cylinderGeometry args={[11.5, 14.2, 2.2, 4, 1]} /></mesh>
+        <B p={[0, n * STOREY, -1.5]} s={[24.8, 0.25, 19.8]} c="#cdbba0" />
         {[-8, -4, 0, 4, 8].map((x) => <group key={x}><B p={[x, n * STOREY + 0.6, 7.4]} s={[1.2, 1.3, 0.6]} c={xmas ? "#f7f9fb" : "#4a5562"} /><B p={[x, n * STOREY + 0.8, 7.72]} s={[0.7, 0.8, 0.04]} c={win} o={{ emissive: night ? "#b8742e" : undefined }} cast={false} /></group>)}
       </>}
       {!base && <mesh position={[0, 2.62, 8.32]}><planeGeometry args={[10, 0.46]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>}

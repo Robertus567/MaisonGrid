@@ -9,7 +9,7 @@ import { ago, cx } from "../lib/format";
 import { Segmented } from "../ui/kit";
 
 export const KIND_GROUP: Record<NoticeKind, "pesanan" | "dapur" | "stok" | "uang" | "lain"> = {
-  "order-new": "pesanan", "order-confirmed": "pesanan", "order-rejected": "pesanan", "bill-requested": "pesanan", "bill-paid": "pesanan", "table-dirty": "pesanan", "item-served": "pesanan",
+  "order-new": "pesanan", "order-confirmed": "pesanan", "order-rejected": "pesanan", "bill-requested": "pesanan", "bill-paid": "pesanan", "table-dirty": "pesanan", "table-left": "pesanan", "item-served": "pesanan",
   "kitchen-new": "dapur", "item-cooking": "dapur", "item-ready": "dapur", "item-void": "dapur", "item-late": "dapur",
   "menu-soldout": "stok", "menu-back": "stok", "stock-low": "stok", "stock-empty": "stok", "stock-in": "stok",
   purchase: "uang", expense: "uang", income: "uang",

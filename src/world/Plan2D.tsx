@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { WorkspaceState } from "../domain/types";
 import { tableState, TABLE_STATE_LABEL } from "../domain/logic";
-import { planFor, W, H as H0, TABLE_TONE, TABLE_DOT, type PlacedTable, type Spot } from "./layout";
+import { planFor, spotAllowed, W, H as H0, TABLE_TONE, TABLE_DOT, type PlacedTable, type Spot } from "./layout";
 
 const FLOOR2D: Record<string, string> = { kitchen: "#e6dfd5", storage: "#e2d3bd", office: "#ead6cf", lift: "#d8cfc4", "wc-m": "#dbe3e6", "wc-f": "#efdbe0", lounge: "#e9d2c2", hall: "#eadfce", dining: "#e9cfa8" };
 
@@ -25,8 +25,10 @@ export function Plan2D({ ws, floorId, viewer, onSpot, onTable, badges = {}, pick
           </g>
         );
       })}
-      {plan.walls.map((w, i) => <line key={i} x1={w.x0} y1={w.z0} x2={w.x1} y2={w.z1} stroke={w.glass ? "#8fb3b6" : "#3b3a36"} strokeWidth={w.h >= 3 ? 0.22 : 0.14} strokeLinecap="square" />)}
-      {plan.level === 1 && <><rect x={-10.9} y={5.25} width={3.8} height={0.75} rx={0.1} fill="#7a2f72" /><rect x={-8.6} y={-2.78} width={3.2} height={0.55} fill="#5b3a22" /></>}
+      {plan.walls.map((w, i) => w.kind === "door" ? (
+        <path key={i} d={`M ${w.swing === -1 ? w.x1 : w.x0} ${w.z0} l 0 ${-(Math.abs(w.x1 - w.x0))} A ${Math.abs(w.x1 - w.x0)} ${Math.abs(w.x1 - w.x0)} 0 0 ${w.swing === -1 ? 0 : 1} ${w.swing === -1 ? w.x0 : w.x1} ${w.z0}`} fill="none" stroke="#a89880" strokeWidth={0.05} />
+      ) : <line key={i} x1={w.x0} y1={w.z0} x2={w.x1} y2={w.z1} stroke={w.glass || w.kind === "win" ? "#8fb3b6" : w.kind === "hatch" ? "#b08a5a" : "#3b3a36"} strokeWidth={w.h >= 3 ? 0.22 : w.kind ? 0.12 : 0.14} strokeLinecap="square" />)}
+      {plan.level === 1 && <><rect x={-10.9} y={5.25} width={3.8} height={0.75} rx={0.1} fill="#7a2f72" /><rect x={-9.6} y={-2.78} width={3.2} height={0.55} fill="#5b3a22" /></>}
       {plan.tables.map((pt) => {
         const st = tableState(ws, pt.table);
         const chosen = pickTable === pt.table.id;
@@ -41,7 +43,7 @@ export function Plan2D({ ws, floorId, viewer, onSpot, onTable, badges = {}, pick
           </g>
         );
       })}
-      {plan.spots.filter((s) => !(guest && s.staffOnly)).map((s) => {
+      {plan.spots.filter((s) => spotAllowed(s, viewer) && !s.sub).map((s) => {
         const b = badges[s.area];
         const wpx = s.label.length * 0.27 + 0.9;
         return (

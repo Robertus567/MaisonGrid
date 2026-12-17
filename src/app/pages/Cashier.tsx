@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Receipt as ReceiptIcon, Banknote, QrCode, CreditCard, Landmark, ShoppingBag, Printer, AlertCircle, CheckCircle2, ChevronRight } from "lucide-react";
+import { Receipt as ReceiptIcon, Banknote, QrCode, CreditCard, Landmark, ShoppingBag, Printer, AlertCircle, CheckCircle2, ChevronRight, DoorOpen } from "lucide-react";
 import { useWs, act } from "../../store/ws";
 import type { Bill, PayMethod } from "../../domain/types";
 import { billPlace, billStage, BILL_STAGE_LABEL, billTotals, payBlockers, readyToServe } from "../../domain/logic";
@@ -60,7 +60,7 @@ function PayPanel({ bill, onPaid }: { bill: Bill; onPaid: (b: Bill) => void }) {
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {(Object.keys(PAY_LABEL) as PayMethod[]).map((m) => {
                 const I = METHOD_ICON[m];
-                return <button key={m} type="button" aria-pressed={method === m} onClick={() => { setMethod(m); setErr(null); }} className={cx("flex h-12 items-center justify-center gap-2 rounded-md border text-[0.875rem] font-semibold transition-colors", method === m ? "border-forest bg-forest text-white" : "border-line-2 bg-card hover:border-ink-3")}><I size={17} />{PAY_LABEL[m]}</button>;
+                return <button key={m} type="button" aria-pressed={method === m} onClick={() => { setMethod(m); setErr(null); }} className={cx("flex min-h-[64px] flex-col items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-center text-[0.8125rem] leading-tight font-semibold transition-colors", method === m ? "border-forest bg-forest text-white shadow-sm" : "border-line-2 bg-card hover:border-ink-3")}><I size={19} className="shrink-0" /><span>{PAY_LABEL[m]}</span></button>;
               })}
             </div>
           </Field>
@@ -86,7 +86,7 @@ export default function Cashier() {
   const ws = useWs((s) => s.ws)!;
   const wide = useMedia("(min-width: 1024px)");
   const [sel, setSel] = useState<string | null>(null);
-  const [tab, setTab] = useState<"tagih" | "makan" | "bungkus">("tagih");
+  const [tab, setTab] = useState<"tagih" | "makan" | "bungkus" | "lunas">("tagih");
   const [paid, setPaid] = useState<string | null>(null);
   const [takeaway, setTakeaway] = useState(false);
   const [tkName, setTkName] = useState("");
@@ -97,7 +97,9 @@ export default function Cashier() {
     tagih: open.filter((b) => b.status === "requested").sort((a, b) => (a.requestedAt || 0) - (b.requestedAt || 0)),
     makan: open.filter((b) => b.status === "open" && b.type === "dinein"),
     bungkus: open.filter((b) => b.type === "takeaway" && b.status === "open"),
+    lunas: ws.bills.filter((b) => b.status === "paid" && b.type === "dinein" && !b.leftAt).sort((a, b) => (a.payment?.paidAt || 0) - (b.payment?.paidAt || 0)),
   };
+  const leave = (b: Bill) => { if (act({ type: "bill/leave", billId: b.id } as any).ok) toast({ tone: "good", title: "Tamu sudah pulang", body: `${billPlace(ws, b)} siap dibersihkan pelayan.` }); };
   useEffect(() => { if (!lists.tagih.length && tab === "tagih" && lists.bungkus.length) setTab("bungkus"); }, []);
   const bill = ws.bills.find((b) => b.id === sel) || null;
   const paidBill = ws.bills.find((b) => b.id === paid) || null;
@@ -120,10 +122,18 @@ export default function Cashier() {
 
   const List = (
     <div className="grid gap-3">
-      <Segmented label="Daftar tagihan" value={tab} onChange={setTab} options={[{ value: "tagih", label: "Minta tagihan", count: lists.tagih.length }, { value: "makan", label: "Masih makan", count: lists.makan.length }, { value: "bungkus", label: "Bungkus", count: lists.bungkus.length }]} />
+      <Segmented label="Daftar tagihan" value={tab} onChange={setTab} options={[{ value: "tagih", label: "Minta tagihan", count: lists.tagih.length }, { value: "makan", label: "Masih makan", count: lists.makan.length }, { value: "bungkus", label: "Bungkus", count: lists.bungkus.length }, { value: "lunas", label: "Lunas, masih duduk", count: lists.lunas.length }]} />
       {lists[tab].length ? (
         <ul className="grid gap-2">
-          {lists[tab].map((b) => {
+          {tab === "lunas" ? lists.lunas.map((b) => (
+            <li key={b.id} className="flex items-center gap-3 rounded-lg border border-line bg-card p-3.5">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{billPlace(ws, b)}</p>
+                <p className="text-[0.8125rem] text-ink-3"><span className="font-mono">{b.no}</span> · {b.guestName || `${b.guests} orang`} · lunas {time(b.payment?.paidAt || 0)} · {PAY_LABEL[b.payment!.method]}</p>
+              </div>
+              <Button size="sm" variant="secondary" icon={<DoorOpen size={15} />} onClick={() => leave(b)}>Tamu pulang</Button>
+            </li>
+          )) : lists[tab].map((b) => {
             const st = billStage(ws, b);
             const t = billTotals(ws, b);
             return (
@@ -141,7 +151,7 @@ export default function Cashier() {
             );
           })}
         </ul>
-      ) : <Empty title={{ tagih: "Belum ada yang minta tagihan", makan: "Tidak ada meja yang sedang makan", bungkus: "Tidak ada pesanan bungkus" }[tab]} desc={tab === "tagih" ? "Saat tamu atau pelayan meminta tagihan, meja itu muncul di sini dan kamu mendapat notifikasi." : undefined} />}
+      ) : <Empty title={{ tagih: "Belum ada yang minta tagihan", makan: "Tidak ada meja yang sedang makan", bungkus: "Tidak ada pesanan bungkus", lunas: "Semua tamu yang lunas sudah pulang" }[tab]} desc={tab === "tagih" ? "Saat tamu atau pelayan meminta tagihan, meja itu muncul di sini dan kamu mendapat notifikasi." : tab === "lunas" ? "Setelah membayar, tandai tamu pulang di sini agar meja bisa dibersihkan dan tampilan 3D ikut kosong." : undefined} />}
     </div>
   );
 
@@ -167,7 +177,7 @@ export default function Cashier() {
         </>
       )}
       <Modal open={!!paidBill} onClose={() => setPaid(null)} title="Pembayaran berhasil" desc="Struk siap dicetak atau ditunjukkan ke tamu." size="sm"
-        footer={<><Button variant="secondary" icon={<Printer size={16} />} onClick={printReceipt}>Cetak struk</Button><Button onClick={() => setPaid(null)}>Selesai</Button></>}>
+        footer={<><Button variant="secondary" icon={<Printer size={16} />} onClick={printReceipt}>Cetak struk</Button>{paidBill && paidBill.type === "dinein" && !paidBill.leftAt && <Button variant="secondary" icon={<DoorOpen size={16} />} onClick={() => { leave(paidBill); setPaid(null); }}>Tamu langsung pulang</Button>}<Button onClick={() => { setPaid(null); if (paidBill?.type === "dinein" && !paidBill.leftAt) setTab("lunas"); }}>Selesai</Button></>}>
         {paidBill && <div className="bg-paper-2 py-4"><Receipt ws={ws} bill={paidBill} /></div>}
       </Modal>
       <Modal open={takeaway} onClose={() => setTakeaway(false)} title="Pesanan bungkus" desc="Untuk tamu yang menunggu di kasir atau pengemudi ojek online." size="xl">

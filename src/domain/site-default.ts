@@ -50,8 +50,8 @@ export function defaultSite(name: string): Site {
           { id: "b-loc", type: "location", props: { eyebrow: "Mampir ke rumah", title: "Lokasi dan kontak", note: "Lima menit dari Simpang Lima, sebelah apotek. Parkir mobil tersedia di halaman depan.", showMap: true, items: [
             { platform: "lokasi", text: "", to: { kind: "maps" } },
             { platform: "whatsapp", text: "", to: { kind: "whatsapp", text: "Halo, saya mau tanya menu hari ini." } },
-            { platform: "instagram", text: "@lembayung.smg", to: { kind: "url", url: "https://instagram.com/lembayung.smg" } },
-            { platform: "tiktok", text: "@lembayung.dapur", to: { kind: "url", url: "https://www.tiktok.com/@lembayung.dapur" } },
+            { platform: "instagram", text: "@maisonceleste.smg", to: { kind: "url", url: "https://instagram.com/maisonceleste.smg" } },
+            { platform: "tiktok", text: "@maisonceleste.kitchen", to: { kind: "url", url: "https://www.tiktok.com/@maisonceleste.kitchen" } },
           ] } },
           { id: "b-faq", type: "faq", props: { title: "Pertanyaan yang sering ditanyakan", items: [
             { q: "Apakah bisa pesan antar?", a: "Bisa lewat ojek online atau pesan via WhatsApp lalu diambil sendiri." },

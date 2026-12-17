@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Bell, LogOut, MoreHorizontal, CloudOff, Cloud, HardDrive, X, ChevronRight, PanelLeftClose, Crown, Sparkles, Box, Square, Sun, Moon, TreePine } from "lucide-react";
 import { create } from "zustand";
@@ -99,6 +99,25 @@ export const useSide = create<{ open: boolean; set: (o: boolean) => void }>((set
   set: (open) => { try { localStorage.setItem(SIDE_KEY, open ? "1" : "0"); } catch {} set({ open }); },
 }));
 const LAST_KEY = "mg:last2d";
+const VIEW_KEY = "mg:view";
+/** Mode tampilan: 3D = ruang 3D selalu di belakang, halaman fitur terbuka sebagai panel di atasnya; 2D = halaman kerja biasa. */
+export const useView = create<{ view: "3d" | "2d"; set: (v: "3d" | "2d") => void }>((set) => ({
+  view: (() => { try { return localStorage.getItem(VIEW_KEY) === "2d" ? "2d" : "3d"; } catch { return "3d"; } })(),
+  set: (view) => { try { localStorage.setItem(VIEW_KEY, view); } catch {} set({ view }); },
+}));
+const Room = lazy(() => import("./pages/Room"));
+
+/** Halaman indeks /app: di mode 2D langsung ke halaman kerja terakhir. */
+export function AppIndex() {
+  const view = useView((s) => s.view);
+  const me = useMe()!;
+  const gl = useMemo(hasWebGL, []);
+  if (view === "3d" && gl) return null; // ruang 3D digambar oleh Shell
+  if (!gl) return <Suspense fallback={null}><Room /></Suspense>;
+  let last = HOME_2D[me.role];
+  try { last = localStorage.getItem(LAST_KEY) || last; } catch {}
+  return <Navigate to={last} replace />;
+}
 
 /** Ubin ikon berwarna (warna khas tiap bagian). */
 export function IconTile({ area, icon: I, active, size = 34 }: { area: Area; icon: NavItem["icon"]; active?: boolean; size?: number }) {
@@ -126,19 +145,27 @@ export function Shell() {
   const items = NAV.filter((n) => can(me.role, n.area));
   const tabs = MOBILE_TABS[me.role].map((a) => items.find((i) => i.area === a)!).filter(Boolean);
   const current = items.slice().sort((a, b) => b.to.length - a.to.length).find((i) => loc.pathname === i.to || loc.pathname.startsWith(i.to + "/"));
-  const immersive = loc.pathname === "/app";
+  const gl = useMemo(hasWebGL, []);
+  const view = useView((s) => s.view);
+  const setView = useView((s) => s.set);
+  const view3d = gl && view === "3d";
+  const panel = view3d && loc.pathname !== "/app";
+  const immersive = view3d;
   const home2d = HOME_2D[me.role];
+  const logout = useWs((s) => s.logout);
+  const signOut = async () => { await logout(); nav("/app/masuk", { replace: true }); };
 
-  // ingat halaman 2D terakhir supaya tombol 2D kembali ke sana
-  useEffect(() => { if (!immersive) try { localStorage.setItem(LAST_KEY, loc.pathname); } catch {} }, [loc.pathname, immersive]);
-  const go2d = () => { let last = home2d; try { last = localStorage.getItem(LAST_KEY) || home2d; } catch {} const fokus = new URLSearchParams(loc.search).get("fokus"); const f = fokus && items.find((i) => i.area === fokus); nav(f && f.to !== "/app" ? f.to : last); };
-  const go3d = () => nav(current && current.area !== "ruang" ? `/app?fokus=${current.area}` : "/app");
-  /** Di tampilan 3D, memilih bagian menerbangkan kamera ke bendanya; di 2D langsung membuka halamannya. */
+  // ingat halaman fitur terakhir supaya tombol 2D kembali ke sana
+  useEffect(() => { if (loc.pathname !== "/app") try { localStorage.setItem(LAST_KEY, loc.pathname); } catch {} }, [loc.pathname]);
+  const go2d = () => { setView("2d"); if (loc.pathname === "/app") { let last = home2d; try { last = localStorage.getItem(LAST_KEY) || home2d; } catch {} const fokus = new URLSearchParams(loc.search).get("fokus"); const f = fokus && items.find((i) => i.area === fokus); nav(f && f.to !== "/app" ? f.to : last); } };
+  // kembali ke 3D: halaman yang sedang dibuka tetap terbuka sebagai panel di atas ruang 3D (kamera tidak melompat)
+  const go3d = () => { setView("3d"); };
+  /** "Ruang rumah makan" selalu membuka tampilan 3D; bagian lain terbuka sebagai panel bila sedang 3D. */
   const pick = (i: NavItem) => (e: React.MouseEvent) => {
-    if (!immersive || i.area === "ruang" || i.area === "notifikasi" || e.metaKey || e.ctrlKey) return;
-    e.preventDefault();
-    nav(`/app?fokus=${i.area}`);
+    if (i.area !== "ruang" || e.metaKey || e.ctrlKey) return;
+    if (gl) setView("3d");
   };
+  const closePanel = () => nav("/app");
 
   // Pengingat berbasis waktu (masak terlambat, makanan menunggu diantar) — dicek tiap 30 detik
   useEffect(() => {
@@ -199,7 +226,7 @@ export function Shell() {
               <p className="truncate text-[0.875rem] font-semibold">{me.name}</p>
               <p className="text-[0.75rem] text-ink-3">{ROLE_LABEL[me.role]}</p>
             </div>
-            <button type="button" onClick={() => nav("/app/masuk")} title="Ganti pengguna" aria-label="Ganti pengguna" className="grid size-9 place-items-center rounded-full text-ink-3 hover:bg-[#f1e2d2] hover:text-ink"><LogOut size={17} /></button>
+            <button type="button" onClick={signOut} title="Keluar" aria-label="Keluar dari akun" className="grid size-9 place-items-center rounded-full text-ink-3 hover:bg-[#f1e2d2] hover:text-ink"><LogOut size={17} /></button>
           </div>
         </div>
       </aside>
@@ -219,7 +246,6 @@ export function Shell() {
               <span className="mx-1 hidden h-6 w-px bg-[#e6d3bb] sm:block" />
               <MoodButtons />
               <SoundToggle className="hidden size-9 sm:grid" />
-              <SyncDot />
               <div className="relative">
                 <button data-bell type="button" onClick={() => setBell((b) => !b)} aria-label={`Notifikasi${unread ? `, ${unread} belum dibaca` : ""}`} aria-expanded={bell}
                   className="relative grid size-9 place-items-center rounded-full text-ink-2 transition-colors hover:bg-[#f4e6d6] hover:text-[#4a0f24]">
@@ -228,14 +254,22 @@ export function Shell() {
                 </button>
                 <NoticePanel open={bell} onClose={() => setBell(false)} viewer={viewer} />
               </div>
-              <button type="button" onClick={() => nav("/app/masuk")} className="lg:hidden" aria-label={`${me.name}, ganti pengguna`}><Avatar name={me.name} size={32} /></button>
+              <button type="button" onClick={() => setMore(true)} className="lg:hidden" aria-label={`${me.name}, menu akun`}><Avatar name={me.name} size={32} /></button>
             </div>
           </div>
         </header>
 
-        <main id="isi" tabIndex={-1} key={immersive ? "3d" : "2d"} className={cx(immersive ? "anim-fade" : "page-in mx-auto w-full max-w-[1280px] px-4 pt-5 pb-28 md:px-6 md:pt-7 lg:pb-12")}>
-          <Outlet />
-        </main>
+        {view3d ? (
+          <>
+            <div className="anim-fade"><Suspense fallback={<div className="h-dvh" />}><Room panel={panel} /></Suspense></div>
+            {panel && <FeaturePanel item={current} side={sideOpen} onClose={closePanel}><Outlet /></FeaturePanel>}
+            {!panel && <Outlet />}
+          </>
+        ) : (
+          <main id="isi" tabIndex={-1} className="page-in mx-auto w-full max-w-[1280px] px-4 pt-5 pb-28 md:px-6 md:pt-7 lg:pb-12">
+            <Outlet />
+          </main>
+        )}
       </div>
 
       {/* Tab bawah HP/tablet */}
@@ -275,12 +309,32 @@ export function Shell() {
                   </Link>
                 </li>
               ))}
-              <li><Link to="/app/masuk" className="flex items-center gap-3 rounded-2xl px-3 py-2.5 text-bad hover:bg-bad-soft"><span className="grid size-[38px] place-items-center rounded-[10px] bg-bad-soft"><LogOut size={18} /></span><span className="text-[0.9375rem] font-semibold">Ganti pengguna</span></Link></li>
+              <li><button type="button" onClick={signOut} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-bad hover:bg-bad-soft"><span className="grid size-[38px] place-items-center rounded-[10px] bg-bad-soft"><LogOut size={18} /></span><span className="text-[0.9375rem] font-semibold">Keluar</span></button></li>
             </ul>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** Panel halaman fitur di atas ruang 3D: ruang tetap hidup di belakang (termasuk mode jalan). Esc / ✕ untuk menutup. */
+function FeaturePanel({ item, side, onClose, children }: { item?: NavItem; side: boolean; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("[role=dialog][aria-modal=true]")) onClose(); };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <section aria-label={item?.label || "Panel"} style={{ ["--side" as any]: side ? "272px" : "0px" }} className="fixed inset-x-0 top-[64px] bottom-[64px] z-[35] flex flex-col overflow-hidden border-t border-[#ead9c4] bg-paper shadow-[0_30px_90px_-30px_rgba(22,11,17,.75)] anim-panel lg:inset-x-auto lg:top-[76px] lg:right-4 lg:bottom-4 lg:w-[min(1120px,calc(100%-var(--side,0px)-112px))] lg:rounded-[28px] lg:border">
+      <div className="flex shrink-0 items-center gap-3 border-b border-[#ead9c4] bg-[linear-gradient(180deg,#fffaf3,#fbf2e6)] px-4 py-2.5 md:px-6">
+        {item && <IconTile area={item.area} icon={item.icon} active size={32} />}
+        <div className="min-w-0 flex-1"><p className="truncate font-display text-[1.15rem] leading-tight italic">{item?.label}</p><p className="hidden truncate text-[0.75rem] text-ink-3 sm:block">Ruang 3D tetap berjalan di belakang · Esc untuk menutup</p></div>
+        <button type="button" onClick={onClose} aria-label="Tutup panel, kembali ke ruang 3D" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#ead9c4] bg-white/70 px-3 text-[0.8125rem] font-semibold text-ink-2 transition-colors hover:border-[#d9b89a] hover:text-[#4a0f24]"><X size={16} /><span className="hidden sm:inline">Tutup</span></button>
+      </div>
+      <main id="isi" tabIndex={-1} className="panel-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-thin">
+        <div className="mx-auto w-full max-w-[1180px] px-4 pt-5 pb-10 md:px-6">{children}</div>
+      </main>
+    </section>
   );
 }
 

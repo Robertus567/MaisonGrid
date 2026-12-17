@@ -1,9 +1,9 @@
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation, Navigate } from "react-router-dom";
 import { useEffect } from "react";
 import "./styles/index.css";
-import { AppGate, Shell, Guard, Loading, PageSkeleton, Centered } from "./app/Shell";
+import { AppGate, Shell, Guard, Loading, PageSkeleton, Centered, AppIndex } from "./app/Shell";
 import { Toaster, LinkButton } from "./ui/kit";
 import { installTapSound } from "./lib/sfx";
 
@@ -14,9 +14,9 @@ const Features = lazy(() => import("./site/Features"));
 const Guide = lazy(() => import("./site/Guide"));
 const Faq = lazy(() => import("./site/Faq"));
 const Start = lazy(() => import("./app/pages/Start"));
+const ChibiLab = import.meta.env.DEV ? lazy(() => import("./dev/ChibiLab")) : null;
 const TryDemo = lazy(() => import("./app/pages/Start").then((m) => ({ default: m.TryDemo })));
 const Who = lazy(() => import("./app/pages/Who"));
-const Room = lazy(() => import("./app/pages/Room"));
 const Dashboard = lazy(() => import("./app/pages/Dashboard"));
 const Orders = lazy(() => import("./app/pages/Orders"));
 const Kitchen = lazy(() => import("./app/pages/Kitchen"));
@@ -24,7 +24,7 @@ const Tables = lazy(() => import("./app/pages/Tables"));
 const Cashier = lazy(() => import("./app/pages/Cashier"));
 const Menu = lazy(() => import("./app/pages/Menu"));
 const Stock = lazy(() => import("./app/pages/Stock"));
-const Shopping = lazy(() => import("./app/pages/Shopping"));
+
 const Finance = lazy(() => import("./app/pages/Finance"));
 const Team = lazy(() => import("./app/pages/Team"));
 const SettingsPage = lazy(() => import("./app/pages/Settings"));
@@ -53,6 +53,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/fitur" element={<Features />} />
           <Route path="/panduan" element={<Guide />} />
           <Route path="/faq" element={<Faq />} />
+          {ChibiLab && <Route path="/lab/chibi" element={<ChibiLab />} />}
           <Route path="/mulai" element={<Start />} />
           <Route path="/coba" element={<TryDemo />} />
           <Route path="/coba/staf" element={<TryDemo staff />} />
@@ -63,7 +64,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="masuk" element={<Who />} />
             <Route path="website" element={<Guard area="website"><SiteEditor /></Guard>} />
             <Route element={<Shell />}>
-              <Route index element={P(Room)} />
+              <Route index element={<AppIndex />} />
               <Route path="ringkasan" element={P(Dashboard, "ringkasan")} />
               <Route path="pesanan" element={P(Orders, "pesanan")} />
               <Route path="dapur" element={P(Kitchen, "dapur")} />
@@ -71,7 +72,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="kasir" element={P(Cashier, "kasir")} />
               <Route path="menu" element={P(Menu, "menu")} />
               <Route path="persediaan" element={P(Stock, "persediaan")} />
-              <Route path="belanja" element={P(Shopping, "belanja")} />
+              <Route path="belanja" element={<Navigate to="/app/persediaan?tab=belanja" replace />} />
               <Route path="keuangan" element={P(Finance, "keuangan")} />
               <Route path="tim" element={P(Team, "tim")} />
               <Route path="pengaturan" element={P(SettingsPage, "pengaturan")} />

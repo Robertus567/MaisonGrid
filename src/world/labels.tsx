@@ -24,8 +24,13 @@ export function Projector({ reg, ver, fade }: { reg: React.MutableRefObject<Regi
   const { camera, size, invalidate } = useThree();
   useEffect(() => { invalidate(); }, [ver, invalidate]);
   const tmp = useRef(new THREE.Vector3());
+  const placed = useRef<{ x0: number; y0: number; x1: number; y1: number }[]>([]);
   useFrame(() => {
-    reg.current.forEach(({ el, v }) => {
+    // urutkan: prioritas (zIndex) tinggi dulu, lalu yang lebih dekat; label yang bertumpuk dengan label penting disembunyikan
+    placed.current.length = 0;
+    const items = [...reg.current.values()].map((r) => ({ ...r, pr: Number(r.el.style.zIndex || 1), d: camera.position.distanceToSquared(r.v) }))
+      .sort((a, b) => b.pr - a.pr || a.d - b.d);
+    items.forEach(({ el, v, pr }) => {
       const p = tmp.current.copy(v).project(camera);
       const vis = p.z < 1 && p.x > -1.2 && p.x < 1.2 && p.y > -1.2 && p.y < 1.2;
       if (!vis) { el.style.visibility = "hidden"; return; }
@@ -36,6 +41,10 @@ export function Projector({ reg, ver, fade }: { reg: React.MutableRefObject<Regi
         el.style.opacity = o.toFixed(2);
       } else if (el.style.opacity) el.style.opacity = "";
       const x = (p.x * 0.5 + 0.5) * size.width, y = (-p.y * 0.5 + 0.5) * size.height;
+      const w = (el.firstElementChild as HTMLElement)?.offsetWidth || 60, h = (el.firstElementChild as HTMLElement)?.offsetHeight || 22;
+      const box = { x0: x - w / 2 - 3, y0: y - h / 2 - 2, x1: x + w / 2 + 3, y1: y + h / 2 + 2 };
+      if (pr > 0 && placed.current.some((q) => box.x0 < q.x1 && box.x1 > q.x0 && box.y0 < q.y1 && box.y1 > q.y0)) { el.style.visibility = "hidden"; return; }
+      placed.current.push(box);
       el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       el.style.visibility = "visible";
     });

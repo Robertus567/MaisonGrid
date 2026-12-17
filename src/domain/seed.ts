@@ -3,11 +3,14 @@ import { defaultSite } from "./site-default.js";
 
 const H = 3600000, M = 60000, D = 86400000;
 
-export function defaultSettings(name = "Rumah Makan Lembayung"): Settings {
+export const DEMO_NAME = "Maison Céleste";
+export const DEMO_DOMAIN = "maisonceleste.id";
+
+export function defaultSettings(name = DEMO_NAME): Settings {
   return {
     name,
-    slug: "lembayung",
-    tagline: "Masakan rumahan Jawa–Minang, dimasak setiap pagi.",
+    slug: "maison-celeste",
+    tagline: "Bistro Nusantara bersentuhan Prancis, dimasak setiap pagi.",
     address: "Jl. Kenari Raya No. 18",
     city: "Semarang",
     phone: "024 7650 1182",
@@ -25,7 +28,7 @@ export function defaultSettings(name = "Rumah Makan Lembayung"): Settings {
     servicePct: 0,
     guestOrderNeedsConfirm: false,
     lateAfterMin: 5,
-    logoText: "L",
+    logoText: "M",
   };
 }
 
@@ -258,15 +261,17 @@ export function seedMenu(): MenuItem[] {
 }
 
 export function seedStaff(now: number): Staff[] {
-  const S = (id: string, name: string, role: Staff["role"]): Staff => ({ id, name, role, active: true, since: now - 400 * D });
+  const S = (id: string, name: string, role: Staff["role"], phone: string): Staff => ({
+    id, name, role, active: true, since: now - 400 * D, email: `${name.split(" ")[0].toLowerCase()}@${DEMO_DOMAIN}`, phone,
+  });
   return [
-    S("s-owner", "Bu Ratna Lestari", "owner"),
-    S("s-deputy", "Mas Dimas Pratama", "deputy"),
-    S("s-cashier", "Nadia Putri", "cashier"),
-    S("s-chef", "Pak Yusuf Hidayat", "chef"),
-    S("s-chef2", "Sekar Ayuningtyas", "chef"),
-    S("s-waiter", "Bayu Saputra", "waiter"),
-    S("s-waiter2", "Rina Kurniasih", "waiter"),
+    S("s-owner", "Kenneth Wijaya", "owner", "081211110001"),
+    S("s-deputy", "Rafael Santoso", "deputy", "081211110002"),
+    S("s-cashier", "Kevin Hartono", "cashier", "081211110003"),
+    S("s-chef", "Caren Angelica", "chef", "081211110004"),
+    S("s-chef2", "Benaya Putra", "chef", "081211110005"),
+    S("s-waiter", "Robert Tanoto", "waiter", "081211110006"),
+    S("s-waiter2", "Jessica Natalia", "waiter", "081211110007"),
   ];
 }
 
@@ -309,7 +314,7 @@ export function seedDemo(id: string, now = Date.now()): WorkspaceState {
   orders.push({ id: "o-a2", no: `P-${++orderNo}`, billId: "b-a2", source: "staff", createdBy: "s-waiter", status: "confirmed", createdAt: now - 26 * M, confirmedAt: now - 26 * M, note: "",
     items: [mkItem("o-a2", 0, "m-rendang", 2, "served", now - 26 * M, { chefId: "s-chef", waiterId: "s-waiter" }), mkItem("o-a2", 1, "m-esteh", 4, "served", now - 26 * M, { chefId: "s-chef2", waiterId: "s-waiter" }), mkItem("o-a2", 2, "m-gurame", 1, "cooking", now - 26 * M, { chefId: "s-chef" })] });
   // Meja A5: pesanan baru dari tamu (self-order), masih antre
-  bills.push({ id: "b-a5", no: `T-${String(++billNo).padStart(4, "0")}`, type: "dinein", tableId: "t-A5", guestName: "Dewi", guests: 2, status: "open", openedAt: now - 6 * M, openedBy: "guest" });
+  bills.push({ id: "b-a5", no: `T-${String(++billNo).padStart(4, "0")}`, type: "dinein", tableId: "t-A5", guestName: "Nathania", guests: 2, status: "open", openedAt: now - 6 * M, openedBy: "guest" });
   orders.push({ id: "o-a5", no: `P-${++orderNo}`, billId: "b-a5", source: "guest", createdBy: "guest", status: "confirmed", createdAt: now - 4 * M, confirmedAt: now - 4 * M, note: "",
     items: [mkItem("o-a5", 0, "m-nasgor", 1, "queued", now - 4 * M, { note: "tidak pedas" }), mkItem("o-a5", 1, "m-kremes", 1, "queued", now - 4 * M), mkItem("o-a5", 2, "m-esjeruk", 2, "ready", now - 4 * M, { chefId: "s-chef2" })] });
   // Meja B3: minta tagihan
@@ -339,17 +344,24 @@ export function seedDemo(id: string, now = Date.now()): WorkspaceState {
   const today = new Date(now); today.setHours(0, 0, 0, 0);
   const t0 = Math.max(today.getTime() + 9 * H, now - 3 * H);
   bills.push({ id: "b-p1", no: `T-${String(++billNo).padStart(4, "0")}`, type: "dinein", tableId: "t-A1", guestName: "Bu Wati", guests: 3, status: "paid", openedAt: t0, openedBy: "s-waiter",
-    payment: { method: "qris", subtotal: 101000, discount: 0, service: 0, tax: 10100, total: 111100, received: 111100, change: 0, paidAt: t0 + 50 * M, cashierId: "s-cashier" } });
+    payment: { method: "qris", subtotal: 101000, discount: 0, service: 0, tax: 10100, total: 111100, received: 111100, change: 0, paidAt: t0 + 50 * M, cashierId: "s-cashier" }, leftAt: t0 + 58 * M, leftBy: "s-waiter" });
   orders.push({ id: "o-p1", no: `P-${++orderNo}`, billId: "b-p1", source: "staff", createdBy: "s-waiter", status: "confirmed", createdAt: t0 + M, confirmedAt: t0 + M, note: "",
     items: [mkItem("o-p1", 0, "m-kremes", 2, "served", t0 + M, { chefId: "s-chef", waiterId: "s-waiter" }), mkItem("o-p1", 1, "m-esteh", 3, "served", t0 + M, { chefId: "s-chef2", waiterId: "s-waiter" }), mkItem("o-p1", 2, "m-kangkung", 1, "served", t0 + M, { chefId: "s-chef", waiterId: "s-waiter" })] });
   finance.push({ id: "f-today1", type: "in", category: "Penjualan", amount: 111100, method: "qris", note: `T-${String(billNo).padStart(4, "0")} · Meja A1`, ref: "b-p1", at: t0 + 50 * M, by: "s-cashier", auto: true });
+  // Meja B5: baru saja lunas, tamu masih di meja (tinggal ditandai pulang)
+  bills.push({ id: "b-b5", no: `T-${String(++billNo).padStart(4, "0")}`, type: "dinein", tableId: "t-B5", guestName: "Clarissa", guests: 3, status: "paid", openedAt: now - 64 * M, openedBy: "s-waiter2",
+    payment: { method: "debit", subtotal: 98000, discount: 0, service: 0, tax: 9800, total: 107800, received: 107800, change: 0, paidAt: now - 3 * M, cashierId: "s-cashier" } });
+  orders.push({ id: "o-b5", no: `P-${++orderNo}`, billId: "b-b5", source: "guest", createdBy: "guest", status: "confirmed", createdAt: now - 62 * M, confirmedAt: now - 62 * M, note: "",
+    items: [mkItem("o-b5", 0, "m-migor", 2, "served", now - 62 * M, { chefId: "s-chef2", waiterId: "s-waiter2" }), mkItem("o-b5", 1, "m-sate", 1, "served", now - 62 * M, { chefId: "s-chef", waiterId: "s-waiter2" }), mkItem("o-b5", 2, "m-esteh", 3, "served", now - 62 * M, { chefId: "s-chef2", waiterId: "s-waiter2" })] });
+  finance.push({ id: "f-today2", type: "in", category: "Penjualan", amount: 107800, method: "debit", note: `T-${String(billNo).padStart(4, "0")} · Meja B5`, ref: "b-b5", at: now - 3 * M, by: "s-cashier", auto: true });
 
   const s: WorkspaceState = {
+    demo: true,
     v: 1, id, createdAt: now,
     settings: defaultSettings(),
     staff, floors, tables: tables.map((t) => (t.id === "t-A4" ? { ...t, needsCleaning: true } : t)),
     ingredients, menu, bills, orders, moves: [], purchases, finance: finance.sort((a, b) => b.at - a.at),
-    notices: [], site: defaultSite("Rumah Makan Lembayung"),
+    notices: [], site: defaultSite(DEMO_NAME),
     counters: { order: orderNo, bill: billNo, purchase: purchaseNo },
   };
   s.notices = [
@@ -359,19 +371,18 @@ export function seedDemo(id: string, now = Date.now()): WorkspaceState {
     { id: "n-seed4", kind: "kitchen-new", tone: "info", to: ["chef"], title: "Pesanan baru P-122 · Meja A5", body: "1× Nasi Goreng Kampung (tidak pedas), 1× Ayam Goreng Kremes, 2× Es Jeruk Peras", link: "/app/dapur", at: now - 4 * M, readBy: [] },
     { id: "n-seed5", kind: "bill-requested", tone: "warn", to: ["cashier", "waiter"], title: "Meja B3 · Lt 2 minta tagihan", body: "Total sementara Rp 92.400. Siapkan pembayaran di kasir.", link: "/app/kasir", at: now - 2 * M, readBy: [] },
     { id: "n-seed6", kind: "item-ready", tone: "good", to: ["waiter"], title: "Siap diantar: 2× Es Jeruk Peras", body: "Meja A5 · P-122. Ambil di konter saji.", link: "/app/meja", at: now - M, readBy: [] },
-    { id: "n-seed7", kind: "income", tone: "good", to: ["owner", "deputy"], title: "Pemasukan Rp 111.100", body: "Meja A1 dibayar QRIS oleh Nadia Putri.", link: "/app/keuangan", at: t0 + 50 * M, readBy: [] },
+    { id: "n-seed7", kind: "income", tone: "good", to: ["owner", "deputy"], title: "Pemasukan Rp 111.100", body: "Meja A1 dibayar QRIS oleh Kevin Hartono.", link: "/app/keuangan", at: t0 + 50 * M, readBy: [] },
   ];
   return s;
 }
 
 /** Rumah makan baru dari nol: 1 lantai, menu & bahan contoh boleh dipakai atau dikosongkan. */
-export function seedFresh(id: string, opts: { name: string; ownerName: string; floors: number; tables: number; withSampleMenu: boolean }, now = Date.now()): WorkspaceState {
+export function seedFresh(id: string, opts: { name: string; ownerName: string; ownerEmail?: string; floors: number; tables: number; withSampleMenu: boolean }, now = Date.now()): WorkspaceState {
   const { floors, tables } = seedFloors(Math.max(1, opts.floors), Array(Math.max(1, opts.floors)).fill(opts.tables));
   const settings = { ...defaultSettings(opts.name), slug: "", tagline: "", address: "", phone: "", whatsapp: "", logoText: opts.name.replace(/^(rumah makan|rm|warung|depot|resto)\s+/i, "").charAt(0).toUpperCase() || "R" };
   return {
-    demo: true,
     v: 1, id, createdAt: now, settings,
-    staff: [{ id: "s-owner", name: opts.ownerName, role: "owner", active: true, since: now }],
+    staff: [{ id: "s-owner", name: opts.ownerName, role: "owner", active: true, since: now, email: (opts.ownerEmail || "").toLowerCase() }],
     floors, tables,
     ingredients: opts.withSampleMenu ? seedIngredients() : [],
     menu: opts.withSampleMenu ? seedMenu() : [],

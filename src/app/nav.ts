@@ -1,4 +1,4 @@
-import { Box, LayoutDashboard, ClipboardList, ChefHat, Armchair, Wallet, UtensilsCrossed, Package, ShoppingBasket, Landmark, Users, Globe, Settings, Bell, type LucideIcon } from "lucide-react";
+import { Box, LayoutDashboard, ClipboardList, ChefHat, Armchair, Wallet, UtensilsCrossed, Package, Landmark, Users, Globe, Settings, Bell, type LucideIcon } from "lucide-react";
 import type { Area } from "../domain/roles";
 import type { Role } from "../domain/types";
 
@@ -14,7 +14,6 @@ export const TONE: Record<Area, [string, string, string]> = {
   kasir: ["#fbe3e9", "#a6354f", "linear-gradient(135deg,#c2486a,#7a1f3a)"],
   menu: ["#fdf0d8", "#a66a14", "linear-gradient(135deg,#e2a23c,#a66a14)"],
   persediaan: ["#e4f1ee", "#2b7a72", "linear-gradient(135deg,#46a89b,#226a62)"],
-  belanja: ["#eaf5df", "#4a7f26", "linear-gradient(135deg,#78b04a,#3f7020)"],
   keuangan: ["#e6ecfa", "#2f4a95", "linear-gradient(135deg,#4d6fd0,#263f86)"],
   tim: ["#efe6f8", "#6a3d96", "linear-gradient(135deg,#9a62c4,#5f3388)"],
   website: ["#e4eefa", "#2a68a8", "linear-gradient(135deg,#4a92d6,#225a94)"],
@@ -33,8 +32,7 @@ export const NAV: NavItem[] = [
   { area: "meja", to: "/app/meja", label: "Meja & antar", short: "Meja", icon: Armchair, group: "ops", hint: "Status meja, tamu baru, dan makanan yang siap diantar." },
   { area: "kasir", to: "/app/kasir", label: "Kasir", icon: Wallet, group: "ops", hint: "Terima pembayaran dan buat pesanan bungkus." },
   { area: "menu", to: "/app/menu", label: "Menu & resep", short: "Menu", icon: UtensilsCrossed, group: "usaha", hint: "Daftar menu, harga, dan takaran bahan per porsi." },
-  { area: "persediaan", to: "/app/persediaan", label: "Persediaan bahan", short: "Stok", icon: Package, group: "usaha", hint: "Stok bahan, batas aman, dan riwayat keluar-masuk." },
-  { area: "belanja", to: "/app/belanja", label: "Belanja bahan", short: "Belanja", icon: ShoppingBasket, group: "usaha", hint: "Daftar belanja ke supermarket; otomatis menambah stok." },
+  { area: "persediaan", to: "/app/persediaan", label: "Persediaan & belanja", short: "Stok", icon: Package, group: "usaha", hint: "Stok bahan, belanja ke supermarket, dan riwayat keluar-masuk." },
   { area: "keuangan", to: "/app/keuangan", label: "Keuangan", icon: Landmark, group: "usaha", hint: "Pemasukan, pengeluaran, dan laba kotor." },
   { area: "tim", to: "/app/tim", label: "Tim", icon: Users, group: "lain", hint: "Staf, peran, dan hak akses." },
   { area: "website", to: "/app/website", label: "Website restoran", short: "Website", icon: Globe, group: "lain", hint: "Susun website rumah makan tanpa coding." },

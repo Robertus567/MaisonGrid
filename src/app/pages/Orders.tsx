@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Search, Plus, Check, X, Smartphone, User, MoreHorizontal } from "lucide-react";
+import { toast } from "../../store/toast";
 import { useWs, act, useMe } from "../../store/ws";
 import type { Order, OrderItem } from "../../domain/types";
 import { billPlace, staffName, tableState, tableLabel, openBillOfTable } from "../../domain/logic";
@@ -51,6 +52,7 @@ export default function Orders() {
     const t = ws.tables.find((x) => x.id === target);
     if (!t) return;
     const existing = openBillOfTable(ws, t.id);
+    if (existing && existing.status === "paid") { toast({ tone: "warn", title: `Meja ${t.code} sudah lunas`, body: "Tandai tamu pulang dulu, lalu dudukkan tamu baru." }); return; }
     if (existing) { setComposeBill(existing.id); setNewOrder(false); return; }
     const billId = uid("b");
     if (act({ type: "bill/open", billId, service: "dinein", tableId: t.id, guestName: "", guests: Math.min(2, t.seats) } as any).ok) { setComposeBill(billId); setNewOrder(false); }

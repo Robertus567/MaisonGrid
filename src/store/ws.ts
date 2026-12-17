@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Role, WorkspaceState } from "../domain/types";
+import type { Staff, WorkspaceState } from "../domain/types";
 import { reduce, DomainError, type Action, type ActionInput, type Actor } from "../domain/reducer";
 import { seedDemo, seedFresh } from "../domain/seed";
 import { uid } from "../lib/format";
@@ -24,7 +24,12 @@ interface WsStore {
   guestBill: string | null; // tagihan milik tamu di perangkat ini
   boot: (id?: string | null) => Promise<void>;
   createDemo: () => Promise<string>;
-  createFresh: (opts: { name: string; ownerName: string; floors: number; tables: number; withSampleMenu: boolean }) => Promise<string>;
+  createFresh: (opts: { name: string; ownerName: string; ownerEmail: string; password: string; floors: number; tables: number; withSampleMenu: boolean }) => Promise<string>;
+  /** masuk dengan email & kata sandi ke rumah makan yang sedang dimuat */
+  login: (email: string, password: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  logout: () => Promise<void>;
+  /** ganti/atur ulang kata sandi (diri sendiri, atau anggota tim oleh pemilik) */
+  setPassword: (staffId: string, password: string, current?: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   dispatch: (input: ActionInput, opts?: { asGuest?: boolean; silent?: boolean }) => { ok: true } | { ok: false; error: string };
   setWho: (staffId: string | null) => void;
   setGuest: (billId: string | null) => void;
@@ -37,7 +42,26 @@ const K = {
   state: (id: string) => `mg:state:${id}`,
   who: (id: string) => `mg:who:${id}`,
   guest: (id: string) => `mg:guest:${id}`,
+  token: (id: string) => `mg:tok:${id}`,
+  /** mode perangkat (tanpa server): hash kata sandi per staf */
+  local: (id: string) => `mg:pw:${id}`,
 };
+
+/* Mode perangkat (tanpa server): kata sandi diperiksa di browser ini saja. */
+async function sha(text: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const localPw = {
+  all(id: string): Record<string, string> { try { return JSON.parse(ls.get(K.local(id)) || "{}"); } catch { return {}; } },
+  async set(id: string, staffId: string, pw: string) { const m = localPw.all(id); m[staffId] = await sha(`${id}|${staffId}|${pw}`); ls.set(K.local(id), JSON.stringify(m)); },
+  async check(id: string, staffId: string, pw: string, demo: boolean) {
+    const h = localPw.all(id)[staffId];
+    if (!h) return demo && pw === DEMO_PASSWORD;
+    return h === (await sha(`${id}|${staffId}|${pw}`));
+  },
+};
+export const DEMO_PASSWORD = "demo1234";
 const ls = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
@@ -88,7 +112,7 @@ export const useWs = create<WsStore>((set, get) => {
         const id = get().ws!.id;
         let res;
         try {
-          res = await api("/api/act", { method: "POST", json: { id, action: a } });
+          res = await api("/api/act", { method: "POST", json: { id, action: a, token: ls.get(K.token(id)) } });
         } catch {
           set({ offline: true });
           setTimeout(flush, 4000);
@@ -102,6 +126,13 @@ export const useWs = create<WsStore>((set, get) => {
           toast({ tone: "bad", title: "Perubahan tidak tersimpan", body: res.body.error });
         } else if (res.status === 404) {
           set({ status: "missing" });
+          return;
+        } else if (res.status === 401) {
+          // sesi habis / akun dinonaktifkan: buang antrean & minta masuk lagi
+          ls.del(K.token(id));
+          ls.del(K.who(id));
+          set({ queue: [], who: null, ws: get().confirmed });
+          toast({ tone: "bad", title: "Perlu masuk lagi", body: res.body?.error || "Sesi masuk berakhir." });
           return;
         } else {
           toast({ tone: "bad", title: "Belum tersimpan di server", body: res.body?.error || "Coba lagi sebentar." });
@@ -144,7 +175,9 @@ export const useWs = create<WsStore>((set, get) => {
     ls.set(K.current, s.id);
     ls.set(K.mode(s.id), mode);
     persist(s);
-    set({ ws: s, confirmed: s, queue: [], mode, status: "ready", who: ls.get(K.who(s.id)), guestBill: ls.get(K.guest(s.id)) });
+    // di mode server, "siapa" hanya berlaku bila perangkat punya sesi masuk yang sah
+    const who = mode === "local" || ls.get(K.token(s.id)) ? ls.get(K.who(s.id)) : null;
+    set({ ws: s, confirmed: s, queue: [], mode, status: "ready", who, guestBill: ls.get(K.guest(s.id)) });
     if (mode === "cloud") startPolling();
   };
 
@@ -197,14 +230,65 @@ export const useWs = create<WsStore>((set, get) => {
         if (res.status !== 200) throw new Error(res.body?.error);
         const s = res.body.state as WorkspaceState;
         load(s, "cloud");
+        ls.set(K.token(s.id), res.body.token);
         get().setWho("s-owner");
         return s.id;
       } catch (e) {
         if (e instanceof DomainError) throw e;
         const s = seedFresh("lokal" + uid().slice(0, 6), opts);
         load(s, "local");
+        await localPw.set(s.id, "s-owner", opts.password);
         get().setWho("s-owner");
         return s.id;
+      }
+    },
+
+    async login(email, password) {
+      const ws = get().ws;
+      if (!ws) return { ok: false, error: "Rumah makan belum termuat." };
+      const em = email.trim().toLowerCase();
+      if (get().mode === "local") {
+        const st = ws.staff.find((x) => !x.removed && (x.email || "").toLowerCase() === em);
+        if (!st || !(await localPw.check(ws.id, st.id, password, !!ws.demo))) return { ok: false, error: "Email atau kata sandi salah." };
+        if (!st.active) return { ok: false, error: "Akunmu sedang dinonaktifkan. Hubungi pemilik rumah makan." };
+        get().setWho(st.id);
+        return { ok: true };
+      }
+      try {
+        const res = await api("/api/auth", { method: "POST", json: { op: "login", id: ws.id, email: em, password } });
+        if (res.status !== 200) return { ok: false, error: res.body?.error || "Belum bisa masuk. Coba lagi." };
+        ls.set(K.token(ws.id), res.body.token);
+        get().setWho(res.body.staffId);
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "Server belum terjangkau. Periksa koneksi internet." };
+      }
+    },
+
+    async logout() {
+      const ws = get().ws;
+      if (!ws) return;
+      const token = ls.get(K.token(ws.id));
+      if (token && get().mode === "cloud") api("/api/auth", { method: "POST", json: { op: "logout", id: ws.id, token } }).catch(() => {});
+      ls.del(K.token(ws.id));
+      get().setWho(null);
+    },
+
+    async setPassword(staffId, password, current) {
+      const ws = get().ws;
+      if (!ws) return { ok: false, error: "Rumah makan belum termuat." };
+      if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) return { ok: false, error: "Kata sandi minimal 8 karakter, berisi huruf dan angka." };
+      if (get().mode === "local") {
+        if (staffId === get().who && current !== undefined && !(await localPw.check(ws.id, staffId, current, !!ws.demo))) return { ok: false, error: "Kata sandi lama salah." };
+        await localPw.set(ws.id, staffId, password);
+        return { ok: true };
+      }
+      try {
+        const res = await api("/api/auth", { method: "POST", json: { op: "set", id: ws.id, token: ls.get(K.token(ws.id)), staffId, password, current } });
+        if (res.status !== 200) return { ok: false, error: res.body?.error || "Kata sandi belum tersimpan." };
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "Server belum terjangkau. Periksa koneksi internet." };
       }
     },
 
@@ -262,8 +346,8 @@ export const useWs = create<WsStore>((set, get) => {
 export function useMe() {
   const ws = useWs((s) => s.ws);
   const who = useWs((s) => s.who);
-  const me = ws?.staff.find((s) => s.id === who && s.active) || null;
-  return me as (null | { id: string; name: string; role: Role; active: boolean; since: number });
+  const me = ws?.staff.find((s) => s.id === who && s.active && !s.removed) || null;
+  return me as (null | Staff);
 }
 
 export const getWs = () => useWs.getState().ws!;

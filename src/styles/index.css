@@ -121,6 +121,8 @@ h1, h2, h3, .font-display { font-family: var(--font-display); font-optical-sizin
 @keyframes flash { 0% { opacity: .9; } 100% { opacity: 0; } }
 .anim-rise { animation: rise .38s var(--ease-soft) both; }
 .anim-fade { animation: fade .25s ease both; }
+@keyframes panel-in { from { opacity: 0; transform: translateX(28px) scale(.985); } to { opacity: 1; transform: none; } }
+.anim-panel { animation: panel-in .42s cubic-bezier(.22,1,.36,1) both; }
 .anim-sheet { animation: sheet .32s var(--ease-soft) both; }
 .anim-slide-left { animation: slide-left .32s var(--ease-soft) both; }
 .anim-pulse { animation: pulse-dot 1.6s ease-in-out infinite; }

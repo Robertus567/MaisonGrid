@@ -1,3 +1,4 @@
+import { DEFAULT_ING_CATS, DEFAULT_UNITS } from "./types.js";
 import type {
   Bill, Ingredient, MenuItem, Order, OrderItem, Table, WorkspaceState, Floor, ItemStatus,
 } from "./types.js";
@@ -156,21 +157,30 @@ export function payBlockers(s: WorkspaceState, bill: Bill): string[] {
 
 /* ============ Meja ============ */
 
-export type TableState = "free" | "occupied" | "requested" | "dirty";
+export type TableState = "free" | "occupied" | "requested" | "paid" | "dirty";
 export const TABLE_STATE_LABEL: Record<TableState, string> = {
   free: "Kosong",
   occupied: "Terisi",
   requested: "Minta tagihan",
+  paid: "Sudah bayar",
   dirty: "Perlu dibersihkan",
 };
 
+/** Rombongan yang masih duduk di meja: tagihan berjalan, atau sudah lunas tapi tamu belum ditandai pulang. */
+export const isSeated = (b: Bill) => !!b.tableId && !b.leftAt && (b.status === "open" || b.status === "requested" || b.status === "paid");
+
+/** Tagihan rombongan yang sedang menempati meja ini (termasuk yang sudah bayar tapi belum pulang). */
 export function openBillOfTable(s: WorkspaceState, tableId: string) {
-  return s.bills.find((b) => b.tableId === tableId && (b.status === "open" || b.status === "requested"));
+  return s.bills.find((b) => b.tableId === tableId && isSeated(b));
+}
+/** Tagihan yang masih bisa ditambah pesanan (belum lunas). */
+export function activeBillOfTable(s: WorkspaceState, tableId: string) {
+  return s.bills.find((b) => b.tableId === tableId && !b.leftAt && (b.status === "open" || b.status === "requested"));
 }
 
 export function tableState(s: WorkspaceState, t: Table): TableState {
   const b = openBillOfTable(s, t.id);
-  if (b) return b.status === "requested" ? "requested" : "occupied";
+  if (b) return b.status === "requested" ? "requested" : b.status === "paid" ? "paid" : "occupied";
   if (t.needsCleaning) return "dirty";
   return "free";
 }
@@ -218,7 +228,21 @@ export function readyToServe(s: WorkspaceState) {
   return out.sort((a, b) => (a.item.at.ready || 0) - (b.item.at.ready || 0));
 }
 
+/* ============ Satuan & kategori bahan ============ */
+export const unitsOf = (s: Pick<WorkspaceState, "settings" | "ingredients">) => {
+  const all = [...DEFAULT_UNITS, ...(s.settings.units || [])] as string[];
+  for (const i of s.ingredients) if (!all.includes(i.unit)) all.push(i.unit);
+  return all;
+};
+export const ingCatsOf = (s: Pick<WorkspaceState, "settings" | "ingredients">) => {
+  const all = [...DEFAULT_ING_CATS, ...(s.settings.ingCategories || [])] as string[];
+  for (const i of s.ingredients) if (!all.includes(i.category)) all.push(i.category);
+  return all;
+};
+export const isDefaultCat = (c: string) => (DEFAULT_ING_CATS as readonly string[]).includes(c);
+
 /* ============ Lain-lain ============ */
-export const activeStaff = (s: WorkspaceState) => s.staff.filter((x) => x.active);
+export const activeStaff = (s: WorkspaceState) => s.staff.filter((x) => x.active && !x.removed);
+export const teamOf = (s: WorkspaceState) => s.staff.filter((x) => !x.removed);
 export const staffName = (s: WorkspaceState, id?: string) =>
   !id ? "—" : id === "guest" ? "Tamu" : id === "system" ? "Sistem" : s.staff.find((x) => x.id === id)?.name || "Staf";

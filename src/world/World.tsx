@@ -4,7 +4,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { WorkspaceState, Ingredient } from "../domain/types";
-import { planFor, focusBox, colliders, BACK, STOREY, W as HALF_W, H as BACK_H, TABLE_DOT, type FloorPlan, type PlacedTable, type Spot, type Box2, type CamPose } from "./layout";
+import { planFor, focusBox, colliders, spotAllowed, lockedFor, BACK, STOREY, W as HALF_W, H as BACK_H, TABLE_DOT, type FloorPlan, type PlacedTable, type Spot, type Box2, type CamPose } from "./layout";
 import { Resto } from "./Resto";
 import { City, Building, MARKET } from "./City";
 import { MarketInside, marketLayout, type MarketFocus } from "./MarketInside";
@@ -14,6 +14,12 @@ import { ParisBackdrop, SkyDome } from "./paris";
 import { Chibi, lookFor, type ChibiHandle } from "./chibi";
 import { LabelLayer, Projector, type Anchor, type Registry } from "./labels";
 import { openBillOfTable, tableState, TABLE_STATE_LABEL, ingredientState } from "../domain/logic";
+import type { Area } from "../domain/roles";
+import { TONE } from "../app/nav";
+import { ArrowUpDown, Bath, Briefcase, DoorOpen, Droplets, Fish, Package, ChefHat, ClipboardList, Wallet, UtensilsCrossed, Sofa, type LucideIcon } from "lucide-react";
+
+const SPOT_ICON: Record<string, LucideIcon> = { dapur: ChefHat, pesanan: ClipboardList, persediaan: Package, kantor: Briefcase, kasir: Wallet, menu: UtensilsCrossed, lift: ArrowUpDown, toilet: Bath, wastafel: Droplets, exit: DoorOpen, akuarium: Fish, lounge: Sofa };
+const SPOT_TONE: Record<string, [string, string]> = { kantor: ["#4d6fd0", "#263f86"], lift: ["#d6a956", "#8c6420"], toilet: ["#6b8fb3", "#3d5f82"], wastafel: ["#6aa9b8", "#3d7685"], exit: ["#8a7b70", "#4f433c"], akuarium: ["#3fa3c9", "#1f6f96"] };
 
 export type Scene = "inside" | "trip" | "market";
 export type WalkMode = "off" | "tps" | "fps";
@@ -43,6 +49,8 @@ export interface WorldProps {
   autoRotate?: boolean;
   labels?: boolean;
   liftOpen?: boolean;
+  /** jeda kendali mode jalan (panel fitur terbuka) */
+  paused?: boolean;
   className?: string;
 }
 
@@ -122,7 +130,7 @@ function Stage(p: WorldProps) {
           {tall && <ParisBackdrop night={night} xmas={xmas} depth={plan.H + BACK_H} />}
           {tall && xmas && <Snow count={hi ? 900 : 400} area={[60, 16, 18]} center={[0, 0, plan.H + 9]} />}
           <SpotHits plan={plan} viewer={p.viewer} onSpot={p.onSpot} />
-          {tall && <Walker plan={plan} viewer={p.viewer} mode={walk} input={p.walkInput} onNear={p.onNear} xmas={xmas} />}
+          {tall && <Walker plan={plan} viewer={p.viewer} mode={walk} input={p.walkInput} onNear={p.onNear} xmas={xmas} paused={p.paused} />}
         </>
       )}
       {scene === "trip" && (
@@ -165,7 +173,7 @@ function SpotHits({ plan, viewer, onSpot }: { plan: FloorPlan; viewer: string; o
   const ring = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => { if (ring.current) { const s = 1 + Math.sin(clock.elapsedTime * 5) * 0.06; ring.current.scale.set(s, s, s); } });
   if (!onSpot) return null;
-  const list = plan.spots.filter((s) => !(viewer === "guest" && s.staffOnly) && s.area !== "meja" && s.area !== "kantor");
+  const list = plan.spots.filter((s) => spotAllowed(s, viewer) && s.area !== "meja" && s.area !== "kantor");
   const h = list.find((s) => s.id === hover);
   return (
     <group>
@@ -307,14 +315,15 @@ function Rig(p: WorldProps & { plan: FloorPlan }) {
 }
 
 /* ===== Mode jalan: orang ketiga (TPS) & orang pertama (FPS) dengan karakter maid ===== */
-function Walker({ plan, viewer, mode, input, onNear, xmas }: { plan: FloorPlan; viewer: string; mode: WalkMode; input?: MutableRefObject<{ x: number; y: number }>; onNear?: (n: Near) => void; xmas: boolean }) {
+function Walker({ plan, viewer, mode, input, onNear, xmas, paused }: { plan: FloorPlan; viewer: string; mode: WalkMode; input?: MutableRefObject<{ x: number; y: number }>; onNear?: (n: Near) => void; xmas: boolean; paused?: boolean }) {
+  const pausedRef = useRef(!!paused); pausedRef.current = !!paused;
   const me = useRef<ChibiHandle>(null);
   const { camera, gl } = useThree();
   const keys = useRef<Record<string, boolean>>({});
   const near = useRef<string>("");
-  const walls = useMemo(() => colliders(plan).concat(viewer === "guest" ? plan.rooms.filter((r) => r.staffOnly).map((r) => ({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 })) : []), [plan, viewer]);
+  const walls = useMemo(() => colliders(plan, lockedFor(plan, viewer)), [plan, viewer]);
   const camWalls = useMemo(() => walls.filter((b) => b.x1 - b.x0 < 0.5 || b.z1 - b.z0 < 0.5), [walls]);
-  const start = useMemo(() => (plan.level === 1 ? new THREE.Vector3(0, 0, Math.max(1.5, plan.H - 3.2)) : new THREE.Vector3(4.75, 0, -4.2)), [plan.level, plan.H]);
+  const start = useMemo(() => (plan.level === 1 ? new THREE.Vector3(0, 0, Math.max(1.5, plan.H - 3.2)) : new THREE.Vector3(5.25, 0, -3.6)), [plan.level, plan.H]);
   const pos = useRef(start.clone());
   const vel = useRef(new THREE.Vector3());
   const yaw = useRef(plan.level === 1 ? 0 : Math.PI);
@@ -323,11 +332,11 @@ function Walker({ plan, viewer, mode, input, onNear, xmas }: { plan: FloorPlan; 
   const facing = useRef(yaw.current + Math.PI);
   useEffect(() => { pos.current.copy(start); yaw.current = plan.level === 1 ? 0 : Math.PI; }, [start, plan.level]);
   useEffect(() => {
-    const dn = (e: KeyboardEvent) => { if ((e.target as HTMLElement)?.closest?.("input,textarea,select")) return; keys.current[e.key.toLowerCase()] = true; if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault(); };
+    const dn = (e: KeyboardEvent) => { if (pausedRef.current || (e.target as HTMLElement)?.closest?.("input,textarea,select")) return; keys.current[e.key.toLowerCase()] = true; if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault(); };
     const up = (e: KeyboardEvent) => { keys.current[e.key.toLowerCase()] = false; };
     const el = gl.domElement;
     let drag: { x: number; y: number; id: number } | null = null;
-    const pd = (e: PointerEvent) => { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; };
+    const pd = (e: PointerEvent) => { if (pausedRef.current) return; drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; };
     const pm = (e: PointerEvent) => {
       if (!drag || drag.id !== e.pointerId) return;
       const k = e.pointerType === "touch" ? 0.0065 : 0.0045;
@@ -353,6 +362,7 @@ function Walker({ plan, viewer, mode, input, onNear, xmas }: { plan: FloorPlan; 
   const tmp = useMemo(() => ({ t: new THREE.Vector3(), c: new THREE.Vector3(), dir: new THREE.Vector3() }), []);
   useFrame((_, dt) => {
     const d = Math.min(dt, 0.05);
+    if (pausedRef.current) { keys.current = {}; }
     const k = keys.current;
     let ix = (k["d"] || k["arrowright"] ? 1 : 0) - (k["a"] || k["arrowleft"] ? 1 : 0);
     let iz = (k["w"] || k["arrowup"] ? 1 : 0) - (k["s"] || k["arrowdown"] ? 1 : 0);
@@ -398,12 +408,16 @@ function Walker({ plan, viewer, mode, input, onNear, xmas }: { plan: FloorPlan; 
       camera.lookAt(tmp.t.x + tmp.dir.x * 0.6, tmp.t.y + 0.1, tmp.t.z + tmp.dir.z * 0.6);
     }
     let best: Near = null, bd = 1.9;
-    for (const s of plan.spots) { if (viewer === "guest" && s.staffOnly) continue; const dd = Math.hypot(s.x - pos.current.x, s.z - pos.current.z); if (dd < bd) { bd = dd; best = { kind: "spot", spot: s }; } }
+    for (const s of plan.spots) { if (!spotAllowed(s, viewer) || s.area === "meja") continue; const dd = Math.hypot(s.x - pos.current.x, s.z - pos.current.z); if (dd < bd) { bd = dd; best = { kind: "spot", spot: s }; } }
     for (const t of plan.tables) { const dd = Math.hypot(t.x - pos.current.x, t.z - pos.current.z) - t.r - 0.6; if (dd < Math.min(bd, 0.9)) { bd = dd; best = { kind: "table", table: t }; } }
     const id = best ? (best.kind === "spot" ? best.spot.id : best.table.table.id) : "";
     if (id !== near.current) { near.current = id; onNear?.(best); }
   });
-  const look = useMemo(() => lookFor("maid", 1, xmas), [xmas]);
+  const look = useMemo(() => {
+    // tiap peran punya karakternya sendiri; tamu memakai avatar gadis berbaret
+    const k = viewer === "guest" ? "girl" : viewer === "chef" ? "chef" : viewer === "waiter" ? "waiter" : viewer === "cashier" ? "cashier" : "owner";
+    return lookFor(k, k === "chef" ? 1 : 2, xmas);
+  }, [xmas, viewer]);
   return <Chibi ref={me} look={look} p={[start.x, 0, start.z]} s={1.08} auto="none" />;
 }
 
@@ -434,7 +448,9 @@ function useAnchors(p: WorldProps): Anchor[] {
   }
   if (scene !== "inside" || p.focus) return [];
   const out: Anchor[] = [];
-  if (guest) plan.rooms.filter((r) => r.staffOnly).forEach((r) => out.push({ id: "cap" + r.id, x: (r.x0 + r.x1) / 2, y: 3.1, z: (r.z0 + r.z1) / 2, node: <span className="pointer-events-none block rounded-full bg-[#22111a]/85 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-[#f6e7bf]">{r.name} · khusus staf</span> }));
+  // ruang berpintu tertutup untuk peran ini: papan nama kecil saja (tidak bisa diklik)
+  const locked = lockedFor(plan, p.viewer);
+  plan.rooms.filter((r) => locked.has(r.id)).forEach((r) => out.push({ id: "cap" + r.id, x: (r.x0 + r.x1) / 2, y: 3.0, z: (r.z0 + r.z1) / 2, z2: 0, node: <span className="pointer-events-none flex items-center gap-1 rounded-full bg-[#22111a]/80 px-2 py-0.5 text-[10.5px] font-semibold whitespace-nowrap text-[#f6e7bf]/90 backdrop-blur-sm">🔒 {r.name}</span> }));
   plan.tables.forEach((pt) => {
     const st = tableState(p.ws, pt.table);
     const chosen = p.pickTable === pt.table.id;
@@ -448,12 +464,15 @@ function useAnchors(p: WorldProps): Anchor[] {
         <span className="size-2 rounded-full" style={{ background: chosen ? "#2a180c" : dot }} />{pt.table.code}{bill?.guestName ? <span className="font-normal text-[#fbf1e2]/65">· {bill.guestName.split(" ")[0]}</span> : null}
       </button>) });
   });
-  plan.spots.filter((s) => !(guest && s.staffOnly) && s.area !== "meja" && !s.sub).forEach((s) => {
-    const b = p.badges?.[s.area];
-    out.push({ id: "s" + s.id, x: s.x, y: s.y + 0.45, z: s.z, z2: 3, node: (
-      <button type="button" onClick={() => p.onSpot?.(s)} disabled={!p.onSpot} title={s.desc}
-        className="flex items-center gap-1.5 rounded-full border border-[#d4a857]/50 bg-[linear-gradient(135deg,#2a1320,#4a1a2c)] py-1 pr-2.5 pl-1.5 text-[12px] font-medium whitespace-nowrap text-[#fbf1e2] shadow-[0_8px_20px_-8px_rgba(0,0,0,.6)] transition-transform hover:scale-105 focus-visible:scale-105 disabled:cursor-default">
-        <span className="grid size-4 place-items-center rounded-full bg-[linear-gradient(135deg,#f6e7bf,#c09248)]"><span className="size-1.5 rounded-full bg-[#4a0f24]" /></span>{s.label}
+  plan.spots.filter((s) => spotAllowed(s, p.viewer) && s.area !== "meja" && !s.sub).forEach((s) => {
+    const b = p.badges?.[s.area === "kantor" ? "keuangan" : s.area];
+    const I = SPOT_ICON[s.id === "lounge" ? "lounge" : s.area] || Briefcase;
+    const tone = SPOT_TONE[s.area] || (TONE[s.area as Area] ? [TONE[s.area as Area][1], TONE[s.area as Area][1]] : ["#a6354f", "#5e1429"]);
+    const main = !["lift", "toilet", "wastafel", "exit", "akuarium"].includes(s.area);
+    out.push({ id: "s" + s.id, x: s.x, y: s.y + 0.45, z: s.z, z2: main ? 3 : 2, node: (
+      <button type="button" onClick={() => p.onSpot?.(s)} disabled={!p.onSpot} title={s.desc} aria-label={`${s.label}: ${s.desc}`}
+        className={"flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1c0e15]/88 py-[3px] pr-2.5 pl-[3px] font-medium whitespace-nowrap text-[#fbf1e2] shadow-[0_8px_20px_-10px_rgba(0,0,0,.7)] backdrop-blur-md transition-transform hover:scale-105 focus-visible:scale-105 disabled:cursor-default " + (main ? "text-[12px]" : "text-[11px] opacity-90")}>
+        <span className="grid size-[20px] place-items-center rounded-full text-white" style={{ background: `linear-gradient(135deg,${tone[0]},${tone[1]})` }}><I size={11} strokeWidth={2.4} /></span>{s.label}
         {!!b && <span className="grid min-w-[18px] place-items-center rounded-full bg-chili px-1 text-[10px] leading-[18px] font-bold text-white">{b}</span>}
       </button>) });
   });

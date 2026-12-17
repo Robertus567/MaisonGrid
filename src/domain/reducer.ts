@@ -1,3 +1,4 @@
+import { DEFAULT_ING_CATS, DEFAULT_UNITS } from "./types.js";
 import type {
   Audience, Bill, FinanceCategory, FinanceEntry, Ingredient, MenuItem, Notice, NoticeKind, Order, OrderItem,
   PayMethod, PurchaseLine, Role, Settings, Site, Staff, StockMove, Table, WorkspaceState, Floor,
@@ -21,6 +22,7 @@ export type Action = Base &
     | { type: "bill/request"; billId: string }
     | { type: "bill/pay"; billId: string; method: PayMethod; discount: number; received: number }
     | { type: "bill/void"; billId: string; reason: string }
+    | { type: "bill/leave"; billId: string }
     | { type: "order/place"; orderId: string; billId: string; lines: { menuId: string; qty: number; note: string }[]; note: string }
     | { type: "order/confirm"; orderId: string }
     | { type: "order/reject"; orderId: string; reason: string }
@@ -46,6 +48,8 @@ export type Action = Base &
     | { type: "finance/delete"; entryId: string }
     | { type: "staff/save"; staff: Staff }
     | { type: "staff/toggle"; staffId: string; active: boolean }
+    | { type: "staff/remove"; staffId: string }
+    | { type: "list/add"; list: "units" | "ingCategories"; value: string }
     | { type: "settings/save"; settings: Settings }
     | { type: "site/save"; site: Site }
     | { type: "site/publish"; published: boolean }
@@ -172,11 +176,8 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       b.status = "paid";
       b.payment = { method: a.method, ...t, received, change: received - t.total, paidAt: a.at, cashierId: by };
       fin({ type: "in", category: "Penjualan", amount: t.total, method: a.method, note: `${b.no} · ${billPlace(s, b)}`, ref: b.id, auto: true });
-      if (b.tableId) {
-        const tb = s.tables.find((x) => x.id === b.tableId);
-        if (tb) tb.needsCleaning = true;
-        notify("table-dirty", "info", ["waiter"], `${tableLabel(s, b.tableId)} perlu dibersihkan`, "Tamu sudah membayar. Rapikan meja agar bisa dipakai tamu berikutnya.", { link: "/app/meja" });
-      }
+      if (!b.tableId) { b.leftAt = a.at; b.leftBy = by; } // bungkus: tamu langsung pergi
+      else notify("bill-paid", "info", ["waiter", "cashier"], `${tableLabel(s, b.tableId)} sudah bayar`, "Tamu masih di meja. Tandai \"Tamu pulang\" saat mereka meninggalkan meja, lalu rapikan mejanya.", { link: "/app/meja" });
       notify("bill-paid", "good", ["guest"], "Pembayaran diterima. Terima kasih!", `Lunas ${money(t.total)} via ${PAY_LABEL[a.method]}. Struk bisa dilihat di halaman tagihan.`, { billId: b.id, link: "/tamu/tagihan" });
       notify("income", "good", MGMT, `Pemasukan ${money(t.total)}`, `${b.no} · ${billPlace(s, b)} dibayar ${PAY_LABEL[a.method]} oleh ${staffName(s, by)}.`, { link: "/app/keuangan" });
       break;
@@ -197,9 +198,25 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
           if (it.status === "cooking" || it.status === "ready") { it.status = "void"; it.wasted = true; it.at.void = a.at; it.voidReason = "Tagihan ditutup"; }
         }
       }
+      b.leftAt = a.at; b.leftBy = by;
       if (b.tableId) { const tb = s.tables.find((x) => x.id === b.tableId); if (tb) tb.needsCleaning = true; }
       notify("item-void", "warn", ["chef", ...MGMT], `Tagihan ${b.no} dibatalkan`, `${billPlace(s, b)}: ${b.voidReason}`, { link: "/app/pesanan" });
       notify("order-rejected", "bad", ["guest"], "Kunjungan ditutup oleh staf", b.voidReason, { billId: b.id });
+      break;
+    }
+
+    case "bill/leave": {
+      need(a.actor, ["owner", "deputy", "cashier", "waiter"], "menandai tamu pulang");
+      const b = bill(a.billId);
+      if (b.leftAt) break;
+      if (b.status === "open" || b.status === "requested") fail("Tagihan ini belum dibayar. Terima pembayaran dulu di kasir sebelum tamu pulang.");
+      b.leftAt = a.at;
+      b.leftBy = by;
+      if (b.tableId) {
+        const tb = s.tables.find((x) => x.id === b.tableId);
+        if (tb) tb.needsCleaning = true;
+        notify("table-left", "info", ["waiter"], `${tableLabel(s, b.tableId)} perlu dibersihkan`, "Tamu sudah pulang. Rapikan meja agar bisa dipakai tamu berikutnya.", { link: "/app/meja" });
+      }
       break;
     }
 
@@ -208,7 +225,7 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       if (s.orders.some((o) => o.id === a.orderId)) break;
       const b = bill(a.billId);
       if ("guest" in a.actor && a.actor.billId !== b.id) fail("Ini bukan tagihanmu.");
-      if (b.status === "paid" || b.status === "void") fail("Tagihan ini sudah ditutup. Mulai kunjungan baru untuk memesan lagi.");
+      if (b.status === "paid" || b.status === "void" || b.leftAt) fail("Tagihan ini sudah ditutup. Mulai kunjungan baru untuk memesan lagi.");
       if (!a.lines.length) fail("Keranjang masih kosong.");
       const avail = availabilityAll(s);
       const want: Record<string, number> = {};
@@ -442,6 +459,8 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       need(a.actor, ["owner", "deputy"], "mengubah data bahan");
       const it = a.item;
       if (!it.name.trim()) fail("Nama bahan wajib diisi.");
+      if (!it.unit || !String(it.unit).trim()) fail("Pilih satuan bahan.");
+      if (!it.category || !String(it.category).trim()) fail("Pilih kategori bahan.");
       if (it.safeMin < 0) fail("Batas aman tidak boleh negatif.");
       if (it.pack.size <= 0) fail("Isi kemasan harus lebih dari 0.");
       if (it.pack.price < 0) fail("Harga kemasan tidak boleh negatif.");
@@ -524,14 +543,20 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
     /* ---------- Tim & pengaturan ---------- */
     case "staff/save": {
       need(a.actor, ["owner"], "mengatur tim");
-      const st = a.staff;
-      if (st.name.trim().length < 2) fail("Nama minimal 2 huruf.");
+      const st = { ...a.staff, name: a.staff.name.trim(), email: (a.staff.email || "").trim().toLowerCase(), phone: (a.staff.phone || "").replace(/[\s-]/g, "") };
+      if (st.name.length < 2) fail("Nama minimal 2 huruf.");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(st.email)) fail("Email tidak valid. Contoh: nama@rumahmakan.id");
+      if (s.staff.some((x) => x.id !== st.id && !x.removed && (x.email || "").toLowerCase() === st.email)) fail(`Email ${st.email} sudah dipakai anggota tim lain.`);
+      if (st.phone && !/^\+?\d{9,15}$/.test(st.phone)) fail("Nomor telepon tidak valid. Contoh: 0812 3456 7890.");
       const i = s.staff.findIndex((x) => x.id === st.id);
       if (i >= 0) {
-        if (s.staff[i].role === "owner" && st.role !== "owner" && s.staff.filter((x) => x.role === "owner").length === 1) fail("Harus ada minimal satu pemilik.");
-        s.staff[i] = { ...st, name: st.name.trim() };
+        const owners = s.staff.filter((x) => x.role === "owner" && x.active && !x.removed);
+        if (s.staff[i].role === "owner" && st.role !== "owner" && owners.length === 1) fail("Harus ada minimal satu pemilik.");
+        if (st.id === by && st.role !== s.staff[i].role) fail("Kamu tidak bisa mengubah peranmu sendiri.");
+        if (st.id === by && !st.active) fail("Kamu tidak bisa menonaktifkan akunmu sendiri.");
+        s.staff[i] = { ...s.staff[i], ...st, removed: false };
       } else {
-        s.staff.push({ ...st, name: st.name.trim() });
+        s.staff.push(st);
         notify("staff", "info", MGMT, `${st.name.trim()} bergabung`, `Sebagai ${ROLE_TXT[st.role]}.`, { link: "/app/tim" });
       }
       break;
@@ -540,8 +565,28 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       need(a.actor, ["owner"], "mengatur tim");
       const i = s.staff.findIndex((x) => x.id === a.staffId);
       if (i < 0) fail("Staf tidak ditemukan.");
-      if (s.staff[i].role === "owner" && !a.active) fail("Pemilik tidak bisa dinonaktifkan.");
+      if (a.staffId === by && !a.active) fail("Kamu tidak bisa menonaktifkan akunmu sendiri.");
+      if (s.staff[i].role === "owner" && !a.active && s.staff.filter((x) => x.role === "owner" && x.active && !x.removed).length === 1) fail("Harus ada minimal satu pemilik aktif.");
       s.staff[i] = { ...s.staff[i], active: a.active };
+      break;
+    }
+    case "staff/remove": {
+      need(a.actor, ["owner"], "mengatur tim");
+      const i = s.staff.findIndex((x) => x.id === a.staffId);
+      if (i < 0) fail("Staf tidak ditemukan.");
+      if (a.staffId === by) fail("Kamu tidak bisa menghapus akunmu sendiri.");
+      if (s.staff[i].role === "owner" && s.staff.filter((x) => x.role === "owner" && !x.removed).length === 1) fail("Harus ada minimal satu pemilik.");
+      s.staff[i] = { ...s.staff[i], active: false, removed: true };
+      break;
+    }
+    case "list/add": {
+      need(a.actor, MGMT, "menambah pilihan");
+      const v = a.value.trim().replace(/\s+/g, " ");
+      if (v.length < 1 || v.length > (a.list === "units" ? 12 : 24)) fail(a.list === "units" ? "Satuan 1–12 huruf, misal: kaleng." : "Nama kategori 1–24 huruf.");
+      const cur = s.settings[a.list] || [];
+      const base = a.list === "units" ? DEFAULT_UNITS : DEFAULT_ING_CATS;
+      if ([...base, ...cur].some((x) => x.toLowerCase() === v.toLowerCase())) break;
+      s.settings = { ...s.settings, [a.list]: [...cur, v] };
       break;
     }
     case "settings/save": {
@@ -551,7 +596,7 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       if (st.taxPct < 0 || st.taxPct > 25) fail("Pajak 0–25%.");
       if (st.servicePct < 0 || st.servicePct > 20) fail("Biaya layanan 0–20%.");
       if (st.whatsapp && !/^\+?\d{9,15}$/.test(st.whatsapp.replace(/[\s-]/g, ""))) fail("Nomor WhatsApp tidak valid. Contoh: 0812 3456 7890.");
-      s.settings = { ...st, name: st.name.trim() };
+      s.settings = { ...st, name: st.name.trim(), units: s.settings.units, ingCategories: s.settings.ingCategories };
       break;
     }
     case "site/save": {

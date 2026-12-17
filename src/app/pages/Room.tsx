@@ -1,13 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, Footprints, ArrowUpDown, X, ArrowLeft, ArrowRight, Plane, Camera, User, Lock, ShoppingBasket, Info, Briefcase } from "lucide-react";
 import { useMood } from "../../world/mood";
 import { useWs, useMe } from "../../store/ws";
-import { can, ROLE_LABEL } from "../../domain/roles";
+import { can, canShop as canShopRole, ROLE_LABEL } from "../../domain/roles";
 import type { Area } from "../../domain/roles";
 import { NAV, TONE } from "../nav";
 import { TableSheet } from "../parts/TableSheet";
-import { useBadges, IconTile } from "../Shell";
+import { useBadges, IconTile, useSide } from "../Shell";
 import { Plan2D } from "../../world/Plan2D";
 import { useCart } from "../parts/shop";
 import { toast } from "../../store/toast";
@@ -26,15 +26,17 @@ const World = lazy(() => import("../../world/World").then((m) => ({ default: m.W
 
 /** Keterangan benda yang bukan halaman fitur. */
 const EXTRA: Record<string, { eyebrow: string; text: string }> = {
-  toilet: { eyebrow: "Fasilitas tamu", text: "Toilet pria (urinoir + bilik) dan wanita (bilik WC duduk), masing-masing dengan wastafel marmer & cermin." },
+  toilet: { eyebrow: "Fasilitas tamu", text: "Toilet berpintu dengan sekat privasi di balik pintu, bilik WC tertutup, dan wastafel marmer bercermin yang menempel di dinding." },
   wastafel: { eyebrow: "Fasilitas tamu", text: "Wastafel marmer berkeran kuningan untuk cuci tangan sebelum dan sesudah makan." },
   lift: { eyebrow: "Antar lantai", text: "Lift art-deco menghubungkan semua lantai. Pilih lantai tujuan di bawah." },
-  kantor: { eyebrow: "Ruang pemilik", text: "Layar ringkasan, komputer website, brankas & buku kas, papan tim, dan lemari pengaturan. Pilih bendanya:" },
+  kantor: { eyebrow: "Ruang keuangan", text: "Brankas & buku kas, layar ringkasan, komputer website, papan tim, dan lemari pengaturan. Pilih bendanya:" },
+  akuarium: { eyebrow: "Dekorasi", text: "Akuarium air laut dengan karang dan ikan hias, tempat favorit tamu menunggu meja." },
   exit: { eyebrow: "Pintu depan", text: "Keluar ke jalan. Dari sini kamu bisa terbang ke Grand Pangan Market untuk belanja bahan." },
 };
 const GROUP_EYEBROW: Record<string, string> = { ops: "Operasional", usaha: "Usaha", lain: "Pengelolaan", ruang: "Ringkasan" };
 
-export default function Room() {
+/** Ruang 3D. `panel`: halaman fitur sedang terbuka di atasnya (kendali disembunyikan, mode jalan dijeda). */
+export default function Room({ panel = false }: { panel?: boolean }) {
   const ws = useWs((s) => s.ws)!;
   const me = useMe()!;
   const nav = useNavigate();
@@ -58,12 +60,16 @@ export default function Room() {
   const cart = useCart((s) => s.lines);
   const addCart = useCart((s) => s.add);
   const floor = ws.floors.find((f) => f.id === floorId) || floors[0];
-  const canShop = can(me.role, "belanja");
+  const canShop = canShopRole(me.role);
   const plan = useMemo(() => planFor(floor, ws.tables.filter((t) => t.floorId === floor.id)), [floor, ws.tables]);
   const ground = useMemo(() => planFor(floors[0], ws.tables.filter((t) => t.floorId === floors[0].id)), [floors, ws.tables]);
 
   // ?fokus=<area|id benda>: kamera terbang ke benda fitur
-  const fokus = params.get("fokus");
+  const loc = useLocation();
+  const sideOpen = useSide((s) => s.open);
+  // halaman fitur terbuka sebagai panel: kamera menghadap benda fiturnya di belakang panel (kecuali sedang berjalan)
+  const routeArea = panel ? NAV.find((n) => n.to !== "/app" && (loc.pathname === n.to || loc.pathname.startsWith(n.to + "/")))?.area : undefined;
+  const fokus = params.get("fokus") || (panel && walk === "off" && routeArea ? routeArea : null);
   const focus: Spot | null = useMemo(() => {
     if (!fokus || scene !== "inside") return null;
     return plan.spots.find((s) => s.id === fokus) || plan.spots.find((s) => s.area === fokus) || null;
@@ -72,10 +78,10 @@ export default function Room() {
     if (!fokus || focus) return;
     // fitur hanya ada di lantai dasar → pindah lantai
     if (ground.spots.some((s) => s.id === fokus || s.area === fokus) && floor.id !== floors[0].id) { setFloorId(floors[0].id); return; }
-    if (fokus === "notifikasi" || fokus === "ruang") clearFocus();
+    if ((fokus === "notifikasi" || fokus === "ruang") && params.has("fokus")) clearFocus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fokus, focus]);
-  useEffect(() => { if (focus) { setWalk("off"); play("whoosh"); } }, [focus?.id]);
+  useEffect(() => { if (focus && !panel) { setWalk("off"); play("whoosh"); } }, [focus?.id]);
   const setFocus = (id: string) => { params.set("fokus", id); setParams(params); };
   const clearFocus = useCallback(() => { params.delete("fokus"); setParams(params); }, [params, setParams]);
 
@@ -111,7 +117,7 @@ export default function Room() {
   // papan ketik: V ganti kamera, E buka benda terdekat, Esc keluar fokus/mode jalan
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest?.("input,textarea,select,[role=dialog]")) return;
+      if (panel || (e.target as HTMLElement)?.closest?.("input,textarea,select,[role=dialog]")) return;
       if (walk !== "off" && (e.key === "v" || e.key === "V")) { setWalk((w) => (w === "tps" ? "fps" : "tps")); play("tap"); }
       if (walk !== "off" && (e.key === "e" || e.key === "E")) useNear();
       if (e.key === "Escape") { if (focus) clearFocus(); else if (walk !== "off") setWalk("off"); }
@@ -129,8 +135,8 @@ export default function Room() {
         <Suspense fallback={<Loading night={night} />}>
           <World className="!absolute inset-0" ws={ws} viewer={me.role} floorId={floor.id} scene={scene} walk={walk} quality={mobile ? "low" : "high"}
             focus={focus} trip={trip} onTripDone={arrive}
-            onSpot={openSpot} onTable={openTable} onNear={setNear} badges={{ ...badges, belanja: undefined }} walkInput={joy}
-            cart={cart} marketFocus={mFocus} labels={!focus}
+            onSpot={openSpot} onTable={openTable} onNear={setNear} paused={panel} badges={{ ...badges, belanja: undefined }} walkInput={joy}
+            cart={cart} marketFocus={mFocus} labels={!focus && !panel}
             onPickProduct={(i) => { addCart(i.id); setMFocus({ kind: "product", id: i.id }); toast({ tone: "good", title: `${i.name} masuk keranjang`, body: `+1 ${i.pack.label}` }); }} liftOpen={lift || focus?.area === "lift"} />
         </Suspense>
       ) : (
@@ -142,15 +148,18 @@ export default function Room() {
       )}
 
       {/* judul sudut pandang */}
-      {scene === "inside" && !focus && walk === "off" && (
-        <div className="pointer-events-none absolute top-[76px] left-5 z-10 hidden max-w-[300px] anim-rise md:block">
-          <p className={cx("text-[0.7rem] font-semibold tracking-[0.22em] uppercase", night ? "text-[#d4a857]" : "text-[#94692a]")}>Sudut pandang {ROLE_LABEL[me.role].toLowerCase()} · {floor.label || floor.name}</p>
-          <p className={cx("mt-1 font-display text-[1.6rem] leading-[1.05] italic", night ? "text-[#fbf1e2]" : "text-[#2a1219]")}>{ws.settings.name}</p>
+      {scene === "inside" && !panel && (
+        <div className={cx("pointer-events-none absolute top-3 z-40 hidden max-w-[min(420px,calc(100%-560px))] items-center gap-3 rounded-full border border-[#d4a857]/35 bg-[#1c0e15]/80 py-1.5 pr-5 pl-1.5 text-[#fbf1e2] shadow-[0_14px_40px_-18px_rgba(0,0,0,.8)] backdrop-blur-xl anim-rise md:flex", sideOpen ? "left-4" : "left-[76px]")}>
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[linear-gradient(135deg,#f6e7bf,#c09248)] font-display text-[1.1rem] font-semibold text-[#2a180c] italic">{(ws.settings.name.trim()[0] || "M").toUpperCase()}</span>
+          <span className="min-w-0">
+            <span className="block truncate font-display text-[1.12rem] leading-tight italic">{ws.settings.name}</span>
+            <span className="block truncate text-[0.68rem] font-semibold tracking-[0.16em] text-[#d4a857] uppercase">{ROLE_LABEL[me.role]} · Lt {floor.level} {floor.label || floor.name}</span>
+          </span>
         </div>
       )}
 
       {/* lift (desktop) */}
-      {scene === "inside" && !focus && walk === "off" && floors.length > 1 && (
+      {scene === "inside" && !focus && !panel && walk === "off" && floors.length > 1 && (
         <div className="absolute top-24 right-4 z-10 hidden flex-col items-center gap-1 rounded-full border border-[#d4a857]/40 bg-[linear-gradient(180deg,#2a1320,#160b11)] p-1.5 shadow-[0_14px_40px_-16px_rgba(0,0,0,.7)] md:flex" aria-label="Pilih lantai">
           <ArrowUpDown size={14} className="my-1 text-[#d4a857]" />
           {floors.slice().reverse().map((f) => (
@@ -161,12 +170,12 @@ export default function Room() {
       )}
 
       {/* kartu fokus (ala kamera ke benda) */}
-      {scene === "inside" && focus && <FocusCard key={focus.id} spot={focus} role={me.role} badges={badges} night={night}
+      {scene === "inside" && focus && !panel && <FocusCard key={focus.id} spot={focus} role={me.role} badges={badges} night={night}
         onBack={clearFocus} onOpen={(to) => nav(to)} onPick={setFocus} onShop={canShop ? () => go("market") : undefined}
         floors={floors} floorId={floor.id} onFloor={(id) => { setFloorId(id); clearFocus(); }} />}
 
       {/* mode jalan */}
-      {scene === "inside" && walk !== "off" && (
+      {scene === "inside" && walk !== "off" && !panel && (
         <>
           {coarse && <div className="absolute bottom-24 left-4 z-10"><Joystick out={joy} /></div>}
           <p className="pointer-events-none absolute inset-x-0 bottom-[92px] z-10 mx-auto w-max max-w-[calc(100%-24px)] rounded-full bg-[#160b11]/80 px-4 py-2 text-center text-[0.75rem] text-[#fbf1e2]/90 backdrop-blur max-sm:hidden">
@@ -182,7 +191,7 @@ export default function Room() {
       )}
 
       {/* bilah alat bawah */}
-      {scene === "inside" && !busy && !focus && (
+      {scene === "inside" && !busy && !focus && !panel && (
         <div className="absolute inset-x-0 bottom-4 z-10 flex justify-center px-3">
           <div role="toolbar" aria-label="Kendali kamera" className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-[#d4a857]/35 bg-[linear-gradient(135deg,#2a1320f2,#160b11f2)] p-1.5 text-[#fbf1e2] shadow-[0_18px_50px_-18px_rgba(0,0,0,.8)] backdrop-blur no-scrollbar">
             <Tool on={walk === "off" && !focus} onClick={() => { setWalk("off"); clearFocus(); }} icon={<Eye size={16} />} compact={walk !== "off"}>Lihat semua</Tool>
@@ -208,7 +217,7 @@ export default function Room() {
         <button type="button" onClick={() => { const to = trip?.to ?? (scene === "market" ? "inside" : "market"); timers.current.forEach(clearTimeout); arrive(to); }}
           className="absolute right-5 bottom-6 z-[60] inline-flex h-10 items-center gap-1.5 rounded-full bg-white/90 px-4 text-[0.875rem] font-semibold text-[#2a1219] shadow-lg hover:bg-white">Lewati<ArrowRight size={15} /></button>
       )}
-      {scene === "market" && !busy && <MarketHud ws={ws} canBuy={can(me.role, "belanja") && (me.role === "owner" || me.role === "deputy")} onBack={() => go("inside")}
+      {scene === "market" && !busy && <MarketHud ws={ws} canBuy={canShopRole(me.role)} onBack={() => go("inside")}
         focus={mFocus} onFocus={setMFocus} />}
 
       {/* layar putih transisi */}
@@ -277,7 +286,7 @@ function FocusCard({ spot, role, badges, night, onBack, onOpen, onPick, onShop, 
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <button type="button" onClick={onBack} className="inline-flex h-11 items-center gap-2 rounded-full border border-white/20 px-4 text-[0.875rem] font-semibold transition-colors hover:bg-white/10"><ArrowLeft size={16} />Kembali</button>
           {item && allowed && <button ref={openRef} type="button" onClick={() => onOpen(item.to)} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-brass px-5 text-[0.9rem] font-semibold text-[#2a180c] ring-gold btn-shine">Buka {item.short || item.label}<ArrowRight size={16} /></button>}
-          {(spot.area === "belanja" || spot.area === "exit") && onShop && <button type="button" onClick={onShop} className="inline-flex h-11 items-center gap-2 rounded-full border border-[#d4a857]/50 px-4 text-[0.875rem] font-semibold text-[#f6e7bf] hover:bg-white/10"><ShoppingBasket size={16} />Ke supermarket</button>}
+          {(spot.id === "belanja" || spot.area === "exit") && onShop && <button type="button" onClick={onShop} className="inline-flex h-11 items-center gap-2 rounded-full border border-[#d4a857]/50 px-4 text-[0.875rem] font-semibold text-[#f6e7bf] hover:bg-white/10"><ShoppingBasket size={16} />Ke supermarket</button>}
         </div>
         <p className="mt-3 text-[0.72rem] text-[#fbf1e2]/45">Seret untuk memutar kamera · Esc untuk kembali{night ? "" : ""}</p>
       </div>

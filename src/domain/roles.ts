@@ -19,22 +19,29 @@ export const ROLE_DUTY: Record<Role, string> = {
 
 export type Area =
   | "ruang" | "ringkasan" | "pesanan" | "dapur" | "meja" | "kasir" | "menu" | "persediaan"
-  | "belanja" | "keuangan" | "tim" | "website" | "pengaturan" | "notifikasi";
+  | "keuangan" | "tim" | "website" | "pengaturan" | "notifikasi";
 
-/** Hak akses: halaman apa yang dibuka tiap peran, dan apakah boleh mengubah. */
+/** Hak akses tiap peran: halaman apa yang terlihat, dan apakah boleh mengubah.
+    - Koki: dapur, stok bahan (catat terbuang/hitung ulang), lihat pesanan & resep. Tidak melihat uang.
+    - Kasir: kasir, pesanan, meja (tandai tamu pulang), lihat menu. Tidak melihat stok & keuangan.
+    - Pelayan: meja & antar, pesanan, lihat dapur & menu. Tidak melihat uang & stok.
+    - Wakil: semua operasional & usaha; tim dan pengaturan hanya lihat. */
 export const ACCESS: Record<Role, Partial<Record<Area, "edit" | "view">>> = {
   owner: {
     ruang: "edit", ringkasan: "edit", pesanan: "edit", dapur: "edit", meja: "edit", kasir: "edit", menu: "edit",
-    persediaan: "edit", belanja: "edit", keuangan: "edit", tim: "edit", website: "edit", pengaturan: "edit", notifikasi: "edit",
+    persediaan: "edit", keuangan: "edit", tim: "edit", website: "edit", pengaturan: "edit", notifikasi: "edit",
   },
   deputy: {
     ruang: "edit", ringkasan: "edit", pesanan: "edit", dapur: "edit", meja: "edit", kasir: "edit", menu: "edit",
-    persediaan: "edit", belanja: "edit", keuangan: "edit", tim: "view", website: "edit", pengaturan: "view", notifikasi: "edit",
+    persediaan: "edit", keuangan: "edit", tim: "view", website: "edit", pengaturan: "view", notifikasi: "edit",
   },
-  cashier: { ruang: "edit", kasir: "edit", pesanan: "edit", meja: "view", menu: "view", notifikasi: "edit" },
-  chef: { ruang: "edit", dapur: "edit", persediaan: "edit", menu: "view", notifikasi: "edit" },
-  waiter: { ruang: "edit", meja: "edit", pesanan: "edit", menu: "view", notifikasi: "edit" },
+  cashier: { ruang: "edit", kasir: "edit", pesanan: "edit", meja: "edit", menu: "view", notifikasi: "edit" },
+  chef: { ruang: "edit", dapur: "edit", pesanan: "view", persediaan: "edit", menu: "view", notifikasi: "edit" },
+  waiter: { ruang: "edit", meja: "edit", pesanan: "edit", dapur: "view", menu: "view", notifikasi: "edit" },
 };
+
+/** Siapa yang boleh berbelanja bahan (memakai uang usaha) */
+export const canShop = (role: Role) => role === "owner" || role === "deputy";
 
 export const can = (role: Role, area: Area) => !!ACCESS[role][area];
 export const canEdit = (role: Role, area: Area) => ACCESS[role][area] === "edit";

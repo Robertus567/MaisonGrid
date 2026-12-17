@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { UserPlus, Plus, Receipt, ArrowRightLeft, Sparkles, CheckCircle2, XCircle, HandPlatter } from "lucide-react";
+import { UserPlus, Plus, Receipt, ArrowRightLeft, Sparkles, CheckCircle2, XCircle, HandPlatter, DoorOpen } from "lucide-react";
 import type { Bill, Table, WorkspaceState } from "../../domain/types";
 import { billStage, BILL_STAGE_LABEL, openBillOfTable, tableState, TABLE_STATE_LABEL, tableLabel, readyToServe, billPlace } from "../../domain/logic";
 import { act, useMe } from "../../store/ws";
@@ -48,7 +48,7 @@ export function TableSheet({ ws, table, onClose }: { ws: WorkspaceState; table: 
   return (
     <>
       <Modal open={!!table} onClose={onClose} side title={tableLabel(ws, table.id)} desc={`${table.seats} kursi · ${TABLE_STATE_LABEL[st]}`}
-        footer={bill && editable ? (
+        footer={bill && editable && bill.status !== "paid" ? (
           <div className="flex w-full flex-wrap gap-2">
             <Button icon={<Plus size={16} />} onClick={() => setCompose(true)}>Tambah pesanan</Button>
             {bill.status === "open" && <Button variant="secondary" icon={<Receipt size={16} />} onClick={() => act({ type: "bill/request", billId: bill.id } as any).ok && toast({ tone: "good", title: "Tagihan dikirim ke kasir" })}>Minta tagihan</Button>}
@@ -70,7 +70,16 @@ export function TableSheet({ ws, table, onClose }: { ws: WorkspaceState; table: 
             </div>
           ) : <p className="text-ink-2">Meja kosong.</p>
         )}
-        {bill && (
+        {bill && bill.status === "paid" && (
+          <div className="grid gap-4">
+            <div className="rounded-lg border border-[#c9d6f0] bg-[#eef3fc] p-4">
+              <p className="font-semibold text-[#2f4f8f]">Sudah lunas · tamu masih di meja</p>
+              <p className="mt-1 text-[0.875rem] text-ink-2">{bill.guests} orang{bill.guestName ? ` · ${bill.guestName}` : ""} · bayar {time(bill.payment?.paidAt || 0)}. Tandai saat tamu sudah meninggalkan meja agar meja bisa dibersihkan.</p>
+            </div>
+            {editable && <Button size="lg" icon={<DoorOpen size={18} />} onClick={() => { if (act({ type: "bill/leave", billId: bill.id } as any).ok) { toast({ tone: "good", title: "Tamu sudah pulang", body: `${tableLabel(ws, table.id)} perlu dibersihkan.` }); onClose(); } }}>Tamu sudah pulang</Button>}
+          </div>
+        )}
+        {bill && bill.status !== "paid" && (
           <div className="grid gap-4">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={stage === "requested" ? "warn" : stage === "to-serve" ? "forest" : "info"} dot>{BILL_STAGE_LABEL[stage!]}</Badge>

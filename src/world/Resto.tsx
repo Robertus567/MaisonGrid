@@ -3,8 +3,9 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { WorkspaceState } from "../domain/types";
 import { availabilityAll, ingredientState, openBillOfTable, tableState } from "../domain/logic";
-import { BACK, STOREY, type FloorPlan, type PlacedTable, type Room, type Wall } from "./layout";
+import { BACK, BK, STOREY, lockedFor, type FloorPlan, type PlacedTable, type Room, type Wall } from "./layout";
 import { SeatedWC, Urinal } from "./parts";
+import { Aquarium } from "./aquarium";
 import { useCanvasTex, SERIF, SANS } from "./tex";
 import { XmasTree, Wreath } from "./decor";
 import { Chibi, lookFor, type ChibiHandle } from "./chibi";
@@ -28,7 +29,7 @@ export interface RestoProps {
   tall?: boolean;
 }
 
-const RING = { free: "#d6b56f", occupied: "#e0587a", requested: "#ffb43a", dirty: "#9a8d84" } as const;
+const RING = { free: "#d6b56f", occupied: "#e0587a", requested: "#ffb43a", paid: "#7b9be8", dirty: "#9a8d84" } as const;
 
 /* ---------- bahan lantai & dinding ---------- */
 function floorMat(kind: Room["kind"]) {
@@ -86,6 +87,64 @@ function WallPiece({ w, tall }: { w: Wall; tall: boolean }) {
   );
 }
 
+/** Kusen kaca: ambang 0,95 m, kaca sampai 2,25 m, ambang atas sampai plafon dinding. */
+function WindowPiece({ w, tall, hatch }: { w: Wall; tall: boolean; hatch?: boolean }) {
+  const len = Math.hypot(w.x1 - w.x0, w.z1 - w.z0);
+  const horiz = w.z0 === w.z1;
+  const h = tall ? STOREY : w.h, t = 0.14;
+  const sill = hatch ? 1.0 : 0.95, top = 2.25;
+  const sz = (a: number, b: number, c: number) => (horiz ? [a, b, c] : [c, b, a]) as [number, number, number];
+  const n = hatch ? 0 : Math.max(1, Math.round(len / 0.9));
+  return (
+    <group position={[(w.x0 + w.x1) / 2, 0, (w.z0 + w.z1) / 2]}>
+      <mesh geometry={uvBox(...sz(len, sill, t + 0.05), 1.0)} material={wainMat()} position={[0, sill / 2, 0]} receiveShadow />
+      <X p={[0, sill, 0]} s={sz(len + 0.04, 0.05, t + 0.16)} m={LM.gold} cast={false} />
+      <mesh geometry={uvBox(...sz(len, h - top, t), 1.3)} material={damaskMat()} position={[0, top + (h - top) / 2, 0]} />
+      <X p={[0, top - 0.06, 0]} s={sz(len, 0.08, t + 0.04)} m={LM.blackEnamel} cast={false} />
+      {!hatch && <>
+        <mesh material={LM.window} position={[0, (sill + top) / 2, 0]} rotation={[0, horiz ? 0 : Math.PI / 2, 0]}><planeGeometry args={[len, top - sill]} /></mesh>
+        {Array.from({ length: n + 1 }).map((_, i) => <X key={i} p={horiz ? [-len / 2 + (len / n) * i, sill, 0] : [0, sill, -len / 2 + (len / n) * i]} s={sz(0.05, top - sill, 0.07)} m={LM.blackEnamel} cast={false} />)}
+        <X p={[0, (sill + top) / 2, 0]} s={sz(len, 0.035, 0.06)} m={LM.blackEnamel} cast={false} />
+      </>}
+      {[-1, 1].map((k) => <X key={k} p={horiz ? [k * len / 2, sill, 0] : [0, sill, k * len / 2]} s={sz(0.08, top - sill, t + 0.06)} m={LM.walnutDark} cast={false} />)}
+    </group>
+  );
+}
+
+/** Pintu panel walnut berkaca: terbuka 100° bila boleh masuk, tertutup bila terkunci untuk peran ini. */
+function DoorPiece({ w, tall, closed }: { w: Wall; tall: boolean; closed: boolean }) {
+  const len = Math.hypot(w.x1 - w.x0, w.z1 - w.z0);
+  const horiz = w.z0 === w.z1;
+  const h = tall ? STOREY : w.h, t = 0.14, top = 2.2;
+  const sz = (a: number, b: number, c: number) => (horiz ? [a, b, c] : [c, b, a]) as [number, number, number];
+  const ref = useRef<THREE.Group>(null);
+  const sw = w.swing ?? 1;
+  useFrame((_, dt) => {
+    const g = ref.current; if (!g) return;
+    const want = closed ? 0 : sw * 1.75;
+    g.rotation.y = THREE.MathUtils.damp(g.rotation.y, want, 6, dt);
+  });
+  // engsel di ujung awal (swing 1) atau ujung akhir (swing -1)
+  const hinge = sw === 1 ? -len / 2 : len / 2;
+  const leaf = len - 0.06;
+  return (
+    <group position={[(w.x0 + w.x1) / 2, 0, (w.z0 + w.z1) / 2]} rotation={[0, horiz ? 0 : -Math.PI / 2, 0]}>
+      <mesh geometry={uvBox(len, h - top, t, 1.3)} material={damaskMat()} position={[0, top + (h - top) / 2, 0]} />
+      <X p={[0, top, 0]} s={[len + 0.16, 0.1, t + 0.08]} m={LM.gold} cast={false} />
+      {[-1, 1].map((k) => <X key={k} p={[k * (len / 2 + 0.04), 0, 0]} s={[0.08, top, t + 0.08]} m={LM.walnutDark} cast={false} />)}
+      <group ref={ref} position={[hinge, 0, 0]}>
+        <group position={[sw * leaf / 2, 0, 0]}>
+          <X p={[0, 0.02, 0]} s={[leaf, top - 0.04, 0.05]} m={LM.walnut} />
+          <X p={[0, 0.25, 0.03]} s={[leaf - 0.2, 0.7, 0.01]} m={LM.walnutDark} cast={false} />
+          <mesh material={LM.window} position={[0, 1.55, 0.03]}><planeGeometry args={[leaf - 0.26, 0.8]} /></mesh>
+          <X p={[sw * (leaf / 2 - 0.1), 1.0, 0.05]} s={[0.04, 0.16, 0.04]} m={LM.gold} cast={false} />
+          <X p={[sw * (leaf / 2 - 0.1), 1.0, -0.05]} s={[0.04, 0.16, 0.04]} m={LM.gold} cast={false} />
+        </group>
+      </group>
+    </group>
+  );
+}
+
 /** Dinding depan kaca: rendah saat dilihat dari atas, jendela tinggi berbingkai saat mode jalan. */
 function GlassFront({ w, tall }: { w: Wall; tall: boolean }) {
   const len = Math.abs(w.x1 - w.x0);
@@ -139,6 +198,7 @@ function SideWindows({ z0, z1, tall, x }: { z0: number; z1: number; tall: boolea
 
 export const Resto = memo(function Resto({ ws, plan, viewer, onTable, quality, pickTable, liftOpen, night = false, xmas = false, tall = false }: RestoProps) {
   const guest = viewer === "guest";
+  const locked = useMemo(() => lockedFor(plan, viewer), [plan, viewer]);
   const ground = plan.level === 1;
   const hi = quality === "high";
   const HH = plan.H;
@@ -167,37 +227,33 @@ export const Resto = memo(function Resto({ ws, plan, viewer, onTable, quality, p
       {/* karpet ruang makan: bordeaux berbingkai emas */}
       <Rug x0={plan.dining.x0 + 0.2} x1={plan.dining.x1 - 0.2} z0={plan.dining.z0 - 0.2} z1={plan.dining.z1 + 0.3} />
 
-      {walls.map((w, i) => w.glass ? <GlassFront key={i} w={w} tall={tall} /> : <WallPiece key={i} w={w} tall={tall} />)}
+      {walls.map((w, i) => w.glass ? <GlassFront key={i} w={w} tall={tall} />
+        : w.kind === "win" || w.kind === "hatch" ? <WindowPiece key={i} w={w} tall={tall && !!w.outer} hatch={w.kind === "hatch"} />
+        : w.kind === "door" ? <DoorPiece key={i} w={w} tall={false} closed={locked.has(w.room || "")} />
+        : <WallPiece key={i} w={w} tall={tall} />)}
       {/* dinding kanan: bagian belakang solid, ruang makan berjendela */}
-      <WallPiece w={{ x0: plan.W, z0: -8, x1: plan.W, z1: sideZ0, h: 3.4 }} tall={tall} />
+      <WallPiece w={{ x0: plan.W, z0: BK, x1: plan.W, z1: sideZ0, h: 3.4 }} tall={tall} />
       <SideWindows z0={sideZ0} z1={HH} tall={tall} x={plan.W} />
-      {ground && <mesh geometry={uvBox(7.8, 1.15, 0.05, 0.5)} material={subwayMat()} position={[-8, 1.55, -7.9]} />}
+      {ground && <mesh geometry={uvBox(6.8, 1.15, 0.05, 0.5)} material={subwayMat()} position={[-8.5, 1.55, BK + 0.1]} />}
 
       {/* plafon kayu berkasetin (hanya mode jalan) */}
-      {tall && <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, STOREY, (HH - 8) / 2]} material={ceilMat()}>
-        <planeGeometry args={[plan.W * 2, HH + 8]} onUpdate={(g) => { const uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * plan.W * 2 / 2.4, uv.getY(i) * (HH + 8) / 2.4); uv.needsUpdate = true; }} />
+      {tall && <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, STOREY, (HH + BK) / 2]} material={ceilMat()}>
+        <planeGeometry args={[plan.W * 2, HH - BK]} onUpdate={(g) => { const uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * plan.W * 2 / 2.4, uv.getY(i) * (HH - BK) / 2.4); uv.needsUpdate = true; }} />
       </mesh>}
 
       {/* lampu gantung */}
       {chand.map(([x, z], i) => <Chandelier key={i} p={[x, 2.55, z]} s={0.78} night={night} light={i < lights} />)}
       {/* lampu dinding */}
       {[0.8, 4.2, 7.6].filter((z) => z < HH - 0.5).map((z) => <Sconce key={"l" + z} p={[-11.92, 2.2, z]} r={Math.PI / 2} night={night} />)}
-      {[-6, 6].map((x) => <Sconce key={"b" + x} p={[x, 2.25, BACK + 0.08]} night={night} />)}
+      {[ground ? -10.8 : -8.4, 8.6].map((x) => <Sconce key={"b" + x} p={[x, 2.25, BACK + 0.08]} night={night} />)}
 
       {ground ? <GroundRooms ws={ws} live={live} guest={guest} hi={hi} night={night} HH={HH} /> : <UpperRooms night={night} hi={hi} />}
       <Toilets />
-      <WineWall p={[9, 0, -2.25]} w={3.2} h={2.5} night={night} />
+      <WineWall p={[9.35, 0, -2.25]} w={2.9} h={2.5} night={night} />
       <Banquette p={[11.62, 0, (sideZ0 + HH - 0.5) / 2]} len={HH - 0.5 - sideZ0} r={-Math.PI / 2} />
-      <LiftDoors p={[4.75, 0, -5.5]} open={liftOpen} />
-      <Vanity p={ground ? [-0.15, 0, -4.38] : [-0.15, 0, -7.75]} />
-
-      {/* ruang khusus staf ditutup saat dilihat tamu */}
-      {guest && plan.rooms.filter((r) => r.staffOnly).map((r) => (
-        <group key={"cap" + r.id}>
-          <mesh geometry={uvBox(r.x1 - r.x0 - 0.06, 2.9, r.z1 - r.z0 - 0.06, 1.0)} material={wainMat()} position={[(r.x0 + r.x1) / 2, 1.45, (r.z0 + r.z1) / 2]} />
-          <X p={[(r.x0 + r.x1) / 2, 2.9, (r.z0 + r.z1) / 2]} s={[r.x1 - r.x0, 0.05, r.z1 - r.z0]} m={LM.gold} cast={false} />
-        </group>
-      ))}
+      <LiftDoors p={[5.25, 0, -5.5]} open={liftOpen} />
+      <Vanity p={ground ? [-1.0, 0, -5.18] : [-3.0, 0, BK + 0.32]} />
+      <Aquarium p={ground ? [-11.62, 0, -0.9] : [1.0, 0, BK + 0.42]} r={ground ? Math.PI / 2 : 0} night={night} />
 
       {/* meja & tamu */}
       {plan.tables.map((pt) => {
@@ -242,40 +298,40 @@ function Rug({ x0, x1, z0, z1 }: { x0: number; x1: number; z0: number; z1: numbe
 
 /* ===== lantai dasar: dapur, konter saji, gudang, kantor, kasir, papan menu, pintu ===== */
 type Live = { cooking: number; queued: number; ready: number; worst: "ok" | "warn" | "bad"; fill: number };
-function GroundRooms({ ws, live, guest, hi, night, HH }: { ws: WorkspaceState; live: Live; guest: boolean; hi: boolean; night: boolean; HH: number }) {
+function GroundRooms({ ws, live, hi, night, HH }: { ws: WorkspaceState; live: Live; guest: boolean; hi: boolean; night: boolean; HH: number }) {
   return (
     <group>
-      {!guest && (
-        <>
-          <PianoRange p={[-9.4, 0, -7.55]} cooking={live.cooking} />
-          <Island p={[-8.2, 0, -5.1]} />
-          <SteelCounter p={[-6.1, 0, -7.6]} w={2.1} />
-          <SteelCounter p={[-4.7, 0, -7.6]} w={0.8} sink />
-          <TallFridge p={[-11.55, 0, -5.6]} r={Math.PI / 2} />
-          <TallFridge p={[-11.55, 0, -4.6]} r={Math.PI / 2} />
-          <Pendant p={[-9.4, 2.6, -6.2]} night={night} />
-          <Pendant p={[-6.2, 2.6, -6.2]} night={night} />
-          {hi && <pointLight position={[-8, 2.6, -5.4]} color="#ffe2b8" intensity={5} distance={7} decay={1.6} />}
-          {/* gudang */}
-          <PantryShelf p={[-2.4, 0, -7.65]} fill={live.fill} alert={live.worst === "ok" ? null : live.worst} />
-          <PantryShelf p={[-3.65, 0, -6.2]} r={Math.PI / 2} fill={Math.max(0.2, live.fill - 0.15)} />
-          <Trolley p={[-1.2, 0, -5.6]} r={-0.5} />
-          {/* kantor */}
-          <OfficeRug />
-          <SummaryTv ws={ws} />
-          <ExecDesk p={[0.5, 0, -7.1]} ws={ws} night={night} />
-          <Strongbox p={[3.0, 0, -7.45]} />
-          <TeamBoard ws={ws} />
-          <Cabinet p={[-0.25, 0, -5.3]} r={Math.PI / 2} />
-        </>
-      )}
-      <Pass p={[-7, 0, -2.5]} ready={live.ready} tickets={Math.min(8, live.queued)} night={night} />
+      {/* dapur (8 × 8,5 m) */}
+      <PianoRange p={[-9.4, 0, BK + 0.45]} cooking={live.cooking} />
+      <SteelCounter p={[-7.15, 0, BK + 0.4]} w={1.6} />
+      <SteelCounter p={[-5.75, 0, BK + 0.4]} w={1.0} sink />
+      <Island p={[-8.4, 0, -7.6]} />
+      <TallFridge p={[-11.55, 0, -7.4]} r={Math.PI / 2} />
+      <TallFridge p={[-11.55, 0, -6.4]} r={Math.PI / 2} />
+      <SteelCounter p={[-11.6, 0, -4.4]} w={1.8} />
+      <Pendant p={[-9.4, 2.6, -9.2]} night={night} />
+      <Pendant p={[-6.8, 2.6, -9.2]} night={night} />
+      <Pendant p={[-8.4, 2.6, -6.2]} night={night} />
+      {hi && <pointLight position={[-8.2, 2.6, -7.6]} color="#ffe2b8" intensity={5} distance={8} decay={1.6} />}
+      {/* persediaan (gudang) */}
+      <PantryShelf p={[-3.0, 0, BK + 0.35]} fill={live.fill} alert={live.worst === "ok" ? null : live.worst} />
+      <PantryShelf p={[-4.65, 0, -8.6]} r={Math.PI / 2} fill={Math.max(0.2, live.fill - 0.15)} />
+      <PantryShelf p={[-1.35, 0, -8.9]} r={-Math.PI / 2} fill={Math.max(0.15, live.fill - 0.3)} />
+      <Trolley p={[-2.0, 0, -7.1]} r={-0.5} />
+      {/* kantor keuangan */}
+      <OfficeRug />
+      <SummaryTv ws={ws} />
+      <ExecDesk p={[0.55, 0, -10.15]} ws={ws} night={night} />
+      <Strongbox p={[3.4, 0, -10.5]} />
+      <TeamBoard ws={ws} />
+      <Cabinet p={[-0.72, 0, -8.0]} r={Math.PI / 2} />
+      <Topiary p={[3.45, 0, -6.1]} s={0.75} />
+      <OilPainting p={[-0.92, 1.95, -10.0]} r={Math.PI / 2} w={0.8} h={0.6} kind={2} />
+      <Pass p={[-8, 0, -2.5]} ready={live.ready} tickets={Math.min(8, live.queued)} night={night} />
       <Kasir />
       <MenuBoard ws={ws} />
       <Entrance HH={HH} night={night} />
-      <Banquette p={[-11.62, 0, -0.9]} len={2.2} r={Math.PI / 2} />
       <OilPainting p={[-11.93, 2.0, 5.6]} r={Math.PI / 2} w={1.3} h={0.9} kind={0} />
-      <GildedMirror p={[-11.93, 1.55, -0.9]} r={Math.PI / 2} w={1.0} h={1.3} />
     </group>
   );
 }
@@ -437,7 +493,7 @@ function OfficeRug() {
     g.fillStyle = "#b8904c"; g.beginPath(); g.moveTo(128, 60); g.lineTo(196, 128); g.lineTo(128, 196); g.lineTo(60, 128); g.closePath(); g.fill();
     g.fillStyle = "#1d2a3a"; g.beginPath(); g.moveTo(128, 82); g.lineTo(174, 128); g.lineTo(128, 174); g.lineTo(82, 128); g.closePath(); g.fill();
   }, []);
-  return <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.5, 0.012, -6.3]}><planeGeometry args={[3.2, 2.6]} /><meshStandardMaterial map={tex} roughness={0.95} /></mesh>;
+  return <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.5, 0.012, -8.2]}><planeGeometry args={[3.4, 3.0]} /><meshStandardMaterial map={tex} roughness={0.95} /></mesh>;
 }
 
 function SummaryTv({ ws }: { ws: WorkspaceState }) {
@@ -457,7 +513,7 @@ function SummaryTv({ ws }: { ws: WorkspaceState }) {
     box(36, "pesanan", String(orders)); box(232, "meja terisi", `${busy}/${ws.tables.length}`); box(428, "pengeluaran", money(outs).replace("Rp ", "Rp"));
   }, [sales, outs, orders, busy, ws.tables.length]);
   return (
-    <group position={[1.5, 1.55, -7.88]}>
+    <group position={[1.5, 1.6, BK + 0.12]}>
       <X p={[0, -0.5, 0]} s={[1.72, 1.0, 0.05]} m={LM.blackEnamel} cast={false} />
       <mesh position={[0, 0, 0.03]}><planeGeometry args={[1.62, 0.91]} /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
       <X p={[0, -0.55, 0.0]} s={[1.76, 0.03, 0.08]} m={LM.gold} cast={false} />
@@ -545,7 +601,7 @@ function TeamBoard({ ws }: { ws: WorkspaceState }) {
     });
   }, [staff.map((s) => s.name).join()]);
   return (
-    <group position={[3.4, 1.65, -6.0]} rotation={[0, -Math.PI / 2, 0]}>
+    <group position={[3.9, 1.65, -8.4]} rotation={[0, -Math.PI / 2, 0]}>
       <X p={[0, -0.55, -0.02]} s={[1.38, 1.1, 0.04]} m={LM.gold} cast={false} />
       <mesh position={[0, 0, 0.005]}><planeGeometry args={[1.3, 1.01]} /><meshStandardMaterial map={tex} roughness={0.9} /></mesh>
     </group>
@@ -628,7 +684,7 @@ function MenuBoard({ ws }: { ws: WorkspaceState }) {
     });
   }, [key]);
   return (
-    <group position={[-11.92, 1.0, 2.0]} rotation={[0, Math.PI / 2, 0]}>
+    <group position={[-11.92, 1.0, 2.6]} rotation={[0, Math.PI / 2, 0]}>
       <X p={[0, 0.0, -0.02]} s={[1.72, 2.12, 0.05]} m={LM.gold} cast={false} />
       <mesh position={[0, 1.06, 0.015]}><planeGeometry args={[1.56, 2.0]} /><meshStandardMaterial map={tex} roughness={0.95} /></mesh>
       <S p={[0, 2.2, 0.02]} r={0.07} m={LM.gold} />
@@ -698,30 +754,44 @@ function Vanity({ p }: { p: [number, number, number] }) {
   );
 }
 
+/** Toilet pria & wanita: pintu dari ruang makan, sekat privasi di balik pintu, perlengkapan menempel dinding. */
 function Toilets() {
   return (
     <group>
-      {[-7.4, -6.5, -5.6].map((z) => <Urinal key={z} p={[6.2, 0, z]} r={Math.PI / 2} />)}
-      <Stall p={[8.15, 0, -7.25]} w={1.5} d={1.4} />
-      <SeatedWC p={[8.15, 0, -7.55]} />
-      <Vanity p={[8.62, 0, -4.3]} />
-      <X p={[6.05, 2.2, -3.2]} s={[0.02, 0.3, 0.5]} m={memoBasic("wcm", "#3a6aa0")} cast={false} />
-      <Stall p={[9.9, 0, -7.25]} w={1.6} d={1.4} />
-      <SeatedWC p={[9.9, 0, -7.55]} />
-      <Stall p={[11.3, 0, -7.25]} w={1.3} d={1.4} />
-      <SeatedWC p={[11.3, 0, -7.55]} />
-      <group position={[10.5, 0, -4.4]} rotation={[0, Math.PI, 0]}><Vanity p={[0, 0, 0]} /></group>
-      <X p={[11.95, 2.2, -3.2]} s={[0.02, 0.3, 0.5]} m={memoBasic("wcf", "#c0354c")} cast={false} />
+      {/* pria: urinoir bersekat di dinding kiri, bilik di belakang, wastafel & cermin menempel dinding kanan */}
+      {[-6.6, -7.4, -8.2].map((z) => <Urinal key={z} p={[6.72, 0, z]} r={Math.PI / 2} />)}
+      {[-6.2, -7.0, -7.8, -8.6].map((z) => <X key={z} p={[6.85, 0.35, z]} s={[0.5, 1.2, 0.04]} m={LM.marbleN} cast={false} />)}
+      <Stall p={[8.42, 0, BK + 0.8]} w={1.66} d={1.6} />
+      <SeatedWC p={[8.42, 0, BK + 0.42]} />
+      <group position={[8.93, 0, -5.4]} rotation={[0, -Math.PI / 2, 0]}><Vanity p={[0, 0, 0]} /></group>
+      <Sign p={[7.15, 2.45, BACK + 0.09]} kind="m" />
+      {/* wanita: dua bilik, meja rias menempel dinding kanan */}
+      <Stall p={[9.97, 0, BK + 0.8]} w={1.38} d={1.6} />
+      <SeatedWC p={[9.97, 0, BK + 0.42]} />
+      <Stall p={[11.33, 0, BK + 0.8]} w={1.3} d={1.6} />
+      <SeatedWC p={[11.33, 0, BK + 0.42]} />
+      <group position={[11.63, 0, -6.6]} rotation={[0, -Math.PI / 2, 0]}><Vanity p={[0, 0, 0]} /></group>
+      <Topiary p={[9.7, 0, -4.6]} s={0.6} />
+      <Sign p={[11.4, 2.45, BACK + 0.09]} kind="f" />
     </group>
   );
+}
+function Sign({ p, kind }: { p: [number, number, number]; kind: "m" | "f" }) {
+  const tex = useCanvasTex(160, 80, (g) => {
+    g.fillStyle = kind === "m" ? "#22324a" : "#5a1a2c"; g.fillRect(0, 0, 160, 80);
+    g.strokeStyle = "#d9b46c"; g.lineWidth = 4; g.strokeRect(4, 4, 152, 72);
+    g.fillStyle = "#f6e7bf"; g.font = `italic 600 30px ${SERIF}`; g.textAlign = "center"; g.fillText(kind === "m" ? "Messieurs" : "Mesdames", 80, 51);
+  }, [kind]);
+  return <mesh position={p}><planeGeometry args={[0.72, 0.36]} /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>;
 }
 function Stall({ p, w, d }: { p: [number, number, number]; w: number; d: number }) {
   return (
     <group position={p}>
-      <X p={[-w / 2, 0.1, 0]} s={[0.05, 2.0, d]} m={LM.walnutDark} />
-      <X p={[w / 2, 0.1, 0]} s={[0.05, 2.0, d]} m={LM.walnutDark} />
-      <X p={[0.15, 0.1, d / 2]} s={[w - 0.4, 2.0, 0.05]} m={LM.walnut} />
-      <X p={[w / 2 - 0.35, 1.0, d / 2 + 0.03]} s={[0.04, 0.12, 0.03]} m={LM.gold} cast={false} />
+      <X p={[-w / 2 + 0.02, 0.08, 0]} s={[0.05, 2.05, d]} m={LM.walnutDark} />
+      <X p={[w / 2 - 0.02, 0.08, 0]} s={[0.05, 2.05, d]} m={LM.walnutDark} />
+      <X p={[0, 0.08, d / 2]} s={[w - 0.04, 2.05, 0.05]} m={LM.walnut} />
+      <X p={[0, 2.13, 0]} s={[w, 0.05, d]} m={LM.gold} cast={false} />
+      <X p={[w / 2 - 0.25, 1.0, d / 2 + 0.03]} s={[0.04, 0.12, 0.03]} m={LM.gold} cast={false} />
     </group>
   );
 }
@@ -730,44 +800,109 @@ function Stall({ p, w, d }: { p: [number, number, number]; w: number; d: number 
 function UpperRooms({ night, hi }: { night: boolean; hi: boolean }) {
   return (
     <group>
-      <group position={[-8, 0, -7.75]}>
+      <group position={[-8.5, 0, BK + 0.25]}>
         <X p={[0, 0, 0]} s={[2.2, 1.3, 0.4]} m={LM.marbleW} />
         <X p={[0, 0, 0.12]} s={[1.2, 0.85, 0.2]} m={LM.blackEnamel} />
         <X p={[0, 1.3, 0.02]} s={[2.4, 0.08, 0.5]} m={LM.marbleW} />
         <Glow p={[0, 0.35, 0.3]} s={1.4} o={0.85} color="#ff8a3a" />
         {[-0.2, 0, 0.2].map((x) => <mesh key={x} geometry={GEO.cone} material={flameMat()} position={[x, 0.3, 0.2]} scale={[0.08, 0.3, 0.08]} />)}
         {hi && <pointLight position={[0, 0.5, 0.6]} color="#ff9a4a" intensity={night ? 4 : 2} distance={5} decay={1.6} />}
-        <GildedMirror p={[0, 2.35, 0.02]} w={1.0} h={0.9} />
+        <GildedMirror p={[0, 2.35, -0.17]} w={1.0} h={0.9} />
         {[-0.8, 0.8].map((x) => <Candle key={x} p={[x, 1.38, 0.1]} night={night} />)}
       </group>
-      <Banquette p={[-8, 0, -4.3]} len={3} r={Math.PI} />
-      {[-9.8, -6.2].map((x, i) => <VelvetChair key={x} p={[x, 0, -6.0]} r={i ? -Math.PI / 2 : Math.PI / 2} green />)}
-      <group position={[-8, 0, -5.8]}><Cy p={[0, 0, 0]} r={0.06} h={0.4} m={LM.brass} /><Cy p={[0, 0.4, 0]} r={0.5} h={0.04} m={LM.marbleN} /><Cloche p={[0, 0.44, 0]} s={0.8} /></group>
-      <OilPainting p={[-11.93, 1.9, -5.4]} r={Math.PI / 2} w={1.2} h={0.85} kind={1} />
-      <OilPainting p={[-1.5, 1.9, -7.93]} w={1.1} h={0.8} kind={2} />
-      <Topiary p={[-4.6, 0, -7.5]} s={0.9} />
+      <Banquette p={[-8.5, 0, -6.9]} len={3} r={Math.PI} />
+      {[-10.3, -6.7].map((x, i) => <VelvetChair key={x} p={[x, 0, -8.8]} r={i ? -Math.PI / 2 : Math.PI / 2} green />)}
+      <group position={[-8.5, 0, -8.8]}><Cy p={[0, 0, 0]} r={0.06} h={0.4} m={LM.brass} /><Cy p={[0, 0.4, 0]} r={0.5} h={0.04} m={LM.marbleN} /><Cloche p={[0, 0.44, 0]} s={0.8} /></group>
+      <OilPainting p={[-11.93, 1.9, -8.4]} r={Math.PI / 2} w={1.2} h={0.85} kind={1} />
+      <OilPainting p={[-5.08, 1.9, -8.4]} r={-Math.PI / 2} w={1.1} h={0.8} kind={2} />
+      <Topiary p={[-11.3, 0, -3.2]} s={0.85} />
+      {/* lorong: kursi tunggu & tanaman */}
+      <Banquette p={[-4.6, 0, -7.6]} len={2.4} r={Math.PI / 2} />
+      <Topiary p={[3.4, 0, -10.4]} s={0.9} />
+      <OilPainting p={[3.88, 1.9, -8.2]} r={-Math.PI / 2} w={1.0} h={0.75} kind={0} />
     </group>
   );
 }
 
-/** Tamu duduk di meja yang terisi. */
+/** Tamu di meja: jumlahnya sama persis dengan jumlah tamu di tagihan, makan bila pesanan sudah diantar,
+    dan setelah lunas + ditandai pulang mereka berjalan ke pintu (lantai 1) atau ke lift (lantai atas) lalu menghilang. */
 function SeatedGuests({ ws, plan, xmas, max }: { ws: WorkspaceState; plan: FloorPlan; xmas: boolean; max: number }) {
-  const list = useMemo(() => {
-    const out: { key: string; p: [number, number, number]; r: number; seed: number; dress: boolean }[] = [];
+  const { seated, leaving } = useMemo(() => {
+    const seated: { key: string; p: [number, number, number]; r: number; seed: number; dress: boolean; eat: boolean; extra: boolean }[] = [];
+    const leaving: { key: string; from: [number, number]; seed: number; dress: boolean; delay: number }[] = [];
+    const now = Date.now();
     for (const pt of plan.tables) {
+      const spots = guestSpots(pt);
       const bill = openBillOfTable(ws, pt.table.id);
-      if (!bill) continue;
-      const n = Math.min(pt.seats, Math.max(1, bill.guests || 2));
-      const { out: chairs } = chairSpots(pt.seats, pt.r);
-      for (let k = 0; k < n && out.length < max; k++) {
-        const c = chairs[k];
-        const seed = bill.no.charCodeAt(bill.no.length - 1) + k * 7;
-        out.push({ key: pt.table.id + k, p: [pt.x + c.p[0] * 0.98, 0.3, pt.z + c.p[2] * 0.98], r: c.r, seed, dress: (seed + k) % 2 === 0 });
+      if (bill) {
+        const items = ws.orders.filter((o) => o.billId === bill.id && o.status !== "rejected").flatMap((o) => o.items);
+        const eat = items.some((i) => i.status === "served");
+        const n = Math.max(1, bill.guests || 1);
+        for (let k = 0; k < n && seated.length < max; k++) {
+          const c = spots[k % spots.length];
+          const seed = bill.no.charCodeAt(bill.no.length - 1) + k * 7;
+          seated.push({ key: bill.id + k, p: [pt.x + c.p[0], 0.3, pt.z + c.p[2]], r: c.r, seed, dress: (seed + k) % 2 === 0, eat, extra: k >= pt.seats });
+        }
+        continue;
+      }
+      // tamu yang baru saja pulang (≤ 40 detik): animasi berjalan keluar
+      const gone = ws.bills.filter((b) => b.tableId === pt.table.id && b.leftAt && now - b.leftAt < 40000 && !WALKED.has(b.id));
+      for (const b of gone) for (let k = 0; k < Math.max(1, b.guests || 1); k++) {
+        const c = spots[k % spots.length];
+        const seed = b.no.charCodeAt(b.no.length - 1) + k * 7;
+        leaving.push({ key: b.id + ":" + k, from: [pt.x + c.p[0] * 1.25, pt.z + c.p[2] * 1.25], seed, dress: (seed + k) % 2 === 0, delay: k * 0.55 });
       }
     }
-    return out;
-  }, [ws.bills, plan.tables, max]);
-  return <>{list.map((g) => <Chibi key={g.key} look={lookFor(g.dress ? "dress" : "suit", g.seed, xmas)} p={g.p} r={g.r} sit auto="idle" />)}</>;
+    return { seated, leaving };
+  }, [ws.bills, ws.orders, plan.tables, max]);
+  const exit = plan.level === 1 ? [[0, plan.H - 0.9], [0, plan.H + 0.6]] : [[5.25, -1.4], [5.25, -5.0]];
+  return (
+    <>
+      {seated.map((g) => (
+        <group key={g.key}>
+          {g.extra && <VelvetChair p={[g.p[0], 0, g.p[2]]} r={g.r} />}
+          <Chibi look={lookFor(g.dress ? "dress" : "suit", g.seed, xmas)} p={g.p} r={g.r} sit auto={g.eat ? "eat" : "idle"} />
+        </group>
+      ))}
+      {leaving.map((g) => <Leaver key={g.key} id={g.key.split(":")[0]} from={g.from} via={exit as [number, number][]} look={lookFor(g.dress ? "dress" : "suit", g.seed, xmas)} delay={g.delay} />)}
+    </>
+  );
+}
+/** Posisi duduk: kursi meja, lalu kursi tambahan di sudut bila tamu melebihi jumlah kursi. */
+function guestSpots(pt: PlacedTable) {
+  const { out } = chairSpots(pt.seats, pt.r);
+  const base = out.map((c) => ({ p: [c.p[0] * 0.98, 0, c.p[2] * 0.98] as [number, number, number], r: c.r }));
+  const d = pt.r + 0.42;
+  const extra = [[-1, -1], [1, 1], [1, -1], [-1, 1]].map(([sx, sz]) => ({ p: [sx * d * 0.78, 0, sz * d * 0.78] as [number, number, number], r: Math.atan2(-sx, -sz) }));
+  return [...base, ...extra];
+}
+const WALKED = new Set<string>();
+function Leaver({ id, from, via, look, delay }: { id: string; from: [number, number]; via: [number, number][]; look: ReturnType<typeof lookFor>; delay: number }) {
+  const ref = useRef<ChibiHandle>(null);
+  const st = useRef({ i: 0, x: from[0], z: from[1], t: -delay, ph: 0, done: false });
+  const path = useMemo(() => { const lane = from[1] + 1.35; return [[from[0], lane] as [number, number], [via[0][0], lane] as [number, number], ...via]; }, [from, via]);
+  useFrame((_, dt) => {
+    const g = ref.current?.group; const s = st.current; if (!g || s.done) return;
+    const d = Math.min(dt, 0.05); s.t += d;
+    if (s.t < 0) { g.visible = false; return; }
+    g.visible = true;
+    const [tx, tz] = path[Math.min(s.i, path.length - 1)];
+    const dx = tx - s.x, dz = tz - s.z, len = Math.hypot(dx, dz);
+    if (len < 0.08) {
+      s.i++;
+      if (s.i >= path.length) { s.done = true; g.visible = false; WALKED.add(id); }
+      return;
+    }
+    const sp = Math.min(len, 1.35 * d);
+    s.x += (dx / len) * sp; s.z += (dz / len) * sp; s.ph += d * 8;
+    g.position.set(s.x, 0, s.z);
+    g.rotation.y = Math.atan2(dx, dz);
+    // memudar di ujung jalan (pintu/lift)
+    const last = s.i === path.length - 1 && len < 0.9;
+    g.scale.setScalar(last ? Math.max(0.05, len / 0.9) : 1);
+    ref.current!.setPose(1, s.ph);
+  });
+  return <Chibi ref={ref} look={look} p={[from[0], 0, from[1]]} auto="none" />;
 }
 
 /** Staf: koki memasak, pelayan berkeliling, kasir & pemilik di posnya. */
@@ -779,10 +914,10 @@ function Staff({ ws, plan, guest, xmas }: { ws: WorkspaceState; plan: FloorPlan;
   }, [ground, plan.H]);
   return (
     <group>
-      {ground && !guest && <Chibi look={lookFor("chef", 3, xmas)} p={[-9.4, 0, -6.75]} r={Math.PI} auto="cook" />}
-      {ground && !guest && <Chibi look={lookFor("chef", 8, xmas)} p={[-8.2, 0, -4.35]} r={Math.PI} auto="cook" />}
+      {ground && <Chibi look={lookFor("chef", 3, xmas)} p={[-9.4, 0, -9.75]} r={Math.PI} auto="cook" />}
+      {ground && <Chibi look={lookFor("chef", 8, xmas)} p={[-8.4, 0, -6.75]} r={Math.PI} auto="cook" />}
       {ground && <Chibi look={lookFor("cashier", 5, xmas)} p={[-9.4, 0, 6.45]} r={Math.PI} auto="idle" />}
-      {ground && !guest && ws.staff.some((s) => s.role === "owner") && <Chibi look={lookFor("owner", 2, xmas)} p={[2.6, 0, -5.3]} r={-2.4} auto="idle" />}
+      {ground && !guest && ws.staff.some((s) => s.role === "owner") && <Chibi look={lookFor("owner", 2, xmas)} p={[0.45, 0.3, -9.38]} r={Math.PI} sit auto="idle" />}
       <Patrol path={path} look={lookFor("waiter", 4, xmas)} />
     </group>
   );

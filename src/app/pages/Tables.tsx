@@ -12,6 +12,7 @@ export const TABLE_STYLE: Record<TableState, { tile: string; dot: string }> = {
   free: { tile: "border-line bg-card hover:border-forest", dot: "bg-line-2" },
   occupied: { tile: "border-[#9fc2ae] bg-forest-soft hover:border-forest", dot: "bg-forest" },
   requested: { tile: "border-[#e2c58d] bg-warn-soft hover:border-warn", dot: "bg-warn" },
+  paid: { tile: "border-[#b9c8ea] bg-[#eef2fb] hover:border-[#4d6fd0]", dot: "bg-[#4d6fd0]" },
   dirty: { tile: "border-dashed border-line-2 bg-paper-2 hover:border-ink-3", dot: "bg-ink-3" },
 };
 

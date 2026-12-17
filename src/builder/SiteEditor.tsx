@@ -30,7 +30,7 @@ export const BLOCKS: Record<BlockType, Meta> = {
   facilities: { label: "Fasilitas", desc: "Daftar fasilitas dengan ikon yang dipilih otomatis.", icon: ListChecks, make: () => ({ title: "Fasilitas", items: ["Toilet pria & wanita", "Parkir", "Ruang ber-AC"] }) },
   gallery: { label: "Galeri", desc: "Kisi foto hidangan dari menu Anda.", icon: Images, make: () => ({ title: "Galeri" }) },
   reviews: { label: "Ulasan tamu", desc: "Kutipan pelanggan dengan bintang.", icon: Quote, make: () => ({ eyebrow: "Ulasan", title: "Kata tamu kami", items: [
-    { name: "Rina, pelanggan setia", rating: 5, text: "Masakannya rumahan sekali, porsinya pas dan harganya jelas." },
+    { name: "Jessica, pelanggan setia", rating: 5, text: "Masakannya rumahan sekali, porsinya pas dan harganya jelas." },
     { name: "Pak Hendra", rating: 5, text: "Pesan dari meja cepat, makanan datang masih panas." },
     { name: "Keluarga Wibowo", rating: 4, text: "Tempatnya bersih dan nyaman untuk makan bersama anak-anak." },
   ] }) },

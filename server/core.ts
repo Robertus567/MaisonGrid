@@ -4,6 +4,21 @@ import { publicView } from "../src/domain/public.js";
 import type { WorkspaceState } from "../src/domain/types.js";
 import { store, storeKind } from "./db.js";
 import { runAi } from "./ai.js";
+import { DEMO_PASSWORD, SESSION_DAYS, hashPassword, newToken, passwordProblem, tokenKey, verifyPassword } from "./auth.js";
+
+/** Buat sesi baru untuk staf; kembalikan token mentah (hanya hash-nya yang disimpan). */
+async function openSession(ws: string, staffId: string) {
+  const token = newToken();
+  await store().sessPut(tokenKey(token), ws, staffId, Date.now() + SESSION_DAYS * 864e5);
+  return token;
+}
+/** Sesi yang masih berlaku untuk rumah makan ini, atau null. */
+async function sessionOf(ws: string, token: unknown) {
+  if (typeof token !== "string" || token.length < 20 || token.length > 100) return null;
+  const sess = await store().sessGet(tokenKey(token));
+  if (!sess || sess.ws !== ws || sess.expires < Date.now()) return null;
+  return sess;
+}
 
 export type Res = { status: number; body?: any };
 const ok = (body: any): Res => ({ status: 200, body });
@@ -24,11 +39,18 @@ export async function handle(path: string, method: string, query: Record<string,
         const o = body.opts || {};
         const name = String(o.name || "").trim();
         const ownerName = String(o.ownerName || "").trim();
+        const ownerEmail = String(o.ownerEmail || "").trim().toLowerCase();
         if (name.length < 3) return bad(400, "Nama rumah makan minimal 3 huruf.");
         if (ownerName.length < 2) return bad(400, "Nama pemilik minimal 2 huruf.");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(ownerEmail)) return bad(400, "Email pemilik tidak valid.");
+        const pp = passwordProblem(o.password);
+        if (pp) return bad(400, pp);
         const floors = Math.min(Math.max(1, Number(o.floors) || 1), 30);
         const tables = Math.min(Math.max(1, Number(o.tables) || 6), 40);
-        data = seedFresh(id, { name, ownerName, floors, tables, withSampleMenu: !!o.withSampleMenu });
+        data = seedFresh(id, { name, ownerName, ownerEmail, floors, tables, withSampleMenu: !!o.withSampleMenu });
+        await store().create(id, data);
+        await store().authSet(id, "s-owner", hashPassword(o.password));
+        return ok({ state: data, token: await openSession(id, "s-owner"), staffId: "s-owner" });
       } else data = seedDemo(id);
       await store().create(id, data);
       return ok({ state: data });
@@ -49,9 +71,21 @@ export async function handle(path: string, method: string, query: Record<string,
       const action = body?.action as Action;
       if (!ID_RE.test(id) || !action?.type) return bad(400, "Permintaan tidak lengkap.");
       if (JSON.stringify(action).length > 200_000) return bad(413, "Data terlalu besar.");
+      const actor: any = action.actor;
+      const asStaff = actor && typeof actor === "object" && "staffId" in actor;
+      if (!asStaff && !(actor && actor.guest === true)) return bad(400, "Pelaku aksi tidak dikenal.");
+      // aksi staf wajib membawa sesi masuk yang sah untuk staf yang sama
+      const sess = asStaff ? await sessionOf(id, body?.token) : null;
+      if (asStaff && (!sess || sess.staffId !== actor.staffId)) return bad(401, "Sesi masuk berakhir. Masuk lagi untuk melanjutkan.");
       for (let attempt = 0; attempt < 6; attempt++) {
         const row = await store().get(id);
         if (!row) return bad(404, "Rumah makan tidak ditemukan.");
+        if (asStaff) {
+          // peran diambil dari data server, bukan dari perangkat
+          const st = (row.data as WorkspaceState).staff.find((x) => x.id === actor.staffId);
+          if (!st || !st.active || st.removed) return bad(401, "Akunmu sudah tidak aktif. Hubungi pemilik.");
+          action.actor = { staffId: st.id, role: st.role };
+        } else action.actor = { guest: true, billId: typeof actor.billId === "string" ? actor.billId : undefined };
         // waktu dari server dipakai bila jam perangkat meleset jauh
         const at = Math.abs(Date.now() - Number(action.at)) > 5 * 60000 ? Date.now() : Number(action.at);
         let next: WorkspaceState;
@@ -75,6 +109,8 @@ export async function handle(path: string, method: string, query: Record<string,
       return ok({ view: publicView(row.data) });
     }
 
+    if (path === "/api/auth" && method === "POST") return await auth(body);
+
     if (path === "/api/ai" && method === "POST") return await runAi(body);
 
     return bad(404, "Alamat API tidak dikenal.");
@@ -82,4 +118,63 @@ export async function handle(path: string, method: string, query: Record<string,
     console.error(e);
     return bad(500, "Server sedang bermasalah. Data di perangkatmu tetap aman, coba lagi sebentar.");
   }
+}
+
+/* ---------- Masuk, ganti kata sandi, keluar ---------- */
+async function auth(body: any): Promise<Res> {
+  const op = String(body?.op || "");
+  const id = String(body?.id || "");
+  if (!ID_RE.test(id)) return bad(400, "Kode rumah makan tidak valid.");
+  const row = await store().get(id);
+  if (!row) return bad(404, "Rumah makan tidak ditemukan. Periksa kode rumah makan.");
+  const ws = row.data as WorkspaceState;
+
+  if (op === "login") {
+    const email = String(body?.email || "").trim().toLowerCase();
+    const password = String(body?.password || "");
+    if (!email || !password) return bad(400, "Isi email dan kata sandi.");
+    const st = ws.staff.find((x) => !x.removed && (x.email || "").toLowerCase() === email);
+    const fail = bad(401, "Email atau kata sandi salah.");
+    if (!st) return fail;
+    let hash = await store().authGet(id, st.id);
+    if (!hash && ws.demo && password === DEMO_PASSWORD) {
+      // akun contoh: kata sandi bawaan dibuat saat pertama kali masuk
+      hash = hashPassword(DEMO_PASSWORD);
+      await store().authSet(id, st.id, hash);
+    }
+    if (!hash) return bad(401, "Akun ini belum punya kata sandi. Minta pemilik mengatur kata sandi di menu Tim.");
+    if (!verifyPassword(password, hash)) return fail;
+    if (!st.active) return bad(403, "Akunmu sedang dinonaktifkan. Hubungi pemilik rumah makan.");
+    return ok({ token: await openSession(id, st.id), staffId: st.id });
+  }
+
+  const sess = await sessionOf(id, body?.token);
+  if (!sess) return bad(401, "Sesi masuk berakhir. Masuk lagi untuk melanjutkan.");
+  const me = ws.staff.find((x) => x.id === sess.staffId && x.active && !x.removed);
+  if (!me) return bad(401, "Akunmu sudah tidak aktif.");
+
+  if (op === "logout") {
+    await store().sessDel(tokenKey(String(body.token)));
+    return ok({ ok: true });
+  }
+
+  if (op === "set") {
+    const staffId = String(body?.staffId || "");
+    const target = ws.staff.find((x) => x.id === staffId && !x.removed);
+    if (!target) return bad(404, "Anggota tim tidak ditemukan.");
+    const self = staffId === me.id;
+    if (!self && me.role !== "owner") return bad(403, "Hanya pemilik yang bisa mengatur kata sandi anggota tim.");
+    const pp = passwordProblem(body?.password);
+    if (pp) return bad(400, pp);
+    if (self) {
+      const cur = await store().authGet(id, me.id);
+      if (cur && !verifyPassword(String(body?.current || ""), cur)) return bad(400, "Kata sandi lama salah.");
+    }
+    await store().authSet(id, staffId, hashPassword(String(body.password)));
+    // keluarkan perangkat lain yang masih memakai kata sandi lama
+    await store().sessDropStaff(id, staffId, self ? tokenKey(String(body.token)) : undefined);
+    return ok({ ok: true });
+  }
+
+  return bad(400, "Permintaan tidak dikenal.");
 }
