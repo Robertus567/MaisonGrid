@@ -30,7 +30,13 @@ export function restockInput(ws: WorkspaceState, days = 3): RestockInput {
     .filter((i) => i.stock < i.safeMin * 2 || i.used7d / 7 * days > i.stock - i.safeMin)
     .sort((a, b) => a.stock / Math.max(1, a.safeMin) - b.stock / Math.max(1, b.safeMin))
     .slice(0, 14);
-  return { items, days };
+  const f7 = ws.finance.filter((f) => f.at >= since);
+  const in7 = f7.filter((f) => f.type === "in").reduce((a, f) => a + f.amount, 0);
+  const out7 = f7.filter((f) => f.type === "out").reduce((a, f) => a + f.amount, 0);
+  const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+  const fm = ws.finance.filter((f) => f.at >= m0.getTime());
+  const cashMonth = fm.reduce((a, f) => a + (f.type === "in" ? f.amount : -f.amount), 0);
+  return { items, days, money: { in7, out7, net7: in7 - out7, cashMonth } };
 }
 
 export function useRestockAi() {

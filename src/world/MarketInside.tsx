@@ -17,7 +17,11 @@ const ORDER: IngredientCategory[] = ["Protein", "Sayur & buah", "Bumbu & rempah"
 const TONES: Record<IngredientCategory, string[]> = {
   Protein: ["#d98c7c", "#e8b9a0", "#f0e6cf", "#c96a5a"], "Sayur & buah": ["#5f9a4a", "#d24a2f", "#e2b33c", "#8bbf5a", "#f08a3a"], "Bumbu & rempah": ["#c46a3a", "#8f2f26", "#e0c493", "#6a3a22"],
   "Bahan pokok": ["#f2efe5", "#e4c58a", "#d9b070", "#c9a46a"], Minuman: ["#3b2a20", "#5e8a3c", "#f4f2ec", "#b8323e"], Kemasan: ["#e8e1d4", "#b5a789", "#d6cfc2"],
+  Lainnya: ["#7a5c9e", "#d9a6b8", "#5f8fa6", "#e0c493", "#9a6a4a"],
 };
+/** Kategori custom (bukan bawaan) masuk ke rak "Lainnya". */
+export const OTHER_AISLE = "Lainnya";
+export const aisleOf = (cat: string) => (ORDER.includes(cat) ? cat : OTHER_AISLE);
 export const DECK = 5.4; // tinggi lantai mezanin
 const AISLE_Z0 = -15, AISLE_LEN = 11;
 
@@ -33,12 +37,12 @@ export interface MarketLayout {
 /** Posisi semua lorong & produk (koordinat dunia). Dipakai kamera, label, dan model. */
 export function marketLayout(ingredients: Ingredient[]): MarketLayout {
   const mx = MARKET.x, mz = MARKET.z;
-  const present = ORDER.filter((c) => ingredients.some((i) => i.category === c));
+  const present = [...ORDER, OTHER_AISLE].filter((c) => ingredients.some((i) => aisleOf(i.category) === c));
   const half = Math.ceil(present.length / 2);
   const cats = present.map((cat, k) => {
     const level = k < half ? 0 : 1;
     const idx = level ? k - half : k;
-    return { cat, x: -18 + idx * 9, y: level * DECK, items: ingredients.filter((i) => i.category === cat) };
+    return { cat, x: -18 + idx * 9, y: level * DECK, items: ingredients.filter((i) => aisleOf(i.category) === cat) };
   });
   const aisles: Record<string, CamPose> = {}, levelOf: Record<string, number> = {};
   const products: MarketLayout["products"] = {};
@@ -98,6 +102,10 @@ export const MarketInside = memo(function MarketInside({ ingredients, cart, onPi
       {lay.cats.map((c) => <Aisle key={c.cat} cat={c.cat} x={c.x} y={c.y} items={c.items} cart={cart} onPick={onPick} />)}
       <Checkout items={inCart} xmas={xmas} />
       <FlowerStall p={[12, 0, 13]} />
+      <PromoTable p={[-12, 0, 6]} tone={["#c8223e", "#e2b33c", "#5f9a4a", "#f08a3a"]} label="Segar dari kebun" />
+      <PromoTable p={[-3, 0, 6.2]} tone={["#f2efe5", "#d9b070", "#7a5c9e", "#b8323e"]} label="Bumbu nusantara" />
+      <BakeryStand p={[17.5, 0, 14.6]} r={Math.PI} />
+      {[[-26.6, 16.6], [26.6, 16.6], [-26.6, -0.6], [-26.6, 7]].map(([x, z], i) => <Palm key={i} p={[x, 0, z]} />)}
       <Topiary p={[-4, 0, 16.6]} s={1.1} />
       <Topiary p={[4, 0, 16.6]} s={1.1} />
       {xmas && <group position={[-20, 0, 12]}><XmasBig /></group>}
@@ -178,7 +186,7 @@ function AisleSign({ cat, x, y }: { cat: string; x: number; y: number }) {
 
 /** Lorong: rak walnut dua sisi (atau lemari pendingin untuk protein, peti kayu untuk sayur & buah). */
 function Aisle({ cat, x, y, items, cart, onPick }: { cat: IngredientCategory; x: number; y: number; items: Ingredient[]; cart: Record<string, number>; onPick: (i: Ingredient) => void }) {
-  const tones = TONES[cat];
+  const tones = TONES[cat] || TONES[OTHER_AISLE];
   const kind = cat === "Protein" ? "chiller" : cat === "Sayur & buah" ? "crate" : "shelf";
   const inst = useRef<THREE.InstancedMesh>(null);
   const slots = useMemo(() => {
@@ -262,14 +270,72 @@ function Checkout({ items, xmas }: { items: number; xmas: boolean }) {
           <X p={[0, 0.9, 0]} s={[1.16, 0.05, 3.5]} m={LM.marbleN} />
           <X p={[-0.1, 0.93, 0.2]} s={[0.7, 0.02, 2.6]} m={LM.blackEnamel} cast={false} />
           <group position={[0.35, 0.95, -1.2]}><X p={[0, 0, 0]} s={[0.05, 0.3, 0.05]} m={LM.chrome} /><X p={[0, 0.3, 0]} s={[0.42, 0.28, 0.04]} m={LM.blackEnamel} />{k === 1 && <mesh position={[0, 0.44, 0.025]}><planeGeometry args={[0.38, 0.24]} /><meshBasicMaterial map={screen} toneMapped={false} /></mesh>}</group>
-          <X p={[0, 2.6, 0]} s={[0.04, 0.8, 0.04]} m={LM.gold} cast={false} />
-          <mesh position={[0, 3.2, 0]} material={LM.blackEnamel}><boxGeometry args={[0.7, 0.4, 0.06]} /></mesh>
-          <mesh position={[0, 3.2, 0.035]}><planeGeometry args={[0.6, 0.3]} /><meshBasicMaterial color="#f6e7bf" toneMapped={false} /></mesh>
+          {/* tiang nomor jalur: berdiri dari ujung meja, tidak melayang */}
+          <X p={[0.42, 0.95, -1.55]} s={[0.05, 1.55, 0.05]} m={LM.gold} cast={false} />
+          <LaneSign n={k + 1} p={[0.42, 2.72, -1.55]} />
           {k === 1 && Array.from({ length: Math.min(items, 9) }).map((_, i) => <X key={i} p={[-0.1 + ((i % 2) - 0.5) * 0.28, 0.95, 1.2 - Math.floor(i / 2) * 0.42]} s={[0.24, 0.18 + (i % 3) * 0.05, 0.28]} m={[LM.walnut, LM.linen, LM.marbleW][i % 3]} />)}
         </group>
       ))}
       <Chibi look={lookFor("cashier", 9, xmas)} p={[-5.15, 0, 10.6]} r={-Math.PI / 2} auto="idle" />
       <Chibi look={lookFor("cashier", 13, xmas)} p={[-13.15, 0, 10.6]} r={-Math.PI / 2} auto="idle" />
+    </group>
+  );
+}
+
+function LaneSign({ n, p }: { n: number; p: [number, number, number] }) {
+  const tex = useCanvasTex(128, 128, (g) => {
+    g.fillStyle = "#1d1418"; g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#d4a857"; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = "#f6e7bf"; g.font = `italic 600 64px ${SERIF}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(n), 64, 70);
+  }, [n]);
+  return (
+    <group position={p}>
+      <mesh rotation={[0, Math.PI / 2, 0]}><circleGeometry args={[0.24, 28]} /><meshBasicMaterial map={tex} toneMapped={false} side={THREE.DoubleSide} /></mesh>
+      <mesh rotation={[0, Math.PI / 2, 0]} position={[0, 0, 0]}><torusGeometry args={[0.245, 0.02, 8, 28]} /><meshStandardMaterial color="#c09248" metalness={0.8} roughness={0.3} /></mesh>
+    </group>
+  );
+}
+
+/** Meja promosi bundar di area atrium: tumpukan produk + papan harga. */
+function PromoTable({ p, tone, label }: { p: [number, number, number]; tone: string[]; label: string }) {
+  const tex = useCanvasTex(256, 96, (g) => {
+    g.fillStyle = "#fbf1e2"; g.fillRect(0, 0, 256, 96); g.strokeStyle = "#c09248"; g.lineWidth = 4; g.strokeRect(4, 4, 248, 88);
+    g.fillStyle = "#7a1f3a"; g.font = `italic 600 30px ${SERIF}`; g.textAlign = "center"; g.fillText(label, 128, 44);
+    g.fillStyle = "#6b5a4a"; g.font = `600 18px ${SANS}`; g.fillText("PILIHAN MINGGU INI", 128, 76);
+  }, [label]);
+  return (
+    <group position={p}>
+      <Cy p={[0, 0, 0]} r={1.05} h={0.75} m={LM.walnutDark} />
+      <Cy p={[0, 0.75, 0]} r={1.12} h={0.05} m={LM.marbleW} />
+      {Array.from({ length: 14 }).map((_, i) => { const a = i * 0.9, rr = i < 8 ? 0.75 : 0.38; return <X key={i} p={[Math.cos(a) * rr, 0.8 + (i < 8 ? 0 : 0.22), Math.sin(a) * rr]} s={[0.22, 0.22, 0.22]} m={flowerMat(tone[i % tone.length])} />; })}
+      <X p={[0, 0.8, 0]} s={[0.04, 1.0, 0.04]} m={LM.gold} cast={false} />
+      <mesh position={[0, 2.0, 0]}><planeGeometry args={[0.9, 0.34]} /><meshBasicMaterial map={tex} toneMapped={false} side={THREE.DoubleSide} /></mesh>
+    </group>
+  );
+}
+
+/** Rak roti dengan kanopi bergaris dan keranjang rotan. */
+function BakeryStand({ p, r = 0 }: { p: [number, number, number]; r?: number }) {
+  const awn = useMemo(() => new THREE.MeshStandardMaterial({ map: ctex("awn-mk", 128, 32, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? "#fbf1e2" : "#7a1f3a"; g.fillRect(i * 16, 0, 16, 32); } }), roughness: 0.8, side: THREE.DoubleSide }), []);
+  return (
+    <group position={p} rotation={[0, r, 0]}>
+      <X p={[0, 0, 0]} s={[2.6, 0.9, 1.0]} m={LM.walnut} />
+      {[0, 1].map((t) => <X key={t} p={[0, 0.9 + t * 0.45, -0.15 - t * 0.15]} s={[2.5, 0.04, 0.55]} m={LM.walnutDark} />)}
+      {Array.from({ length: 10 }).map((_, i) => <S key={i} p={[-1.05 + (i % 5) * 0.52, i < 5 ? 1.0 : 1.45, i < 5 ? -0.1 : -0.3]} r={0.14} m={flowerMat(i % 3 ? "#d9a45a" : "#b9783a")} />)}
+      {[-1.25, 1.25].map((x) => <X key={x} p={[x, 0.9, -0.45]} s={[0.05, 1.5, 0.05]} m={LM.gold} cast={false} />)}
+      <mesh position={[0, 2.45, -0.15]} rotation={[-0.45, 0, 0]} material={awn}><planeGeometry args={[2.7, 0.75]} /></mesh>
+    </group>
+  );
+}
+
+/** Pot palem tinggi untuk sudut-sudut. */
+function Palm({ p }: { p: [number, number, number] }) {
+  const leaf = flowerMat("#3f7a4a");
+  return (
+    <group position={p}>
+      <Cy p={[0, 0, 0]} r={0.36} h={0.7} m={LM.brass} r2={0.42} />
+      <Cy p={[0, 0.7, 0]} r={0.06} h={1.5} m={LM.walnut} />
+      {Array.from({ length: 7 }).map((_, i) => <group key={i} position={[0, 2.15, 0]} rotation={[0, (i / 7) * Math.PI * 2, 0]}><mesh material={leaf} position={[0.45, -0.05, 0]} rotation={[0, 0, -0.5]} scale={[0.9, 0.05, 0.22]}><sphereGeometry args={[0.5, 10, 6]} /></mesh></group>)}
     </group>
   );
 }

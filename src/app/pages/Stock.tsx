@@ -1,19 +1,39 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Search, Trash2, PackageMinus, ClipboardCheck, Pencil, ShoppingBasket, AlertTriangle } from "lucide-react";
 import { useWs, act, useMe } from "../../store/ws";
 import type { Ingredient, IngredientCategory, Unit, MoveType } from "../../domain/types";
-import { ingredientState, ING_STATE_LABEL, reservedMap, staffName, type IngState } from "../../domain/logic";
+import { ingredientState, ING_STATE_LABEL, reservedMap, staffName, unitsOf, ingCatsOf, type IngState } from "../../domain/logic";
+import { useCart } from "../parts/shop";
+const ShoppingTab = lazy(() => import("./Shopping"));
 import { canEdit } from "../../domain/roles";
 import { Badge, Button, Empty, Field, Input, LinkButton, Modal, PageHead, Segmented, Select, Card, CardHead } from "../../ui/kit";
 import { ago, cx, money, num, qtyUnit, uid } from "../../lib/format";
 import { toast } from "../../store/toast";
 
-export const ING_CATS: IngredientCategory[] = ["Protein", "Sayur & buah", "Bumbu & rempah", "Bahan pokok", "Minuman", "Kemasan"];
-export const UNITS: Unit[] = ["g", "ml", "butir", "pcs", "lembar", "ikat", "bungkus", "batang"];
 export const STATE_TONE: Record<IngState, "good" | "warn" | "bad"> = { ok: "good", low: "warn", below: "bad", empty: "bad" };
 const MOVE_LABEL: Record<MoveType, string> = { purchase: "Belanja", usage: "Dipakai masak", waste: "Terbuang", adjust: "Hitung ulang" };
 
+/** Persediaan & belanja dalam satu halaman: tab Stok, Belanja, dan Riwayat stok. */
 export default function Stock() {
+  const [sp, setSp] = useSearchParams();
+  const tab = (sp.get("tab") as "stok" | "belanja" | "riwayat") || "stok";
+  const setTab = (t: string) => { const n = new URLSearchParams(sp); if (t === "stok") n.delete("tab"); else n.set("tab", t); setSp(n, { replace: true }); };
+  const ws = useWs((s) => s.ws)!;
+  const cartN = useCart((s) => Object.values(s.lines).reduce((a, b) => a + b, 0));
+  const warn = ws.ingredients.filter((i) => ingredientState(i) !== "ok").length;
+  return (
+    <div>
+      <PageHead eyebrow="Usaha" title="Persediaan & belanja" desc="Stok berkurang sendiri saat koki mulai memasak. Belanja dari sini atau dari supermarket 3D; stok & pengeluaran tercatat otomatis." />
+      <div className="mb-5"><Segmented label="Bagian persediaan" value={tab} onChange={setTab} options={[{ value: "stok", label: "Stok bahan", count: warn || undefined }, { value: "belanja", label: "Belanja", count: cartN || undefined }, { value: "riwayat", label: "Riwayat stok" }]} /></div>
+      {tab === "belanja" ? <Suspense fallback={null}><ShoppingTab /></Suspense>
+        : tab === "riwayat" ? <Card><CardHead title="Riwayat keluar-masuk stok" desc="Belanja, pemakaian masak, bahan terbuang, dan hitung ulang." /><MoveList /></Card>
+        : <StockTab onShop={() => setTab("belanja")} />}
+    </div>
+  );
+}
+
+function StockTab({ onShop }: { onShop: () => void }) {
   const ws = useWs((s) => s.ws)!;
   const me = useMe()!;
   const edit = canEdit(me.role, "persediaan");
@@ -39,11 +59,10 @@ export default function Stock() {
 
   return (
     <div>
-      <PageHead eyebrow="Usaha" title="Persediaan bahan" desc="Stok berkurang sendiri saat koki mulai memasak. Atur batas aman supaya kamu diingatkan sebelum bahan habis."
-        actions={<>
-          {warn > 0 && <LinkButton to="/app/belanja" variant="brass" icon={<ShoppingBasket size={17} />}>Belanja {warn} bahan</LinkButton>}
-          {edit && <Button variant="secondary" icon={<Plus size={17} />} onClick={() => setDraft({ isNew: true, item: { id: uid("i"), name: "", unit: "g", category: "Bahan pokok", stock: 0, safeMin: 0, costPerUnit: 0, pack: { size: 1000, label: "1 kg", price: 0 } } })}>Bahan baru</Button>}
-        </>} />
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-2 md:relative md:-mt-[65px] md:mb-6 md:ml-auto md:w-fit">
+        {warn > 0 && <Button variant="brass" icon={<ShoppingBasket size={17} />} onClick={onShop}>Belanja {warn} bahan</Button>}
+        {canEdit(me.role, "menu") && <Button variant="secondary" icon={<Plus size={17} />} onClick={() => setDraft({ isNew: true, item: { id: uid("i"), name: "", unit: "g", category: "Bahan pokok", stock: 0, safeMin: 0, costPerUnit: 0, pack: { size: 1000, label: "1 kg", price: 0 } } })}>Bahan baru</Button>}
+      </div>
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <SumTile label="Aman" value={counts.ok} tone="good" active={f === "ok"} onClick={() => setF(f === "ok" ? "all" : "ok")} sub="Di atas batas aman" />
         <SumTile label="Menipis" value={counts.low} tone="warn" active={f === "low"} onClick={() => setF(f === "low" ? "all" : "low")} sub="Mendekati batas aman" />
@@ -53,7 +72,7 @@ export default function Stock() {
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <Segmented label="Saring stok" value={f === "all" || f === "warn" ? f : "all"} onChange={(v) => setF(v as any)} options={[{ value: "all", label: "Semua", count: ws.ingredients.length }, { value: "warn", label: "Perlu perhatian", count: warn }]} />
-          <Select aria-label="Kategori bahan" value={cat} onChange={(e) => setCat(e.target.value as any)} className="h-[46px] w-auto min-w-[160px]"><option value="all">Semua kategori</option>{ING_CATS.map((c) => <option key={c}>{c}</option>)}</Select>
+          <Select aria-label="Kategori bahan" value={cat} onChange={(e) => setCat(e.target.value as any)} className="h-[46px] w-auto min-w-[160px]"><option value="all">Semua kategori</option>{ingCatsOf(ws).map((c) => <option key={c}>{c}</option>)}</Select>
         </div>
         <div className="flex items-center gap-3">
           <p className="hidden text-[0.8125rem] text-ink-3 xl:block">Nilai stok ± <b className="text-ink num">{money(value)}</b></p>
@@ -206,8 +225,10 @@ function IngEditor({ item, isNew, onClose }: { item: Ingredient; isNew: boolean;
         <span className="flex-1" /><Button variant="ghost" onClick={onClose}>Batal</Button><Button onClick={save}>Simpan</Button></div>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nama bahan" required error={err.name} className="sm:col-span-2"><Input value={g.name} onChange={(e) => set({ name: e.target.value })} maxLength={40} placeholder="Contoh: Daging sapi" invalid={!!err.name} /></Field>
-        <Field label="Kategori"><Select value={g.category} onChange={(e) => set({ category: e.target.value as any })}>{ING_CATS.map((c) => <option key={c}>{c}</option>)}</Select></Field>
-        <Field label="Satuan" hint={!isNew ? "Satuan tidak bisa diubah setelah dipakai." : "Satuan terkecil yang dipakai di resep."}><Select value={g.unit} disabled={!isNew} onChange={(e) => set({ unit: e.target.value as Unit })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</Select></Field>
+        <ListSelect label="Kategori" list="ingCategories" value={g.category} options={ingCatsOf(ws)} onChange={(v) => set({ category: v })} max={24} addLabel="Kategori baru…"
+          hint="Kategori di luar bawaan tampil di rak “Lainnya” di supermarket 3D." />
+        <ListSelect label="Satuan" list="units" value={g.unit} options={unitsOf(ws)} onChange={(v) => set({ unit: v })} max={12} addLabel="Satuan baru…"
+          hint={!isNew && g.unit !== item.unit ? `Angka stok, batas aman, & resep tidak dikonversi otomatis dari “${item.unit}”. Periksa kembali.` : "Satuan terkecil yang dipakai di resep."} />
         {isNew && <Field label="Stok awal" error={err.stock}><Input type="number" min={0} value={g.stock} suffix={g.unit} onChange={(e) => set({ stock: Number(e.target.value) })} /></Field>}
         <Field label="Batas aman" required error={err.safeMin} hint="Di bawah angka ini, pemilik dan koki diberi peringatan."><Input type="number" min={0} value={g.safeMin} suffix={g.unit} onChange={(e) => set({ safeMin: Number(e.target.value) })} invalid={!!err.safeMin} /></Field>
         <fieldset className="grid gap-3 rounded-lg border border-line bg-paper p-4 sm:col-span-2 sm:grid-cols-3">
@@ -222,13 +243,43 @@ function IngEditor({ item, isNew, onClose }: { item: Ingredient; isNew: boolean;
   );
 }
 
+/** Pilihan dari daftar bersama (satuan / kategori) + opsi menambah item baru yang berlaku di semua bahan. */
+function ListSelect({ label, list, value, options, onChange, max, addLabel, hint }: { label: string; list: "units" | "ingCategories"; value: string; options: string[]; onChange: (v: string) => void; max: number; addLabel: string; hint?: string }) {
+  const [adding, setAdding] = useState(false);
+  const [v, setV] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const save = () => {
+    const t = v.trim();
+    if (!t) return setErr("Isi namanya dulu.");
+    if (options.some((o) => o.toLowerCase() === t.toLowerCase())) { onChange(options.find((o) => o.toLowerCase() === t.toLowerCase())!); setAdding(false); setV(""); return; }
+    const r = act({ type: "list/add", list, value: t } as any);
+    if (r.ok) { onChange(t); setAdding(false); setV(""); toast({ tone: "good", title: `${label} “${t}” ditambahkan`, body: "Bisa dipakai di semua bahan." }); }
+  };
+  return (
+    <Field label={label} hint={adding ? `Maksimal ${max} karakter. Berlaku untuk semua bahan.` : hint} error={err}>
+      {adding ? (
+        <div className="flex gap-2">
+          <Input autoFocus value={v} maxLength={max} onChange={(e) => { setV(e.target.value); setErr(null); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } if (e.key === "Escape") { e.stopPropagation(); setAdding(false); } }} placeholder={list === "units" ? "Contoh: toples" : "Contoh: Kue & roti"} invalid={!!err} />
+          <Button onClick={save}>Tambah</Button><Button variant="ghost" onClick={() => setAdding(false)}>Batal</Button>
+        </div>
+      ) : (
+        <Select value={value} onChange={(e) => { if (e.target.value === "__add") { setAdding(true); return; } onChange(e.target.value); }}>
+          {!options.includes(value) && value && <option value={value}>{value}</option>}
+          {options.map((o) => <option key={o} value={o}>{o}</option>)}
+          <option value="__add">＋ {addLabel}</option>
+        </Select>
+      )}
+    </Field>
+  );
+}
+
 export function LowStockBanner() {
   const ws = useWs((s) => s.ws)!;
   const bad = ws.ingredients.filter((i) => ingredientState(i) !== "ok");
   if (!bad.length) return null;
   return (
     <Card className="border-warn/40 bg-warn-soft">
-      <CardHead icon={<AlertTriangle size={18} className="text-warn" />} title={`${bad.length} bahan perlu dibeli`} desc={bad.slice(0, 4).map((i) => `${i.name} (${qtyUnit(i.stock, i.unit)})`).join(", ") + (bad.length > 4 ? "…" : "")} right={<LinkButton size="sm" to="/app/belanja" variant="brass">Belanja</LinkButton>} />
+      <CardHead icon={<AlertTriangle size={18} className="text-warn" />} title={`${bad.length} bahan perlu dibeli`} desc={bad.slice(0, 4).map((i) => `${i.name} (${qtyUnit(i.stock, i.unit)})`).join(", ") + (bad.length > 4 ? "…" : "")} right={<LinkButton size="sm" to="/app/persediaan?tab=belanja" variant="brass">Belanja</LinkButton>} />
     </Card>
   );
 }

@@ -6,6 +6,8 @@ export type AiTask = "restock" | "daily" | "menu-desc" | "site-copy" | "guest-as
 export interface RestockInput {
   items: { id: string; name: string; unit: string; stock: number; safeMin: number; used7d: number; packSize: number; packLabel: string; packPrice: number }[];
   days: number; // ingin aman untuk berapa hari
+  /** kondisi keuangan 7 hari: pemasukan, pengeluaran, laba bersih, dan saldo kas berjalan bulan ini */
+  money?: { in7: number; out7: number; net7: number; cashMonth: number };
 }
 export interface RestockOutput { picks: { id: string; packs: number; reason: string }[]; note: string }
 
@@ -34,13 +36,19 @@ const rp = (n: number) => "Rp " + Math.round(n).toLocaleString("id-ID");
 
 export function localRestock(i: RestockInput): RestockOutput {
   const picks: RestockOutput["picks"] = [];
+  const m = i.money;
+  // anggaran belanja: bila 7 hari terakhir rugi, belanja dibatasi ke bahan yang benar-benar kritis
+  const tight = !!m && m.net7 < 0;
+  const budget = m ? Math.max(0, Math.round((m.in7 > 0 ? m.in7 * 0.4 : 0) + Math.max(0, m.net7) * 0.5)) : Infinity;
   for (const it of i.items) {
     const perDay = it.used7d / 7;
-    const target = Math.max(it.safeMin * 1.6, perDay * i.days + it.safeMin);
+    const critical = it.stock < it.safeMin;
+    if (tight && !critical) continue;
+    const target = tight ? it.safeMin * 1.2 + perDay * Math.min(2, i.days) : Math.max(it.safeMin * 1.6, perDay * i.days + it.safeMin);
     const gap = target - it.stock;
     if (gap <= 0) continue;
     const packs = Math.max(1, Math.ceil(gap / it.packSize));
-    const reason = it.stock < it.safeMin
+    const reason = critical
       ? `Stok di bawah batas aman (${Math.round(it.stock)} dari ${it.safeMin} ${it.unit}).`
       : perDay > 0 ? `Terpakai ±${Math.round(perDay)} ${it.unit}/hari; cukup untuk ${i.days} hari.` : "Menjaga stok di atas batas aman.";
     picks.push({ id: it.id, packs: Math.min(packs, 20), reason });
@@ -49,7 +57,19 @@ export function localRestock(i: RestockInput): RestockOutput {
     const A = i.items.find((x) => x.id === a.id)!, B = i.items.find((x) => x.id === b.id)!;
     return A.stock / Math.max(1, A.safeMin) - B.stock / Math.max(1, B.safeMin);
   });
-  return { picks, note: picks.length ? `Dihitung dari pemakaian 7 hari terakhir agar aman ${i.days} hari ke depan.` : "Semua bahan masih aman untuk beberapa hari ke depan." };
+  // potong sesuai anggaran (bahan paling kritis didahulukan)
+  let spent = 0; const kept: typeof picks = [];
+  for (const p of picks) {
+    const it = i.items.find((x) => x.id === p.id)!;
+    const cost = p.packs * it.packPrice;
+    if (kept.length && spent + cost > budget) { const n = Math.floor((budget - spent) / Math.max(1, it.packPrice)); if (n >= 1) { kept.push({ ...p, packs: n, reason: p.reason + " Dikurangi agar sesuai kas." }); spent += n * it.packPrice; } continue; }
+    kept.push(p); spent += cost;
+  }
+  const fin = m ? ` Laba 7 hari ${m.net7 >= 0 ? "+" : "−"}${rp(Math.abs(m.net7))}; total saran ${rp(spent)}${Number.isFinite(budget) ? ` dari anggaran ±${rp(budget)}` : ""}.` : "";
+  const note = !kept.length ? "Semua bahan masih aman untuk beberapa hari ke depan." + fin
+    : tight ? `Usaha sedang rugi 7 hari terakhir, jadi hanya bahan kritis yang disarankan, secukupnya.${fin}`
+    : `Dihitung dari pemakaian 7 hari terakhir agar aman ${i.days} hari ke depan.${fin}`;
+  return { picks: kept, note };
 }
 
 export function localDaily(d: DailyInput): DailyOutput {

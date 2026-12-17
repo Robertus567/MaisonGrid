@@ -87,6 +87,10 @@ const ING: [string, string, Ingredient["unit"], Ingredient["category"], number, 
   ["kopi", "Kopi robusta Temanggung", "g", "Minuman", 720, 300, 150, 250, "250 g", 37500],
   ["skm", "Susu kental manis cokelat", "ml", "Minuman", 1300, 400, 32, 370, "Kaleng 370 g", 12000],
   ["es", "Es batu kristal", "g", "Minuman", 14000, 5000, 2, 5000, "Kantong 5 kg", 10000],
+  // kategori kustom → rak "Lainnya" di supermarket 3D
+  ["sabun", "Sabun cuci piring", "ml", "Kebersihan", 1600, 800, 20, 800, "Pouch 800 ml", 16000],
+  ["tisu", "Tisu makan", "bungkus", "Kebersihan", 6, 4, 9000, 6, "1 bal (6 pak)", 54000],
+  ["lap", "Lap microfiber", "pcs", "Kebersihan", 3, 6, 8000, 6, "6 lembar", 48000],
 ];
 
 export function seedIngredients(): Ingredient[] {
@@ -358,7 +362,7 @@ export function seedDemo(id: string, now = Date.now()): WorkspaceState {
   const s: WorkspaceState = {
     demo: true,
     v: 1, id, createdAt: now,
-    settings: defaultSettings(),
+    settings: { ...defaultSettings(), ingCategories: ["Kebersihan"] },
     staff, floors, tables: tables.map((t) => (t.id === "t-A4" ? { ...t, needsCleaning: true } : t)),
     ingredients, menu, bills, orders, moves: [], purchases, finance: finance.sort((a, b) => b.at - a.at),
     notices: [], site: defaultSite(DEMO_NAME),

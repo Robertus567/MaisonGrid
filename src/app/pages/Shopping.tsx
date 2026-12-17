@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plane, Search, Sparkles, Plus, Receipt as ReceiptIcon } from "lucide-react";
+import { Plane, Search, Sparkles, Plus, Receipt as ReceiptIcon, ShoppingCart, ChevronRight } from "lucide-react";
 import { useWs } from "../../store/ws";
 import { ingredientState } from "../../domain/logic";
-import { Badge, Button, Card, CardHead, Field, Input, PageHead, Segmented, Select } from "../../ui/kit";
+import { Badge, Button, Card, CardHead, Field, Input, Modal, Segmented, Select } from "../../ui/kit";
 import { cx, dateShort, money, qtyUnit, time } from "../../lib/format";
-import { CartPanel, useCart, useRestockAi, stockBadge } from "../parts/shop";
-import { ING_CATS } from "./Stock";
+import { CartPanel, useCart, useRestockAi, stockBadge, cartTotal } from "../parts/shop";
+import { ingCatsOf } from "../../domain/logic";
 import { staffName } from "../../domain/logic";
 
 export default function Shopping() {
@@ -23,12 +23,24 @@ export default function Shopping() {
     .filter((i) => (cat === "all" || i.category === cat) && (!q || i.name.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => (ingredientState(a) === "ok" ? 1 : 0) - (ingredientState(b) === "ok" ? 1 : 0) || a.name.localeCompare(b.name)), [ws.ingredients, q, cat]);
   const count = Object.values(lines).reduce((a, b) => a + b, 0);
+  const [cartOpen, setCartOpen] = useState(false);
+  const cart = (
+    <>
+      <div className="mb-4 grid gap-3">
+        <Segmented size="sm" label="Tempat belanja" value={via} onChange={(v) => { setVia(v); setSupplier(v === "supermarket" ? "Grand Pangan Market" : "Pasar Johar"); }} options={[{ value: "supermarket", label: "Supermarket" }, { value: "manual", label: "Pasar / pemasok" }]} />
+        {via === "manual" && <Field label="Nama pasar atau pemasok"><Input value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={40} /></Field>}
+      </div>
+      <CartPanel ws={ws} supplier={via === "supermarket" ? "Grand Pangan Market" : supplier || "Pemasok"} via={via} onDone={() => setCartOpen(false)} />
+    </>
+  );
 
   return (
-    <div>
-      <PageHead eyebrow="Usaha" title="Belanja bahan" desc="Isi keranjang, bayar, dan stok langsung bertambah. Pengeluarannya tercatat otomatis di Keuangan."
-        actions={<Link to="/app?ke=supermarket" className="inline-flex h-11 items-center gap-2 rounded-md bg-forest px-4 font-semibold text-white hover:bg-forest-2"><Plane size={17} />Terbang ke supermarket 3D</Link>} />
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="@container">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-xl text-[0.9rem] text-ink-2">Isi keranjang, bayar, dan stok langsung bertambah. Pengeluaran tercatat otomatis di Keuangan.</p>
+        <Link to="/app?ke=supermarket" className="inline-flex h-11 items-center gap-2 rounded-full bg-forest px-5 font-semibold text-white hover:bg-forest-2"><Plane size={17} />Terbang ke supermarket 3D</Link>
+      </div>
+      <div className="grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="grid content-start gap-5">
           <Card className="bg-forest-ink text-white">
             <div className="flex flex-col gap-4 md:flex-row md:items-center">
@@ -47,7 +59,7 @@ export default function Shopping() {
           <Card pad={false}>
             <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center">
               <h2 className="flex-1 font-sans text-[1rem] font-semibold tracking-normal">Daftar bahan</h2>
-              <Select aria-label="Kategori" value={cat} onChange={(e) => setCat(e.target.value)} className="sm:w-44"><option value="all">Semua kategori</option>{ING_CATS.map((c) => <option key={c}>{c}</option>)}</Select>
+              <Select aria-label="Kategori" value={cat} onChange={(e) => setCat(e.target.value)} className="sm:w-44"><option value="all">Semua kategori</option>{ingCatsOf(ws).map((c) => <option key={c}>{c}</option>)}</Select>
               <label className="relative block sm:w-56"><span className="sr-only">Cari bahan</span><Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari…" className="h-10 w-full rounded-md border border-line-2 bg-card pr-3 pl-9 text-[0.9rem]" /></label>
             </div>
             <ul className="divide-y divide-line">
@@ -65,17 +77,22 @@ export default function Shopping() {
           </Card>
           <PurchaseHistory />
         </div>
-        <div className="xl:sticky xl:top-20 xl:self-start">
+        {/* keranjang: kolom lengket di layar lebar; di layar sempit jadi bilah melayang di bawah */}
+        <div className="hidden @4xl:sticky @4xl:top-2 @4xl:block @4xl:self-start">
           <Card>
-            <CardHead title={`Keranjang${count ? ` · ${count} kemasan` : ""}`} desc="Dibayar dari kas rumah makan." />
-            <div className="mb-4 grid gap-3">
-              <Segmented size="sm" label="Tempat belanja" value={via} onChange={(v) => { setVia(v); setSupplier(v === "supermarket" ? "Grand Pangan Market" : "Pasar Johar"); }} options={[{ value: "supermarket", label: "Supermarket" }, { value: "manual", label: "Pasar / pemasok" }]} />
-              {via === "manual" && <Field label="Nama pasar atau pemasok"><Input value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={40} /></Field>}
-            </div>
-            <CartPanel ws={ws} supplier={via === "supermarket" ? "Grand Pangan Market" : supplier || "Pemasok"} via={via} />
+            <CardHead icon={<ShoppingCart size={18} />} title={`Keranjang${count ? ` · ${count} kemasan` : ""}`} desc="Dibayar dari kas rumah makan." />
+            {cart}
           </Card>
         </div>
       </div>
+      {count > 0 && (
+        <button type="button" onClick={() => setCartOpen(true)} className="sticky bottom-3 z-20 mt-4 flex w-full items-center gap-3 rounded-2xl bg-[linear-gradient(135deg,#4a0f24,#7a1f3a)] px-4 py-3 text-left text-white shadow-[0_18px_40px_-16px_rgba(74,15,36,.8)] @4xl:hidden">
+          <span className="grid size-10 place-items-center rounded-xl bg-white/15"><ShoppingCart size={19} /></span>
+          <span className="min-w-0 flex-1"><span className="block font-semibold">Keranjang · {count} kemasan</span><span className="text-[0.8125rem] text-white/75 num">{money(cartTotal(ws, lines))}</span></span>
+          <span className="inline-flex items-center gap-1 font-semibold">Bayar<ChevronRight size={16} /></span>
+        </button>
+      )}
+      <Modal open={cartOpen} onClose={() => setCartOpen(false)} title={`Keranjang · ${count} kemasan`} desc="Dibayar dari kas rumah makan." side>{cart}</Modal>
     </div>
   );
 }

@@ -90,7 +90,7 @@ export default function Room({ panel = false }: { panel?: boolean }) {
   useEffect(() => {
     if (params.get("ke") === "supermarket" && gl) { params.delete("ke"); setParams(params, { replace: true }); go("market"); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [params.get("ke")]);
 
   /* transisi layar putih → terbang → layar putih → tiba */
   const timers = useRef<number[]>([]);

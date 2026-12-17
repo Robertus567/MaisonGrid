@@ -13,10 +13,10 @@ const S = {
 /* Prompt pendek + skema JSON: jawaban singkat, langsung bisa dipakai antarmuka. */
 const TASKS: Record<AiTask, { system: string; schema: unknown; max: number; temp: number; prompt: (i: any) => string }> = {
   restock: {
-    system: "Kamu asisten belanja dapur rumah makan Indonesia. Pilih bahan yang perlu dibeli dan jumlah kemasannya. Gunakan hanya id yang diberikan. Alasan maksimal 12 kata, bahasa Indonesia sehari-hari.",
+    system: "Kamu asisten belanja dapur rumah makan Indonesia. Pilih bahan yang perlu dibeli dan jumlah kemasannya. Pertimbangkan keuangan: bila laba 7 hari negatif, beli hanya bahan kritis secukupnya; total belanja jangan melebihi anggaran. Gunakan hanya id yang diberikan. Alasan maksimal 12 kata. Catatan (note) 1-2 kalimat menyebut kondisi keuangan & total belanja. Bahasa Indonesia sehari-hari.",
     schema: S.obj({ picks: S.arr(S.obj({ id: S.str(), packs: S.int(), reason: S.str() })), note: S.str() }),
     max: 600, temp: 0.2,
-    prompt: (i) => `Target aman ${i.days} hari. Data: id|nama|stok|batas aman|terpakai 7 hari|isi kemasan|harga kemasan\n` +
+    prompt: (i) => (i.money ? `Keuangan 7 hari: masuk ${i.money.in7}, keluar ${i.money.out7}, laba ${i.money.net7}; saldo bulan ini ${i.money.cashMonth}. Anggaran belanja maks ${Math.max(0, Math.round((i.money.in7 > 0 ? i.money.in7 * 0.4 : 0) + Math.max(0, i.money.net7) * 0.5))}.\n` : "") + `Target aman ${i.days} hari. Data: id|nama|stok|batas aman|terpakai 7 hari|isi kemasan|harga kemasan\n` +
       i.items.map((x: any) => `${x.id}|${x.name}|${x.stock} ${x.unit}|${x.safeMin}|${x.used7d}|${x.packSize} (${x.packLabel})|${x.packPrice}`).join("\n"),
   },
   daily: {

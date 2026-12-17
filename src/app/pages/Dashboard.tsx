@@ -95,7 +95,7 @@ export default function Dashboard() {
             <CardHead icon={<AlertTriangle size={18} className="text-warn" />} title="Perlu ditangani" />
             <ul className="grid gap-2">
               {late.slice(0, 3).map((t) => <Alert key={t.item.id} icon={<Clock size={16} />} tone="bad" to="/app/dapur" title={`${t.item.qty}× ${t.item.name} terlambat`} body={`${t.place} · sudah ${Math.round((now - (t.item.at.cooking || t.item.at.queued)) / 60000)} menit`} />)}
-              {soldOut.slice(0, 4).map((m) => <Alert key={m.id} icon={<PackageX size={16} />} tone="bad" to="/app/belanja" title={`${m.name} habis`} body={avail[m.id]?.limiting ? `Kurang ${avail[m.id].limiting!.ingredient.name}. Tamu tidak bisa memesan.` : "Tamu tidak bisa memesan menu ini."} />)}
+              {soldOut.slice(0, 4).map((m) => <Alert key={m.id} icon={<PackageX size={16} />} tone="bad" to="/app/persediaan?tab=belanja" title={`${m.name} habis`} body={avail[m.id]?.limiting ? `Kurang ${avail[m.id].limiting!.ingredient.name}. Tamu tidak bisa memesan.` : "Tamu tidak bisa memesan menu ini."} />)}
               {low.slice(0, 5).map((i) => <Alert key={i.id} icon={<AlertTriangle size={16} />} tone={ingredientState(i) === "low" ? "warn" : "bad"} to="/app/persediaan" title={`${i.name}: sisa ${qtyUnit(i.stock, i.unit)}`} body={`Batas aman ${qtyUnit(i.safeMin, i.unit)}`} />)}
               {ws.tables.filter((t) => t.needsCleaning).slice(0, 3).map((t) => <Alert key={t.id} icon={<Armchair size={16} />} tone="warn" to="/app/meja" title={`Meja ${t.code} belum dibersihkan`} body="Tamu baru belum bisa duduk di sini." />)}
               {!late.length && !soldOut.length && !low.length && <li className="rounded-md bg-ok-soft px-4 py-6 text-center text-ok">Semua berjalan lancar. Tidak ada yang mendesak.</li>}
@@ -104,7 +104,7 @@ export default function Dashboard() {
           <Card>
             <CardHead title="Jalan pintas" />
             <div className="grid gap-1">
-              {[["/app/belanja", "Belanja bahan yang menipis"], ["/app/menu", "Ubah harga atau resep menu"], ["/app/website", "Perbarui website rumah makan"], ["/app/pengaturan", "Tambah lantai atau meja"]].map(([to, l]) => (
+              {[["/app/persediaan?tab=belanja", "Belanja bahan yang menipis"], ["/app/menu", "Ubah harga atau resep menu"], ["/app/website", "Perbarui website rumah makan"], ["/app/pengaturan", "Tambah lantai atau meja"]].map(([to, l]) => (
                 <Link key={to} to={to} className="group flex items-center justify-between rounded-md px-3 py-2.5 hover:bg-paper"><span>{l}</span><ArrowRight size={16} className="text-ink-3 transition-transform group-hover:translate-x-0.5" /></Link>
               ))}
             </div>

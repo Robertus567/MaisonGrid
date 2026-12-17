@@ -4,7 +4,7 @@ import type { WorkspaceState } from "../domain/types";
 import { ingredientState } from "../domain/logic";
 import { CartPanel, useCart, useRestockAi } from "../app/parts/shop";
 import { cx, money, qtyUnit } from "../lib/format";
-import { marketLayout, type MarketFocus } from "./MarketInside";
+import { aisleOf, marketLayout, type MarketFocus } from "./MarketInside";
 
 /** Panel belanja di dalam supermarket 3D. Lorong & produk menggerakkan kamera; bayar = stok bertambah + pengeluaran tercatat. */
 export function MarketHud({ ws, onBack, canBuy, focus, onFocus }: { ws: WorkspaceState; onBack: () => void; canBuy: boolean; focus: MarketFocus; onFocus: (f: MarketFocus) => void }) {
@@ -20,24 +20,24 @@ export function MarketHud({ ws, onBack, canBuy, focus, onFocus }: { ws: Workspac
   return (
     <>
       {/* lorong: kamera berpindah antar rak & lantai */}
-      <nav aria-label="Lorong supermarket" className="absolute top-20 left-4 z-20 flex max-w-[calc(100%-32px)] gap-1.5 overflow-x-auto rounded-full border border-[#d4a857]/40 bg-[linear-gradient(135deg,#2a1320f0,#160b11f0)] p-1.5 shadow-xl backdrop-blur no-scrollbar md:max-w-[calc(100%-440px)]">
+      <nav aria-label="Lorong supermarket" className="absolute top-20 left-4 z-20 flex max-w-[calc(100%-32px)] gap-1 overflow-x-auto rounded-full border border-[#d4a857]/40 bg-[linear-gradient(135deg,#2a1320f0,#160b11f0)] p-1 shadow-xl backdrop-blur no-scrollbar md:max-w-[calc(100%-376px)] md:flex-wrap md:overflow-visible md:rounded-[22px]">
         <Chip on={!focus} onClick={() => onFocus(null)}><Store size={14} />Pintu masuk</Chip>
-        {lay.cats.map((c) => <Chip key={c.cat} on={focus?.kind === "aisle" && focus.cat === c.cat || (focus?.kind === "product" && ws.ingredients.find((i) => i.id === focus.id)?.category === c.cat)} onClick={() => onFocus({ kind: "aisle", cat: c.cat })}>{c.cat}<span className="text-[0.66rem] opacity-60">Lt {c.y ? 2 : 1}</span></Chip>)}
+        {lay.cats.map((c) => <Chip key={c.cat} on={focus?.kind === "aisle" && focus.cat === c.cat || (focus?.kind === "product" && aisleOf(ws.ingredients.find((i) => i.id === focus.id)?.category || "") === c.cat)} onClick={() => onFocus({ kind: "aisle", cat: c.cat })}>{c.cat}<span className="text-[0.66rem] opacity-60">Lt {c.y ? 2 : 1}</span></Chip>)}
         <Chip on={atCashier} onClick={() => onFocus({ kind: "cashier" })}><ScanLine size={14} />Kasir</Chip>
       </nav>
 
-      <aside aria-label="Belanja di Grand Pangan Market" className="pointer-events-auto absolute inset-x-2 bottom-2 z-20 flex max-h-[58%] flex-col overflow-hidden rounded-3xl border border-[#ead9c4] bg-[#fffaf3]/96 text-ink shadow-[0_30px_80px_-30px_rgba(34,17,26,.7)] backdrop-blur-xl md:inset-x-auto md:top-20 md:right-4 md:bottom-4 md:max-h-none md:w-[400px] anim-rise">
-        <div className="relative overflow-hidden bg-[linear-gradient(135deg,#4a0f24,#7a1f3a_60%,#a6354f)] px-5 py-4 text-[#fbf1e2]">
+      <aside aria-label="Belanja di Grand Pangan Market" className="pointer-events-auto absolute inset-x-2 bottom-2 z-20 flex max-h-[58%] flex-col overflow-hidden rounded-3xl border border-[#ead9c4] bg-[#fffaf3]/96 text-ink shadow-[0_30px_80px_-30px_rgba(34,17,26,.7)] backdrop-blur-xl md:inset-x-auto md:top-20 md:right-4 md:bottom-4 md:max-h-none md:w-[336px] anim-rise">
+        <div className="relative overflow-hidden bg-[linear-gradient(135deg,#4a0f24,#7a1f3a_60%,#a6354f)] px-4 py-3.5 text-[#fbf1e2]">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-[0.68rem] font-semibold tracking-[0.22em] text-[#f6e7bf] uppercase">Grand Pangan Market</p>
-              <p className="mt-0.5 font-display text-[1.35rem] leading-tight italic">Belanja bahan {ws.settings.name}</p>
+              <p className="mt-0.5 font-display text-[1.2rem] leading-tight italic">Belanja bahan {ws.settings.name}</p>
             </div>
             <button type="button" onClick={() => setOpen(!open)} className="grid size-9 place-items-center rounded-full hover:bg-white/15 md:hidden" aria-label={open ? "Kecilkan panel" : "Buka panel"}>{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</button>
           </div>
           <p className="mt-2 flex items-center gap-2 text-[0.8125rem] text-[#fbf1e2]/80"><ShoppingCart size={14} />{count} kemasan · <b className="text-[#f6e7bf]">{money(total)}</b></p>
         </div>
-        <div className={cx("min-h-0 flex-1 overflow-y-auto px-5 py-4 scroll-thin", !open && "hidden md:block")}>
+        <div className={cx("min-h-0 flex-1 overflow-y-auto px-4 py-3.5 scroll-thin", !open && "hidden md:block")}>
           {!canBuy && <p className="mb-3 rounded-2xl bg-paper-2 px-3 py-2 text-[0.8125rem] text-ink-2">Kamu bisa melihat-lihat. Pembayaran belanja dilakukan pemilik atau wakil pemilik.</p>}
           {atCashier ? (
             <>
@@ -57,8 +57,8 @@ export function MarketHud({ ws, onBack, canBuy, focus, onFocus }: { ws: Workspac
                   <ul className="grid gap-1.5">
                     {need.map((i) => (
                       <li key={i.id} className="flex items-center gap-2 rounded-2xl border border-line bg-card px-3 py-2 text-[0.8125rem]">
-                        <button type="button" onClick={() => onFocus({ kind: "product", id: i.id })} className="min-w-0 flex-1 truncate text-left hover:text-forest">{i.name} <span className="text-ink-3">· sisa {qtyUnit(i.stock, i.unit)}</span></button>
-                        <button type="button" onClick={() => { add(i.id); onFocus({ kind: "product", id: i.id }); }} className="shrink-0 rounded-full border border-line-2 px-2.5 py-1 font-semibold hover:border-forest hover:text-forest">+ {i.pack.label}</button>
+                        <button type="button" onClick={() => onFocus({ kind: "product", id: i.id })} className="min-w-0 flex-1 text-left hover:text-forest"><span className="block truncate font-medium">{i.name}</span><span className="block truncate text-[0.72rem] text-ink-3">sisa {qtyUnit(i.stock, i.unit)}</span></button>
+                        <button type="button" onClick={() => { add(i.id); onFocus({ kind: "product", id: i.id }); }} className="max-w-[45%] shrink-0 truncate rounded-full border border-line-2 px-2.5 py-1 text-[0.75rem] font-semibold hover:border-forest hover:text-forest" title={i.pack.label}>+ {i.pack.label}</button>
                       </li>
                     ))}
                   </ul>
@@ -78,5 +78,5 @@ export function MarketHud({ ws, onBack, canBuy, focus, onFocus }: { ws: Workspac
 }
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" onClick={onClick} aria-pressed={on} className={cx("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-semibold whitespace-nowrap transition-all", on ? "bg-[linear-gradient(135deg,#f6e7bf,#c09248)] text-[#2a180c]" : "text-[#fbf1e2]/80 hover:bg-white/10 hover:text-white")}>{children}</button>;
+  return <button type="button" onClick={onClick} aria-pressed={on} className={cx("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[0.78rem] font-semibold whitespace-nowrap transition-all", on ? "bg-[linear-gradient(135deg,#f6e7bf,#c09248)] text-[#2a180c]" : "text-[#fbf1e2]/80 hover:bg-white/10 hover:text-white")}>{children}</button>;
 }
