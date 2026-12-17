@@ -211,7 +211,7 @@ export function Shell() {
             {!sideOpen && <button type="button" onClick={() => side.set(true)} title="Tampilkan menu (Ctrl+\)" aria-label="Tampilkan menu samping" className="pointer-events-auto hidden size-11 place-items-center rounded-2xl border border-[#ead9c4] bg-[#fffaf3]/95 shadow-[0_8px_20px_-12px_rgba(74,15,36,.5)] backdrop-blur transition-transform hover:scale-105 lg:grid"><LogoMark size={28} /></button>}
             <Link to="/app" className="lg:hidden" aria-label="Ke ruang rumah makan"><LogoMark size={30} /></Link>
             <div className="min-w-0 flex-1">
-              {!immersive && <p className="truncate text-[0.95rem] font-semibold lg:hidden">{current?.label || "MaisonGrid"}</p>}
+              {!immersive && <p className="hidden truncate text-[0.95rem] font-semibold min-[420px]:block lg:hidden">{current?.label || "MaisonGrid"}</p>}
               {!immersive && <p className="hidden truncate text-[0.8125rem] text-ink-3 lg:block">{current?.hint}</p>}
             </div>
             <div className={cx("pointer-events-auto flex items-center gap-1 rounded-full p-1", immersive ? "border border-[#ead9c4] bg-[#fffaf3]/92 shadow-[0_10px_30px_-16px_rgba(74,15,36,.6)] backdrop-blur-xl" : "")}>

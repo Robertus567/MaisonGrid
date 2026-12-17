@@ -21,7 +21,7 @@ export default function Team() {
     <div>
       <PageHead eyebrow="Lainnya" title="Tim" desc="Setiap orang memilih namanya sendiri di perangkat yang dipakai. Peran menentukan bagian yang tampil, supaya layar tidak penuh hal yang tidak perlu."
         actions={edit && <Button icon={<Plus size={17} />} onClick={() => setDraft({ id: uid("s"), name: "", role: "waiter", active: true, since: Date.now() })}>Tambah staf</Button>} />
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="grid content-start gap-3">
           {ROLES.map((r) => {
             const list = ws.staff.filter((s) => s.role === r);

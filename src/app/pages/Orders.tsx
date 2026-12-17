@@ -72,7 +72,7 @@ export default function Orders() {
       </div>
       {tab === "cek" && !!groups.cek.length && <p className="mb-3 rounded-md bg-brass-soft px-3 py-2 text-[0.875rem] text-[#6d4b14]">Pastikan pesanan tamu masuk akal (jumlah, meja, catatan) sebelum diteruskan ke dapur. Pengaturan ini bisa dimatikan di Pengaturan.</p>}
       {shown.length ? (
-        <ul className="grid gap-2">
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
           {shown.map((o) => {
             const b = bills.get(o.billId);
             const live = o.items.filter((i) => i.status !== "void");

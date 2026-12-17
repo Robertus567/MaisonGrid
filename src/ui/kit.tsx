@@ -193,7 +193,7 @@ export function CardHead({ title, desc, right, icon }: { title: string; desc?: R
           {desc && <p className="text-[0.8125rem] text-ink-3">{desc}</p>}
         </div>
       </div>
-      {right}
+      {right && <div className="shrink-0">{right}</div>}
     </div>
   );
 }
