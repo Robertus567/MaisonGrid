@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ElementType, type ReactNode } from "react";
-import { Clock, MapPin, Phone, MessageCircle, Check, ChevronDown, Wifi, Car, Wind, Baby, Droplets, Moon, ArrowUpDown, Users, Star, ArrowRight, Flame } from "lucide-react";
-import type { Block, ContactItem, ContactPlatform, Cta, LinkTarget, SitePage, SiteTheme } from "../domain/types";
+import { Suspense, lazy, useLayoutEffect, useRef, type CSSProperties, type ElementType, type ReactNode } from "react";
+import { Clock, MapPin, Phone, MessageCircle, Check, ChevronDown, Wifi, Car, Wind, Baby, Droplets, Moon, ArrowUpDown, Users, Star, ArrowRight, Flame,
+  Coffee, Music, Cigarette, CreditCard, PawPrint, Accessibility, Tv, DoorOpen, Bike, Plug, Utensils, Cake, Gift, Sofa, TreePine, Fish, ShieldCheck, Navigation } from "lucide-react";
+import type { Block, ContactItem, ContactPlatform, Cta, LinkTarget, SiteFont, SitePage, SiteTheme } from "../domain/types";
 import type { PublicView, PublicMenu } from "../domain/public";
 import { FoodArt } from "../ui/FoodArt";
 import { cx, money } from "../lib/format";
@@ -13,6 +14,20 @@ export const THEMES: Record<SiteTheme, { name: string; desc: string; vars: Recor
   arang: { name: "Arang", desc: "Gelap elegan untuk makan malam", serif: true, vars: { bg: "#171715", surface: "#21211e", ink: "#f2ede3", muted: "#b3ad9f", accent: "#d7a24a", accentInk: "#171715", soft: "#2c2b27", line: "#36352f", brass: "#d7a24a", grad: "linear-gradient(135deg,#b9832f,#d7a24a 55%,#ecc172)" } },
   pesisir: { name: "Pesisir", desc: "Putih bersih dan biru laut", serif: false, vars: { bg: "#f6f8f8", surface: "#ffffff", ink: "#14232b", muted: "#55656d", accent: "#1d5f86", accentInk: "#ffffff", soft: "#e0ecf3", line: "#dbe4e8", brass: "#c5803a", grad: "linear-gradient(135deg,#164c6d,#1d5f86 55%,#2f7fae)" } },
   kunyit: { name: "Kunyit", desc: "Kuning kunyit dan cokelat tua, ramai dan ramah", serif: true, vars: { bg: "#fbf3df", surface: "#fffaf0", ink: "#2b1d12", muted: "#6b5747", accent: "#8a3b1c", accentInk: "#fff6e6", soft: "#f4dfaa", line: "#ead8b0", brass: "#c98a1a", grad: "linear-gradient(135deg,#6e2c12,#8a3b1c 55%,#a8552a)" } },
+};
+/* ===== Huruf: pasangan judul & isi yang sudah serasi ===== */
+export const FONTS: Record<SiteFont, { name: string; desc: string; display: string; body: string }> = {
+  klasik: { name: "Klasik Paris", desc: "Bodoni anggun + Jost geometris", display: '"Bodoni Moda Variable", Didot, Georgia, serif', body: '"Jost Variable", ui-sans-serif, system-ui, sans-serif' },
+  modern: { name: "Bistro modern", desc: "Fraunces hangat + Manrope rapi", display: '"Fraunces Variable", Georgia, serif', body: '"Manrope Variable", ui-sans-serif, system-ui, sans-serif' },
+  anggun: { name: "Anggun", desc: "Cormorant tipis + DM Sans", display: '"Cormorant Variable", Garamond, Georgia, serif', body: '"DM Sans Variable", ui-sans-serif, system-ui, sans-serif' },
+  hangat: { name: "Hangat", desc: "Playfair Display + Outfit", display: '"Playfair Display Variable", Georgia, serif', body: '"Outfit Variable", ui-sans-serif, system-ui, sans-serif' },
+  bersih: { name: "Bersih", desc: "Manrope untuk judul dan isi", display: '"Manrope Variable", ui-sans-serif, system-ui, sans-serif', body: '"Manrope Variable", ui-sans-serif, system-ui, sans-serif' },
+};
+const HEAD_SCALE = { s: 0.86, m: 1, l: 1.14 } as const;
+const HEAD_WEIGHT = { light: 400, regular: 500, bold: 700 } as const;
+export const fontStyle = (site: { font?: SiteFont; headScale?: "s" | "m" | "l"; headWeight?: "light" | "regular" | "bold" }): CSSProperties => {
+  const f = FONTS[site.font || "klasik"] || FONTS.klasik;
+  return { ["--font-display" as any]: f.display, ["--font-sans" as any]: f.body, ["--s-hs" as any]: HEAD_SCALE[site.headScale || "m"], ["--s-hw" as any]: HEAD_WEIGHT[site.headWeight || "regular"] };
 };
 export const themeStyle = (t: SiteTheme): CSSProperties => Object.fromEntries(Object.entries((THEMES[t] || THEMES.maison).vars).map(([k, v]) => [`--s-${k}`, v])) as CSSProperties;
 
@@ -89,7 +104,7 @@ const Ornament = ({ className }: { className?: string }) => (
   <span aria-hidden className={cx("flex items-center gap-2 text-[var(--s-brass)]", className)}><span className="h-px w-8 bg-current opacity-60" /><span className="size-1.5 rotate-45 bg-current" /><span className="h-px w-8 bg-current opacity-60" /></span>
 );
 const eyebrowCls = "text-[0.75rem] font-semibold tracking-[0.2em] text-[var(--s-brass)] uppercase";
-const h2Cls = (serif: boolean) => cx("text-[1.9rem] leading-[1.12] tracking-[-0.01em] @3xl:text-[2.65rem]", serif ? "font-display" : "font-sans font-semibold");
+const h2Cls = (serif: boolean) => cx("text-[length:calc(1.9rem*var(--s-hs,1))] leading-[1.12] tracking-[-0.01em] @3xl:text-[length:calc(2.65rem*var(--s-hs,1))]", serif ? "font-display" : "font-sans font-semibold");
 function Head({ b, c, serif, center, eyebrowKey = "eyebrow", titleKey = "title", textKey, ph }: { b: Block; c: LinkCtx; serif: boolean; center?: boolean; eyebrowKey?: string; titleKey?: string; textKey?: string; ph?: string }) {
   const p = b.props;
   return (
@@ -162,7 +177,7 @@ export function BlockView({ b, c, theme, page }: { b: Block; c: LinkCtx; theme: 
           <div className="relative mx-auto grid max-w-6xl items-center gap-12 @3xl:grid-cols-[1.1fr_1fr]">
             <div>
               {(p.eyebrow || c.edit) && <div className="mb-5 flex items-center gap-3"><Ornament /><Ed c={c} b={b} k="eyebrow" className={eyebrowCls} ph="Teks kecil" /></div>}
-              <Ed c={c} b={b} k="title" as="h1" multiline className={cx("block text-[2.5rem] leading-[1.03] tracking-[-0.02em] @3xl:text-[4rem]", disp)} ph="Judul utama" />
+              <Ed c={c} b={b} k="title" as="h1" multiline className={cx("block text-[length:calc(2.5rem*var(--s-hs,1))] leading-[1.03] tracking-[-0.02em] @3xl:text-[length:calc(4rem*var(--s-hs,1))]", disp)} ph="Judul utama" />
               <Ed c={c} b={b} k="text" as="p" multiline className="mt-6 block max-w-[52ch] text-[1.0625rem] leading-relaxed text-[var(--s-muted)] @3xl:text-[1.125rem]" ph="Kalimat pembuka" />
               <div className="mt-9 flex flex-wrap items-center gap-3"><CtaButton cta={p.primary} c={c} /><CtaButton cta={p.secondary} c={c} variant="line" /></div>
               <div className="mt-10 flex flex-wrap gap-x-8 gap-y-3 border-t border-[var(--s-line)] pt-6 text-[0.875rem] text-[var(--s-muted)]">
@@ -276,27 +291,37 @@ export function BlockView({ b, c, theme, page }: { b: Block; c: LinkCtx; theme: 
       );
     }
     case "location": {
-      const items: ContactItem[] = p.items?.length ? p.items : defaultContacts();
-      const textOf = (it: ContactItem) => it.text || (it.platform === "lokasi" ? `${s.address}, ${s.city}` : it.platform === "whatsapp" ? s.whatsapp : it.platform === "telepon" ? s.phone : PLATFORMS[it.platform].label);
+      const items: ContactItem[] = (p.items?.length ? p.items : defaultContacts()).filter((it: ContactItem) => it.platform !== "lokasi");
+      const textOf = (it: ContactItem) => it.text || (it.platform === "whatsapp" ? s.whatsapp : it.platform === "telepon" ? s.phone : PLATFORMS[it.platform].label);
+      const addr = (p.items || []).find((it: ContactItem) => it.platform === "lokasi")?.text || `${s.address}, ${s.city}`;
       return (
         <Wrap id={b.id}>
-          <div className="grid gap-12 @3xl:grid-cols-[1fr_1.05fr]">
-            <div>
-              <Head b={b} c={c} serif={serif} ph="Lokasi & kontak" />
-              {(p.note || c.edit) && <Ed c={c} b={b} k="note" as="p" multiline className="mt-4 block text-[1rem] leading-relaxed text-[var(--s-muted)]" ph="Petunjuk arah" />}
-              <ul className="mt-8 grid gap-3 @xl:grid-cols-2">
-                {items.map((it, i) => (
-                  <li key={i}>
-                    <Go to={contactTarget(it)} c={c} label={`${PLATFORMS[it.platform]?.label}: ${textOf(it)}`} className="group flex h-full w-full items-center gap-3.5 rounded-2xl border border-[var(--s-line)] bg-[var(--s-surface)] p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--s-brass)] hover:shadow-[0_18px_40px_-26px_rgba(0,0,0,.45)]">
-                      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--s-accent)] [background-image:var(--s-grad)] text-[var(--s-accentInk)] transition-transform group-hover:scale-105"><PlatformIcon p={it.platform} size={19} /></span>
-                      <span className="min-w-0 flex-1"><span className="block text-[0.6875rem] font-semibold tracking-[0.14em] text-[var(--s-brass)] uppercase">{PLATFORMS[it.platform]?.label}</span><span className="block truncate text-[0.9375rem] font-medium">{textOf(it)}</span></span>
-                      <ArrowRight size={16} className="shrink-0 text-[var(--s-muted)] transition-transform group-hover:translate-x-1" />
-                    </Go>
-                  </li>
-                ))}
-              </ul>
+          <div className="mb-10 flex flex-wrap items-end justify-between gap-6"><Head b={b} c={c} serif={serif} ph="Lokasi & kontak" /></div>
+          <div className="grid gap-5 @3xl:grid-cols-[1.1fr_1fr]">
+            <div className="relative overflow-hidden rounded-[28px] bg-[var(--s-accent)] [background-image:var(--s-grad)] p-7 text-[var(--s-accentInk)] shadow-[0_40px_80px_-46px_rgba(0,0,0,.7)] @3xl:p-9">
+              <div aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-64 rounded-full border border-white/15" />
+              <div aria-hidden className="pointer-events-none absolute -right-6 -bottom-24 size-56 rounded-full border border-white/10" />
+              <span className="grid size-12 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25"><MapPin size={22} /></span>
+              <p className="mt-6 text-[0.7rem] font-semibold tracking-[0.22em] uppercase opacity-80">Alamat</p>
+              <p className={cx("mt-2 max-w-md text-[1.5rem] leading-snug @3xl:text-[1.8rem]", disp)}>{addr}</p>
+              {(p.note || c.edit) && <Ed c={c} b={b} k="note" as="p" multiline className="mt-4 block max-w-md text-[0.9375rem] leading-relaxed opacity-85" ph="Petunjuk arah, patokan, info parkir" />}
+              <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/20 pt-5 text-[0.875rem] opacity-90">
+                <span className="inline-flex items-center gap-2"><Clock size={15} />{todayHours(s)}</span>
+                {s.phone && <span className="inline-flex items-center gap-2"><Phone size={15} />{s.phone}</span>}
+              </div>
+              <Go to={{ kind: "maps" }} c={c} className="mt-7 inline-flex h-12 items-center gap-2 rounded-full bg-[var(--s-surface)] px-6 text-[0.9rem] font-semibold text-[var(--s-ink)] shadow-lg transition-transform hover:-translate-y-0.5"><Navigation size={16} />Petunjuk arah</Go>
             </div>
-            {p.showMap !== false && <MapArt name={s.name} />}
+            <ul className="grid content-start gap-3 @xl:grid-cols-2 @3xl:grid-cols-1">
+              {items.map((it, i) => (
+                <li key={i}>
+                  <Go to={contactTarget(it)} c={c} label={`${PLATFORMS[it.platform]?.label}: ${textOf(it)}`} className="group flex h-full w-full items-center gap-4 rounded-[22px] border border-[var(--s-line)] bg-[var(--s-surface)] p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--s-brass)] hover:shadow-[0_18px_40px_-26px_rgba(0,0,0,.45)]">
+                    <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[var(--s-soft)] text-[var(--s-accent)] transition-transform group-hover:scale-105"><PlatformIcon p={it.platform} size={20} /></span>
+                    <span className="min-w-0 flex-1"><span className="block text-[0.68rem] font-semibold tracking-[0.16em] text-[var(--s-brass)] uppercase">{PLATFORMS[it.platform]?.label}</span><span className="block truncate text-[1rem] font-medium">{textOf(it)}</span></span>
+                    <ArrowRight size={16} className="shrink-0 text-[var(--s-muted)] transition-transform group-hover:translate-x-1" />
+                  </Go>
+                </li>
+              ))}
+            </ul>
           </div>
         </Wrap>
       );
@@ -305,8 +330,8 @@ export function BlockView({ b, c, theme, page }: { b: Block; c: LinkCtx; theme: 
       return (
         <Wrap id={b.id} tone="surface">
           <Head b={b} c={c} serif={serif} center ph="Fasilitas" />
-          <ul className="mx-auto mt-12 grid max-w-5xl grid-cols-2 gap-3 @3xl:grid-cols-3">{(p.items || []).filter(Boolean).map((t: string, i: number) => { const I = facIcon(t); return (
-            <li key={t + i} className="flex items-center gap-3.5 rounded-2xl border border-[var(--s-line)] bg-[var(--s-bg)] px-4 py-4 text-[0.9375rem] font-medium"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--s-soft)] text-[var(--s-accent)]"><I size={18} /></span>{t}</li>); })}</ul>
+          <ul className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-3 @md:grid-cols-2 @3xl:grid-cols-3">{(p.items || []).map(facItem).filter((x: FacItem) => x.t).map((x: FacItem, i: number) => { const I = FAC_ICONS[x.icon || ""]?.icon || facIcon(x.t); return (
+            <li key={x.t + i} className="flex items-center gap-3.5 rounded-2xl border border-[var(--s-line)] bg-[var(--s-bg)] px-4 py-4 text-[0.9375rem] font-medium"><span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--s-soft)] text-[var(--s-accent)]"><I size={19} /></span>{x.t}</li>); })}</ul>
         </Wrap>
       );
     case "gallery": {
@@ -370,6 +395,15 @@ export function BlockView({ b, c, theme, page }: { b: Block; c: LinkCtx; theme: 
           </div>
         </Wrap>
       );
+    case "virtual":
+      return (
+        <Wrap id={b.id} tone="soft">
+          <div className="mb-10"><Head b={b} c={c} serif={serif} textKey="text" ph="Rumah makan virtual" /></div>
+          <Suspense fallback={<div className="grid aspect-[16/9] place-items-center rounded-[28px] bg-[var(--s-surface)] text-[var(--s-muted)]">Memuat ruang 3D…</div>}>
+            <Virtual3D view={c.view} live={!c.edit} />
+          </Suspense>
+        </Wrap>
+      );
     case "text":
       return (
         <Wrap id={b.id}>
@@ -406,6 +440,21 @@ export function todayHours(s: PublicView["settings"]) {
   return cur >= h.open && cur < h.close ? `Buka sekarang · sampai ${h.close}` : `Hari ini ${h.open}–${h.close}`;
 }
 
+const Virtual3D = lazy(() => import("./Virtual3D"));
+
+export type FacItem = { t: string; icon?: string };
+export const facItem = (x: any): FacItem => (typeof x === "string" ? { t: x } : { t: x?.t || "", icon: x?.icon });
+/** Ikon fasilitas yang bisa dipilih pemilik. */
+export const FAC_ICONS: Record<string, { label: string; icon: typeof Check }> = {
+  toilet: { label: "Toilet", icon: Droplets }, parkir: { label: "Parkir mobil", icon: Car }, motor: { label: "Parkir motor", icon: Bike }, ac: { label: "Ber-AC", icon: Wind },
+  wifi: { label: "Wi-Fi", icon: Wifi }, anak: { label: "Ramah anak", icon: Baby }, mushola: { label: "Mushola", icon: Moon }, lift: { label: "Lift", icon: ArrowUpDown },
+  keluarga: { label: "Ruang keluarga", icon: Users }, sofa: { label: "Lounge", icon: Sofa }, kopi: { label: "Kopi", icon: Coffee }, musik: { label: "Musik", icon: Music },
+  rokok: { label: "Area merokok", icon: Cigarette }, kartu: { label: "Kartu & QRIS", icon: CreditCard }, hewan: { label: "Ramah hewan", icon: PawPrint }, difabel: { label: "Akses difabel", icon: Accessibility },
+  tv: { label: "TV & nobar", icon: Tv }, privat: { label: "Ruang privat", icon: DoorOpen }, colokan: { label: "Colokan", icon: Plug }, catering: { label: "Katering", icon: Utensils },
+  ultah: { label: "Pesta ulang tahun", icon: Cake }, hadiah: { label: "Voucher", icon: Gift }, taman: { label: "Taman", icon: TreePine }, akuarium: { label: "Akuarium", icon: Fish },
+  halal: { label: "Halal", icon: ShieldCheck }, lain: { label: "Centang", icon: Check },
+};
+
 function facIcon(t: string) {
   const s = t.toLowerCase();
   if (s.includes("mushola") || s.includes("salat")) return Moon;
@@ -419,27 +468,13 @@ function facIcon(t: string) {
   return Check;
 }
 
-/** Peta ilustrasi (tanpa layanan peta pihak ketiga): jalan, blok, dan penanda. */
-function MapArt({ name }: { name: string }) {
-  return (
-    <div className="relative aspect-[4/3] overflow-hidden rounded-[28px] border border-[var(--s-line)] bg-[var(--s-soft)] shadow-[0_30px_70px_-40px_rgba(0,0,0,.5)] @3xl:aspect-auto @3xl:min-h-[420px]">
-      <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full" aria-hidden>
-        <rect width="400" height="300" fill="var(--s-soft)" />
-        {[[20, 20, 110, 80], [150, 20, 90, 80], [270, 20, 110, 80], [20, 150, 110, 130], [270, 150, 110, 130], [150, 190, 90, 90]].map(([x, y, w, h], i) => <rect key={i} x={x} y={y} width={w} height={h} rx="10" fill="var(--s-surface)" opacity="0.9" />)}
-        <path d="M0 125 H400 M140 0 V300 M260 0 V300" stroke="var(--s-bg)" strokeWidth="22" />
-        <path d="M0 125 H400" stroke="var(--s-brass)" strokeWidth="1.5" strokeDasharray="8 8" opacity="0.6" />
-        <circle cx="195" cy="160" r="46" fill="var(--s-accent)" opacity="0.1" /><circle cx="195" cy="160" r="26" fill="var(--s-accent)" opacity="0.12" />
-      </svg>
-      <div className="absolute top-[53%] left-[48.75%] flex -translate-x-1/2 -translate-y-full flex-col items-center">
-        <span className="mb-1 rounded-full bg-[var(--s-ink)] px-3 py-1 text-[0.75rem] font-semibold whitespace-nowrap text-[var(--s-bg)] shadow-lg">{name}</span>
-        <MapPin size={34} className="fill-[var(--s-accent)] text-[var(--s-surface)] drop-shadow" />
-      </div>
-    </div>
-  );
+/* ===== Halaman lengkap: navigasi, blok, kaki ===== */
+export function SiteLogo({ view, size = 40 }: { view: PublicView; size?: number }) {
+  if (view.site.logo) return <img src={view.site.logo} alt="" width={size} height={size} className="shrink-0 rounded-full object-cover ring-2 ring-[var(--s-brass)]/40 ring-offset-2 ring-offset-[var(--s-bg)]" style={{ width: size, height: size }} />;
+  return <span className="grid shrink-0 place-items-center rounded-full bg-[var(--s-accent)] [background-image:var(--s-grad)] font-display font-semibold text-[var(--s-accentInk)] ring-2 ring-[var(--s-brass)]/40 ring-offset-2 ring-offset-[var(--s-bg)]" style={{ width: size, height: size, fontSize: size * 0.46 }}>{(view.settings.name || "?").trim().charAt(0).toUpperCase()}</span>;
 }
 
-/* ===== Halaman lengkap: navigasi, blok, kaki ===== */
-export function SitePageView({ view, page, c, mobileNav, setMobileNav, wrap }: { view: PublicView; page: SitePage; c: LinkCtx; mobileNav: boolean; setMobileNav: (v: boolean) => void; wrap?: (b: Block, node: ReactNode) => ReactNode }) {
+export function SitePageView({ view, page, c, mobileNav, setMobileNav, wrap, wrapHeader }: { view: PublicView; page: SitePage; c: LinkCtx; mobileNav: boolean; setMobileNav: (v: boolean) => void; wrap?: (b: Block, node: ReactNode) => ReactNode; wrapHeader?: (node: ReactNode) => ReactNode }) {
   const t = THEMES[view.site.theme] ? view.site.theme : "maison";
   const serif = THEMES[t].serif;
   const nav = view.site.pages.filter((p) => p.inNav);
@@ -450,20 +485,20 @@ export function SitePageView({ view, page, c, mobileNav, setMobileNav, wrap }: {
   };
   const contacts: ContactItem[] = view.site.pages.flatMap((p) => p.blocks).find((b) => b.type === "location" && !b.hidden)?.props.items || [];
   return (
-    <div style={themeStyle(t)} className="@container min-h-full bg-[var(--s-bg)] font-sans text-[var(--s-ink)]">
-      <header className="sticky top-0 z-20 border-b border-[var(--s-line)] bg-[var(--s-bg)]/90 backdrop-blur-lg">
+    <div style={{ ...themeStyle(t), ...fontStyle(view.site) }} className="site-root @container min-h-full bg-[var(--s-bg)] font-sans text-[var(--s-ink)]">
+      {(wrapHeader || ((n: ReactNode) => n))(<header className="sticky top-0 z-20 border-b border-[var(--s-line)] bg-[var(--s-bg)]/90 backdrop-blur-lg">
         <div className="mx-auto grid h-[72px] max-w-6xl grid-cols-[1fr_auto] items-center gap-6 px-5 @3xl:grid-cols-[1fr_auto_1fr] @3xl:px-8">
-          <span className="flex min-w-0 items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--s-accent)] [background-image:var(--s-grad)] font-display text-[1.15rem] font-semibold text-[var(--s-accentInk)] ring-2 ring-[var(--s-brass)]/40 ring-offset-2 ring-offset-[var(--s-bg)]">{view.settings.logoText || view.settings.name[0]}</span><span className={cx("truncate text-[1.2rem]", serif ? "font-display font-semibold" : "font-semibold")}>{view.settings.name}</span></span>
+          <span className="flex min-w-0 items-center gap-3"><SiteLogo view={view} /><span className={cx("truncate text-[1.2rem]", serif ? "font-display font-semibold" : "font-semibold")}>{view.settings.name}</span></span>
           <nav aria-label="Menu website" className="hidden items-center gap-8 @3xl:flex">{nav.map(link)}</nav>
           <span className="flex items-center justify-end gap-2"><span className="hidden @lg:block"><CtaButton cta={view.site.navCta} c={c} className="h-10 px-5 text-[0.875rem]" /></span>
             <button type="button" className="grid size-10 place-items-center rounded-full border border-[var(--s-line)] @3xl:hidden" aria-label="Buka menu halaman" aria-expanded={mobileNav} onClick={() => setMobileNav(!mobileNav)}><span className="grid gap-1.5"><span className="h-0.5 w-4 bg-current" /><span className="h-0.5 w-4 bg-current" /></span></button></span>
         </div>
         {mobileNav && <nav className="grid gap-4 border-t border-[var(--s-line)] px-5 py-5 @3xl:hidden">{nav.map(link)}<CtaButton cta={view.site.navCta} c={c} className="w-full" /></nav>}
-      </header>
+      </header>)}
       <main>{page.blocks.filter((b) => !b.hidden).map((b) => { const n = <BlockView key={b.id} b={b} c={c} theme={t} page={page} />; return wrap ? wrap(b, n) : n; })}</main>
       <footer className="bg-[var(--s-ink)] px-5 pt-16 pb-10 text-[var(--s-bg)] @3xl:px-8">
         <div className="mx-auto grid max-w-6xl gap-10 text-[0.9rem] @3xl:grid-cols-[1.4fr_1fr_1fr]">
-          <div><p className={cx("text-[1.5rem]", serif ? "font-display" : "font-semibold")}>{view.settings.name}</p><p className="mt-2 max-w-sm opacity-70">{view.settings.tagline}</p>
+          <div><p className={cx("flex items-center gap-3 text-[1.5rem]", serif ? "font-display" : "font-semibold")}><SiteLogo view={view} size={44} />{view.settings.name}</p><p className="mt-2 max-w-sm opacity-70">{view.settings.tagline}</p>
             {!!contacts.length && <div className="mt-6 flex flex-wrap gap-2">{contacts.map((it, i) => <Go key={i} to={contactTarget(it)} c={c} label={PLATFORMS[it.platform]?.label} className="grid size-10 place-items-center rounded-full border border-current/20 opacity-80 transition hover:border-[var(--s-brass)] hover:text-[var(--s-brass)] hover:opacity-100"><PlatformIcon p={it.platform} size={17} /></Go>)}</div>}
           </div>
           <div className="opacity-75"><p className="mb-3 text-[0.6875rem] font-semibold tracking-[0.18em] uppercase opacity-70">Kunjungi</p><p>{view.settings.address}, {view.settings.city}</p><p className="mt-1">{view.settings.phone}</p><p className="mt-1">{todayHours(view.settings)}</p></div>

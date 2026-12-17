@@ -20,7 +20,8 @@ export function defaultSite(name: string): Site {
             art: "rice-plate",
           } },
           { id: "b-sig", type: "signature", props: { eyebrow: "Paling sering dipesan", title: "Hidangan andalan dapur kami", mode: "auto", ids: [], count: 3, cta: { label: "Semua menu", to: { kind: "page", pageId: "pg-menu" } } } },
-          { id: "b-fac", type: "facilities", props: { title: "Nyaman untuk keluarga", items: ["Toilet pria & wanita", "Wastafel cuci tangan", "Lift ke lantai 2", "Parkir motor & mobil", "Ruang ber-AC"] } },
+          { id: "b-fac", type: "facilities", props: { title: "Nyaman untuk keluarga", items: [{ t: "Toilet pria & wanita", icon: "toilet" }, { t: "Lift ke lantai 2", icon: "lift" }, { t: "Parkir motor & mobil", icon: "parkir" }, { t: "Ruang ber-AC", icon: "ac" }, { t: "Akuarium & ruang keluarga", icon: "akuarium" }, { t: "Bayar QRIS & kartu", icon: "kartu" }] } },
+          { id: "b-virt", type: "virtual", props: { eyebrow: "Intip dari rumah", title: "Jalan-jalan di rumah makan kami", text: "Meja kosong dan terisi tampil langsung dari kasir. Ketuk meja untuk melihat isinya, atau tekan Jalan-jalan untuk berkeliling." } },
           { id: "b-rev", type: "reviews", props: { title: "Kata mereka yang sudah mampir", items: [
             { name: "Andini, Tembalang", rating: 5, text: "Rendangnya empuk dan tidak terlalu manis. Pesan dari meja juga cepat, makanan datang belum 15 menit." },
             { name: "Pak Joko, pegawai kantor", rating: 5, text: "Langganan makan siang. Harga jelas di menu, struknya rapi, jadi gampang untuk reimburse." },
@@ -47,7 +48,7 @@ export function defaultSite(name: string): Site {
       {
         id: "pg-contact", title: "Kontak", slug: "kontak", inNav: true,
         blocks: [
-          { id: "b-loc", type: "location", props: { eyebrow: "Mampir ke rumah", title: "Lokasi dan kontak", note: "Lima menit dari Simpang Lima, sebelah apotek. Parkir mobil tersedia di halaman depan.", showMap: true, items: [
+          { id: "b-loc", type: "location", props: { eyebrow: "Mampir ke rumah", title: "Lokasi dan kontak", note: "Lima menit dari Simpang Lima, sebelah apotek. Parkir mobil tersedia di halaman depan.", items: [
             { platform: "lokasi", text: "", to: { kind: "maps" } },
             { platform: "whatsapp", text: "", to: { kind: "whatsapp", text: "Halo, saya mau tanya menu hari ini." } },
             { platform: "instagram", text: "@maisonceleste.smg", to: { kind: "url", url: "https://instagram.com/maisonceleste.smg" } },

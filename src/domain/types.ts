@@ -229,7 +229,7 @@ export interface Cta { label: string; to: LinkTarget }
 
 export type BlockType =
   | "hero" | "announce" | "about" | "signature" | "menu" | "hours" | "location" | "facilities"
-  | "gallery" | "reviews" | "cta" | "faq" | "text";
+  | "gallery" | "reviews" | "cta" | "faq" | "text" | "virtual";
 
 export interface Block {
   id: string;
@@ -245,8 +245,17 @@ export type SiteTheme = "maison" | "anggrek" | "kenanga" | "arang" | "pesisir" |
 export type ContactPlatform = "lokasi" | "whatsapp" | "telepon" | "instagram" | "facebook" | "tiktok" | "youtube" | "x";
 export interface ContactItem { platform: ContactPlatform; text: string; to: LinkTarget }
 
+export type SiteFont = "klasik" | "modern" | "anggun" | "hangat" | "bersih";
+
 export interface Site {
   theme: SiteTheme;
+  /** pasangan huruf judul & isi */
+  font?: SiteFont;
+  /** ukuran & ketebalan judul */
+  headScale?: "s" | "m" | "l";
+  headWeight?: "light" | "regular" | "bold";
+  /** logo gambar (data URL kecil); kosong = huruf pertama nama */
+  logo?: string;
   published: boolean;
   publishedAt?: number;
   pages: SitePage[];

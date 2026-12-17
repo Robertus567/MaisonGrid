@@ -3,8 +3,9 @@ import { useParams } from "react-router-dom";
 import type { WorkspaceState } from "../domain/types";
 import { publicView, type PublicView } from "../domain/public";
 import { idFromSiteParam } from "../lib/links";
-import { SitePageView } from "./blocks";
+import { SitePageView, THEMES } from "./blocks";
 import { Logo } from "../ui/Logo";
+import { LuxLoader } from "../ui/LuxLoader";
 
 type Load = { kind: "loading" } | { kind: "ok"; view: PublicView } | { kind: "error"; title: string; text: string };
 
@@ -41,12 +42,21 @@ export default function PublicSite() {
 
   useEffect(() => {
     if (!view) return;
+    try { localStorage.setItem(`mg:sv:${id}`, JSON.stringify({ name: view.settings.name, logo: view.site.logo, theme: view.site.theme })); } catch { /* penuh */ }
     document.title = pg ? `${pg.slug ? pg.title + " · " : ""}${view.settings.name}` : view.settings.name;
     if (location.hash) setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 50);
     setNav(false);
   }, [view, pg]);
 
-  if (st.kind === "loading") return <div className="grid min-h-dvh place-items-center bg-paper text-ink-2" role="status">Memuat website…</div>;
+  if (st.kind === "loading") {
+    // nama, logo & warna kunjungan sebelumnya supaya layar muat sudah terasa milik rumah makan ini
+    let c: { name?: string; logo?: string; theme?: string } = {};
+    try { c = JSON.parse(localStorage.getItem(`mg:sv:${id}`) || "{}"); } catch { /* kosong */ }
+    const T = THEMES[(c.theme || "maison") as keyof typeof THEMES] || THEMES.maison;
+    const dark = c.theme === "arang";
+    return <LuxLoader title={c.name || "Selamat datang"} sub="Menyiapkan meja untuk Anda…" accent={T.vars.accent} bg={dark ? "#0f0f0e" : "#1a0910"} gold={T.vars.brass === T.vars.accent ? "#ecc172" : "#e2bf78"}
+      mark={c.name ? (c.logo ? <img src={c.logo} alt="" className="size-full object-cover" /> : <span className="grid size-full place-items-center font-display text-[2.4rem] text-[#fbf1e2]" style={{ background: T.vars.grad }}>{c.name.charAt(0).toUpperCase()}</span>) : undefined} />;
+  }
   if (st.kind === "error" || !pg) {
     const t = st.kind === "error" ? st : { title: "Halaman tidak ditemukan", text: "Halaman ini mungkin sudah dihapus atau namanya diganti." };
     return (

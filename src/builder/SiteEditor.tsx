@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, ArrowDown, ArrowUp, Eye, EyeOff, Trash2, Plus, Laptop, Tablet, Smartphone, Undo2, ExternalLink, ChevronLeft,
   Megaphone, PanelTop, Star, BookOpen, Feather, Clock, MapPin, ListChecks, Images, Quote, MousePointerClick, HelpCircle, Type, Wand2, Check, AlertTriangle, GripVertical, MousePointer2,
+  Box, Navigation as NavIcon, Upload, Info, Lock, CloudCheck, Loader2,
 } from "lucide-react";
 import type { Block, BlockType, ContactItem, ContactPlatform, Cta, LinkTarget, MenuItem, Site, SitePage, SiteTheme } from "../domain/types";
 import { publicView } from "../domain/public";
@@ -15,7 +16,8 @@ import { cx, slugify, uid } from "../lib/format";
 import { Badge, Button, Field, Input, Modal, Segmented, Select, Stepper, Switch, Textarea } from "../ui/kit";
 import { ART_OPTIONS } from "../ui/FoodArt";
 import { LogoMark } from "../ui/Logo";
-import { SitePageView, THEMES, resolve, PLATFORMS, PlatformIcon, defaultContacts } from "./blocks";
+import { SitePageView, THEMES, FONTS, FAC_ICONS, facItem, resolve, PLATFORMS, PlatformIcon, defaultContacts, SiteLogo, type FacItem } from "./blocks";
+import type { SiteFont } from "../domain/types";
 
 /* ===== Katalog widget rumah makan ===== */
 type Meta = { label: string; desc: string; icon: typeof Star; make: () => Record<string, any> };
@@ -26,8 +28,9 @@ export const BLOCKS: Record<BlockType, Meta> = {
   menu: { label: "Daftar menu lengkap", desc: "Semua menu aktif per kategori (otomatis), atau hanya menu yang dipilih.", icon: BookOpen, make: () => ({ eyebrow: "", title: "", mode: "auto", ids: [], showSoldOut: true, showOrderBar: true }) },
   about: { label: "Cerita usaha", desc: "Kisah singkat dan tiga angka penting.", icon: Feather, make: () => ({ eyebrow: "Cerita kami", title: "Tentang kami", text: "Tuliskan asal-usul rumah makan, resep keluarga, atau cara Anda memasak.", stat1: "", stat1Label: "", stat2: "", stat2Label: "", stat3: "", stat3Label: "" }) },
   hours: { label: "Jam buka", desc: "Otomatis dari Pengaturan (hari ini ditandai), atau jadwal khusus.", icon: Clock, make: () => ({ eyebrow: "Datang kapan saja", title: "Jam buka", mode: "auto", rows: [], note: "" }) },
-  location: { label: "Lokasi & kontak", desc: "Kartu lokasi, WhatsApp, dan media sosial, masing-masing dengan tautannya.", icon: MapPin, make: () => ({ eyebrow: "Mampir ke rumah", title: "Lokasi dan kontak", note: "", showMap: true, items: defaultContacts() }) },
-  facilities: { label: "Fasilitas", desc: "Daftar fasilitas dengan ikon yang dipilih otomatis.", icon: ListChecks, make: () => ({ title: "Fasilitas", items: ["Toilet pria & wanita", "Parkir", "Ruang ber-AC"] }) },
+  location: { label: "Lokasi & kontak", desc: "Kartu alamat dengan petunjuk arah, plus WhatsApp dan media sosial.", icon: MapPin, make: () => ({ eyebrow: "Mampir ke rumah", title: "Lokasi dan kontak", note: "", items: defaultContacts() }) },
+  facilities: { label: "Fasilitas", desc: "Daftar fasilitas, masing-masing dengan ikon pilihan Anda.", icon: ListChecks, make: () => ({ title: "Fasilitas", items: [{ t: "Toilet pria & wanita", icon: "toilet" }, { t: "Parkir", icon: "parkir" }, { t: "Ruang ber-AC", icon: "ac" }] }) },
+  virtual: { label: "Rumah makan virtual 3D", desc: "Ruang makan 3D langsung: meja kosong/terisi ikut kasir & pelayan. Tamu bisa jalan-jalan di dalamnya.", icon: Box, make: () => ({ eyebrow: "Intip dari rumah", title: "Jalan-jalan di rumah makan kami", text: "Lihat meja yang masih kosong sekarang juga, lalu berjalan-jalan seperti sedang berkunjung." }) },
   gallery: { label: "Galeri", desc: "Kisi foto hidangan dari menu Anda.", icon: Images, make: () => ({ title: "Galeri" }) },
   reviews: { label: "Ulasan tamu", desc: "Kutipan pelanggan dengan bintang.", icon: Quote, make: () => ({ eyebrow: "Ulasan", title: "Kata tamu kami", items: [
     { name: "Jessica, pelanggan setia", rating: 5, text: "Masakannya rumahan sekali, porsinya pas dan harganya jelas." },
@@ -43,7 +46,7 @@ export const BLOCKS: Record<BlockType, Meta> = {
   text: { label: "Teks bebas", desc: "Judul, paragraf, dan tombol opsional.", icon: Type, make: () => ({ eyebrow: "", title: "Judul bagian", text: "Isi paragraf.", button: { label: "", to: { kind: "none" } } }) },
 };
 
-type FieldDef = { k: string; label: string; kind: "text" | "area" | "cta" | "count" | "switch" | "art" | "strings" | "reviews" | "faq" | "menupick" | "hours" | "contacts"; hint?: string; req?: boolean };
+type FieldDef = { k: string; label: string; kind: "text" | "area" | "cta" | "count" | "switch" | "art" | "strings" | "facilities" | "reviews" | "faq" | "menupick" | "hours" | "contacts"; hint?: string; req?: boolean };
 const FIELDS: Record<BlockType, FieldDef[]> = {
   announce: [{ k: "text", label: "Isi pengumuman", kind: "text", hint: "Kosongkan untuk menyembunyikan pengumuman dari website." }, { k: "cta", label: "Tombol di pengumuman (opsional)", kind: "cta" }],
   hero: [{ k: "eyebrow", label: "Teks kecil di atas judul", kind: "text" }, { k: "title", label: "Judul", kind: "area", req: true }, { k: "text", label: "Kalimat pembuka", kind: "area" }, { k: "primary", label: "Tombol utama", kind: "cta" }, { k: "secondary", label: "Tombol kedua", kind: "cta" }, { k: "art", label: "Gambar hidangan", kind: "art" }],
@@ -51,8 +54,9 @@ const FIELDS: Record<BlockType, FieldDef[]> = {
   menu: [{ k: "eyebrow", label: "Teks kecil (opsional)", kind: "text" }, { k: "title", label: "Judul (opsional)", kind: "text" }, { k: "mode", label: "Menu yang tampil", kind: "menupick" }, { k: "showSoldOut", label: "Tampilkan menu yang habis", kind: "switch", hint: "Dicoret dengan tulisan Habis, supaya tamu tahu menu itu ada." }, { k: "showOrderBar", label: "Tampilkan ajakan pesan dari meja", kind: "switch" }],
   about: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text", req: true }, { k: "text", label: "Cerita", kind: "area" }, { k: "stat1", label: "Angka 1", kind: "text" }, { k: "stat1Label", label: "Keterangan angka 1", kind: "text" }, { k: "stat2", label: "Angka 2", kind: "text" }, { k: "stat2Label", label: "Keterangan angka 2", kind: "text" }, { k: "stat3", label: "Angka 3", kind: "text" }, { k: "stat3Label", label: "Keterangan angka 3", kind: "text" }],
   hours: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "mode", label: "Jadwal", kind: "hours" }, { k: "note", label: "Catatan", kind: "area" }],
-  location: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "note", label: "Petunjuk arah", kind: "area" }, { k: "items", label: "Kartu kontak", kind: "contacts" }, { k: "showMap", label: "Tampilkan peta ilustrasi", kind: "switch" }],
-  facilities: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "items", label: "Fasilitas", kind: "strings" }],
+  location: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "note", label: "Petunjuk arah", kind: "area" }, { k: "items", label: "Kartu kontak", kind: "contacts", hint: "Kartu Lokasi menjadi kartu alamat besar; isinya bisa diganti dengan patokan." }],
+  facilities: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "items", label: "Fasilitas", kind: "facilities" }],
+  virtual: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "text", label: "Keterangan", kind: "area", hint: "Meja, lantai, dan jumlah tamu diambil langsung dari Meja & antar dan Kasir. Nama tamu tidak pernah ditampilkan." }],
   gallery: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text", hint: "Gambar diambil dari foto menu." }],
   reviews: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "items", label: "Ulasan", kind: "reviews" }],
   cta: [{ k: "title", label: "Judul", kind: "text", req: true }, { k: "text", label: "Keterangan", kind: "area" }, { k: "button", label: "Tombol", kind: "cta" }],
@@ -121,6 +125,15 @@ export default function SiteEditor() {
   const block = page.blocks.find((b) => b.id === sel) || null;
   const view = useMemo(() => ({ ...publicView(ws), site: draft }), [ws, draft]);
 
+  // simpan otomatis: setiap perubahan disimpan sesudah jeda singkat dan langsung tampil di website setelah dimuat ulang
+  const [auto, setAuto] = useState<"idle" | "wait" | "saved">("idle");
+  useEffect(() => {
+    if (!dirty) return;
+    if (problems.length) { setAuto("idle"); return; }
+    setAuto("wait");
+    const t = setTimeout(() => { const r = act({ type: "site/save", site: draft } as any); if (r.ok) setAuto("saved"); }, 900);
+    return () => clearTimeout(t);
+  }, [draft, dirty, problems.length]);
   useEffect(() => { const h = (e: BeforeUnloadEvent) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } }; addEventListener("beforeunload", h); return () => removeEventListener("beforeunload", h); }, [dirty]);
   useEffect(() => { document.title = `Website restoran · ${ws.settings.name}`; }, [ws.settings.name]);
   useEffect(() => {
@@ -217,14 +230,15 @@ export default function SiteEditor() {
         </button>
         <div className="min-w-0">
           <p className="truncate text-[0.9375rem] font-semibold leading-tight">Website restoran</p>
-          <p className="truncate text-[0.75rem] text-ink-3">{dirty ? "Ada perubahan belum disimpan" : "Semua perubahan tersimpan"}</p>
+          <p className={cx("flex items-center gap-1 truncate text-[0.75rem]", dirty && problems.length ? "text-warn" : "text-ink-3")}>
+            {dirty && problems.length ? <><AlertTriangle size={12} />Perbaiki {problems.length} hal agar tersimpan</> : dirty || auto === "wait" ? <><Loader2 size={12} className="animate-spin" />Menyimpan otomatis…</> : <><CloudCheck size={13} className="text-ok" />Tersimpan otomatis{ws.site.published ? " · langsung tampil di website" : ""}</>}
+          </p>
         </div>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <div className="hidden lg:block"><Segmented size="sm" label="Ukuran pratinjau" value={device} onChange={setDevice} options={(Object.keys(DEVICES) as Device[]).map((d) => { const I = DEVICES[d].icon; return { value: d, label: <span className="inline-flex items-center gap-1.5"><I size={15} />{DEVICES[d].label}</span> }; })} /></div>
           {problems.length > 0 && <button type="button" onClick={() => jump(problems[0])} className="hidden items-center gap-1.5 rounded-md bg-warn-soft px-2.5 py-1.5 text-[0.8125rem] font-semibold text-warn sm:inline-flex"><AlertTriangle size={14} />{problems.length} perlu diperbaiki</button>}
           <Button variant="ghost" size="sm" icon={<Undo2 size={16} />} onClick={undo} disabled={!hist.length} aria-label="Urungkan"><span className="hidden xl:inline">Urungkan</span></Button>
           <a href={site} target="_blank" rel="noopener noreferrer" className="hidden h-9 items-center gap-1.5 rounded-md px-3 text-[0.875rem] font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink md:inline-flex"><ExternalLink size={15} />Buka website</a>
-          <Button variant="secondary" size="sm" onClick={save} disabled={!dirty}>Simpan</Button>
           {draft.published && ws.site.published
             ? <Button size="sm" variant="ghost" onClick={() => publish(false)} className="hidden sm:inline-flex">Sembunyikan</Button>
             : <Button size="sm" onClick={() => publish(true)}>Terbitkan</Button>}
@@ -239,7 +253,9 @@ export default function SiteEditor() {
       <div className="flex min-h-0 flex-1">
         {/* Panel kiri */}
         <aside className={cx("min-h-0 w-full shrink-0 flex-col border-r border-line bg-card lg:flex lg:w-[360px]", mobileView === "edit" ? "flex" : "hidden")} aria-label="Pengaturan website">
-          {block ? (
+          {sel === "header" ? (
+            <HeaderPanel site={draft} commit={commit} ws={ws} onBack={() => setSel(null)} />
+          ) : block ? (
             <BlockPanel key={block.id} block={block} site={draft} onBack={() => { setSel(null); setFocusKey(null); }} setProp={setProp} onRemove={() => remove(block.id)} ws={ws} problems={problems.filter((p) => p.blockId === block.id)} focusKey={focusKey} />
           ) : (
             <>
@@ -256,6 +272,12 @@ export default function SiteEditor() {
                         {draft.pages.map((p) => <option key={p.id} value={p.id}>{p.title}{p.slug ? ` (/${p.slug})` : " (beranda)"}</option>)}
                       </Select>
                     </Field>
+                    <p className="mt-5 mb-2 text-[0.75rem] font-semibold tracking-[0.12em] text-ink-3 uppercase">Tetap di semua halaman</p>
+                    <button type="button" onClick={() => { setSel("header"); frame.current?.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-card p-2 text-left hover:border-line-2">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[linear-gradient(135deg,#4a0f24,#7a1f3a)] text-[#f6e7bf]"><NavIcon size={15} /></span>
+                      <span className="min-w-0 flex-1"><span className="block text-[0.875rem] font-semibold">Header & navigasi</span><span className="block truncate text-[0.75rem] text-ink-3">Logo, nama, menu halaman, tombol pesan</span></span>
+                      <Lock size={14} className="mr-1 shrink-0 text-ink-3" aria-label="Tidak bisa dihapus" />
+                    </button>
                     <p className="mt-5 mb-2 text-[0.75rem] font-semibold tracking-[0.12em] text-ink-3 uppercase">Urutan bagian · atas ke bawah</p>
                     <ol className="grid gap-1.5">
                       {page.blocks.map((b, i) => {
@@ -303,12 +325,27 @@ export default function SiteEditor() {
               className="overflow-y-auto rounded-[10px] border border-line-2 bg-white shadow-[var(--shadow-2)]">
               <SitePageView view={view} page={page} mobileNav={mnav} setMobileNav={setMnav}
                 c={{ view, base: site, edit: { on: (bid, path, v) => setAt(bid, path, v), live, begin, focus: (bid, path) => { setSel(bid); setFocusKey(path); } }, onNav: (pid, bid) => { setPageId(pid); setSel(null); setTimeout(() => { const el = bid ? frame.current?.querySelector(`[data-bid="${bid}"]`) : null; el ? el.scrollIntoView() : frame.current?.scrollTo(0, 0); }, 40); } }}
+                wrapHeader={(node) => (
+                  <div onClick={() => setSel("header")} className={cx("group/blk sticky top-0 z-20 cursor-pointer outline-offset-[-3px] hover:outline-2 hover:outline-dashed hover:outline-[#a8792e]", sel === "header" && "outline-3 outline-solid! outline-[#a8792e]")}>
+                    <span className={cx("pointer-events-none absolute top-full left-3 z-30 mt-2 flex items-center gap-1.5 rounded-full bg-[#2a1320] px-3 py-1 text-[12px] font-semibold text-[#fbf1e2] shadow-lg transition-opacity", sel === "header" ? "opacity-100" : "opacity-0 group-hover/blk:opacity-100")}><Lock size={12} />Header · tampil di semua halaman</span>
+                    {node}
+                  </div>
+                )}
                 wrap={(b, node) => (
                   <div key={b.id} data-bid={b.id} onClick={() => { if (sel !== b.id) { setSel(b.id); setFocusKey(null); } }} {...dragProps(b.id)}
                     className={cx("group/blk relative cursor-pointer outline-offset-[-3px] transition-opacity hover:outline-2 hover:outline-dashed hover:outline-[#a8792e]", sel === b.id && "outline-3 outline-solid! outline-[#a8792e]", drag === b.id && "opacity-40", over === b.id && "outline-4 outline-solid! outline-[#d4a857] after:pointer-events-none after:absolute after:inset-0 after:bg-[#d4a857]/15")}>
                     <span className={cx("absolute top-3 left-3 z-10 flex items-center gap-1 rounded-full bg-[#2a1320] py-1 pr-3 pl-1 text-[12px] font-semibold text-[#fbf1e2] shadow-lg transition-opacity", sel === b.id ? "opacity-100" : "opacity-0 group-hover/blk:opacity-100")}>
                       <span draggable onDragStart={startDrag(b.id)} onDragEnd={endDrag} title="Seret ke bagian lain untuk menukar posisi" className="grid size-6 cursor-grab place-items-center rounded-full bg-[linear-gradient(135deg,#f6e7bf,#c09248)] text-[#2a180c] active:cursor-grabbing"><GripVertical size={14} /></span>
                       {BLOCKS[b.type].label}
+                    </span>
+                    <span className={cx("absolute top-3 right-3 z-10 flex items-center gap-0.5 rounded-full bg-[#2a1320] p-1 text-[#fbf1e2] shadow-lg transition-opacity", sel === b.id ? "opacity-100" : "opacity-0 group-hover/blk:opacity-100")} onClick={(e) => e.stopPropagation()}>
+                      {(() => { const i = page.blocks.findIndex((x) => x.id === b.id); return <>
+                        <CanvasBtn label="Naikkan bagian" onClick={() => move(b.id, -1)} disabled={i === 0}><ArrowUp size={15} /></CanvasBtn>
+                        <CanvasBtn label="Turunkan bagian" onClick={() => move(b.id, 1)} disabled={i === page.blocks.length - 1}><ArrowDown size={15} /></CanvasBtn>
+                        <CanvasBtn label="Sembunyikan bagian" onClick={() => toggle(b.id)}><EyeOff size={15} /></CanvasBtn>
+                        <span className="mx-0.5 h-4 w-px bg-white/20" />
+                        <CanvasBtn label="Hapus bagian" danger onClick={() => remove(b.id)}><Trash2 size={15} /></CanvasBtn>
+                      </>; })()}
                     </span>
                     {over === b.id && drag && <span className="pointer-events-none absolute inset-x-0 top-1/2 z-10 mx-auto w-max -translate-y-1/2 rounded-full bg-[#2a1320] px-4 py-2 text-[13px] font-semibold text-[#f6e7bf] shadow-xl">Lepas untuk menukar dengan {BLOCKS[drag && page.blocks.find((x) => x.id === drag)?.type || b.type].label}</span>}
                     {node}
@@ -342,6 +379,9 @@ function summary(b: Block) {
   const p = b.props;
   return p.title || p.text || (b.type === "menu" ? "Semua menu aktif" : "") || BLOCKS[b.type].desc;
 }
+const CanvasBtn = ({ label, children, danger, ...r }: { label: string; children: ReactNode; onClick: () => void; disabled?: boolean; danger?: boolean }) => (
+  <button type="button" aria-label={label} title={label} className={cx("grid size-8 place-items-center rounded-full transition-colors disabled:opacity-30", danger ? "hover:bg-[#c0392b]" : "hover:bg-white/15")} {...r}>{children}</button>
+);
 const Mini = ({ label, children, ...r }: { label: string; children: ReactNode; onClick: () => void; disabled?: boolean }) => (
   <button type="button" aria-label={label} title={label} className="grid size-8 place-items-center rounded text-ink-3 hover:bg-paper-2 hover:text-ink disabled:opacity-30" {...r}>{children}</button>
 );
@@ -421,6 +461,7 @@ function FieldEditor({ f, value, onChange, site, props, setProp, menu }: { f: Fi
         </fieldset>
       );
     }
+    case "facilities": return <FacilitiesEditor label={f.label} items={(value || []).map(facItem)} onChange={onChange} />;
     case "menupick": return <MenuPicker label={f.label} props={props} setProp={setProp} menu={menu} withCount={"count" in props || props.count != null} />;
     case "hours": return <HoursEditor props={props} setProp={setProp} />;
     case "contacts": return <ContactsEditor items={value?.length ? value : defaultContacts()} onChange={onChange} site={site} />;
@@ -442,6 +483,35 @@ function FieldEditor({ f, value, onChange, site, props, setProp, menu }: { f: Fi
       );
     }
   }
+}
+
+/* ===== Fasilitas: teks + ikon pilihan ===== */
+function FacilitiesEditor({ label, items, onChange }: { label: string; items: FacItem[]; onChange: (v: FacItem[]) => void }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const set = (i: number, p: Partial<FacItem>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  return (
+    <fieldset className="min-w-0"><legend className="mb-1.5 text-[0.875rem] font-semibold">{label}</legend>
+      <div className="grid gap-2">{items.map((it, i) => { const I = (it.icon && FAC_ICONS[it.icon]?.icon) || Check; return (
+        <div key={i} className="rounded-xl border border-line bg-card p-2">
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i} aria-label={`Pilih ikon ${it.t || "fasilitas"}`} title="Pilih ikon"
+              className={cx("grid size-10 shrink-0 place-items-center rounded-lg border transition-colors", open === i ? "border-[#c09248] bg-[#fbf1dd] text-[#7a1f3a]" : "border-line-2 text-[#7a1f3a] hover:border-[#c09248]")}><I size={18} /></button>
+            <Input aria-label={`${label} ${i + 1}`} value={it.t} placeholder="Nama fasilitas" onChange={(e) => set(i, { t: e.target.value })} />
+            <Mini label="Hapus" onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 size={15} /></Mini>
+          </div>
+          {open === i && (
+            <div role="radiogroup" aria-label="Ikon" className="mt-2 grid grid-cols-6 gap-1 rounded-lg bg-paper p-1.5">
+              {Object.entries(FAC_ICONS).map(([k, v]) => { const on = it.icon === k; return (
+                <button key={k} type="button" role="radio" aria-checked={on} aria-label={v.label} title={v.label} onClick={() => { set(i, { icon: k }); setOpen(null); }}
+                  className={cx("grid aspect-square place-items-center rounded-md transition-colors", on ? "bg-[#7a1f3a] text-white" : "text-ink-2 hover:bg-card hover:text-[#7a1f3a]")}><v.icon size={17} /></button>
+              ); })}
+            </div>
+          )}
+        </div>
+      ); })}</div>
+      <Button size="sm" variant="ghost" className="mt-2" icon={<Plus size={15} />} onClick={() => { onChange([...items, { t: "", icon: "lain" }]); setOpen(items.length); }} disabled={items.length >= 12}>Tambah fasilitas</Button>
+    </fieldset>
+  );
 }
 
 /* ===== Tombol & tujuannya: dipilih dari daftar, bukan diketik ===== */
@@ -536,6 +606,59 @@ function PagesPanel({ site, commit, current, open }: { site: Site; commit: (fn: 
   );
 }
 
+/* ===== Header: logo, nama, tombol navigasi ===== */
+async function shrinkImage(file: File, size = 192): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+    const c = document.createElement("canvas"); c.width = c.height = size;
+    const g = c.getContext("2d")!; const s = Math.min(img.width, img.height);
+    g.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+    const webp = c.toDataURL("image/webp", 0.86);
+    return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/png");
+  } finally { URL.revokeObjectURL(url); }
+}
+function HeaderPanel({ site, commit, ws, onBack }: { site: Site; commit: (fn: (s: Site) => void) => void; ws: any; onBack: () => void }) {
+  const [err, setErr] = useState<string | null>(null);
+  const view = { ...publicView(ws), site };
+  const pick = async (f?: File) => {
+    setErr(null); if (!f) return;
+    if (!f.type.startsWith("image/")) return setErr("Pilih berkas gambar (PNG, JPG, atau WebP).");
+    if (f.size > 8 * 1024 * 1024) return setErr("Gambar terlalu besar. Maksimal 8 MB.");
+    try { const d = await shrinkImage(f); commit((s) => { s.logo = d; }); } catch { setErr("Gambar tidak bisa dibaca. Coba berkas lain."); }
+  };
+  return (
+    <>
+      <div className="flex shrink-0 items-center gap-2 border-b border-line p-2">
+        <button type="button" onClick={onBack} className="inline-flex h-9 items-center gap-1 rounded-md px-2 text-[0.875rem] font-semibold text-ink-2 hover:bg-paper-2"><ChevronLeft size={17} />Semua bagian</button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="mb-5 flex items-center gap-3">
+          <span className="grid size-10 place-items-center rounded-md bg-forest-soft text-forest"><NavIcon size={18} /></span>
+          <div><h2 className="font-display text-[1.25rem] leading-tight">Header & navigasi</h2><p className="text-[0.8125rem] text-ink-3">Tetap tampil di atas semua halaman, tidak bisa dihapus.</p></div>
+        </div>
+        <fieldset className="grid gap-3 rounded-xl border border-line bg-paper/60 p-3">
+          <legend className="px-1 text-[0.875rem] font-semibold">Logo</legend>
+          <div className="flex items-center gap-4">
+            <div style={THEMES[site.theme]?.vars ? Object.fromEntries(Object.entries(THEMES[site.theme].vars).map(([k, v]) => [`--s-${k}`, v])) : undefined}><SiteLogo view={view} size={64} /></div>
+            <div className="grid gap-2">
+              <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-line-2 bg-card px-3 text-[0.875rem] font-semibold hover:border-forest">
+                <Upload size={15} />{site.logo ? "Ganti gambar" : "Unggah logo"}
+                <input type="file" accept="image/*" className="sr-only" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+              {site.logo && <Button size="sm" variant="ghost" className="text-bad" icon={<Trash2 size={14} />} onClick={() => commit((s) => { delete s.logo; })}>Pakai huruf awal</Button>}
+            </div>
+          </div>
+          <p className="text-[0.75rem] text-ink-3">{site.logo ? "Gambar dipotong persegi dan diperkecil otomatis." : `Belum ada gambar: logo memakai huruf pertama nama, "${(ws.settings.name || "?").charAt(0).toUpperCase()}".`}</p>
+          {err && <p role="alert" className="text-[0.8125rem] text-bad">{err}</p>}
+        </fieldset>
+        <div className="mt-4"><CtaEditor label="Tombol di pojok kanan atas" value={site.navCta} onChange={(c) => commit((s) => { s.navCta = c; })} site={site} /></div>
+        <p className="mt-4 text-[0.8125rem] leading-relaxed text-ink-3">Menu halaman di header mengikuti tab <b>Halaman</b> (atur nama & urutan di sana). Nama rumah makan diambil dari <Link to="/app/pengaturan" className="font-semibold text-forest underline underline-offset-2">Pengaturan</Link>.</p>
+      </div>
+    </>
+  );
+}
+
 /* ===== Tema & tombol navigasi ===== */
 function ThemePanel({ site, commit }: { site: Site; commit: (fn: (s: Site) => void) => void }) {
   return (
@@ -552,8 +675,23 @@ function ThemePanel({ site, commit }: { site: Site; commit: (fn: (s: Site) => vo
           ); })}
         </div>
       </fieldset>
-      <CtaEditor label="Tombol di pojok kanan atas" value={site.navCta} onChange={(c) => commit((s) => { s.navCta = c; })} site={site} />
-      <p className="text-[0.8125rem] leading-relaxed text-ink-3">Nama, logo huruf, alamat, nomor WhatsApp, dan jam buka diambil dari <Link to="/app/pengaturan" className="font-semibold text-forest underline underline-offset-2">Pengaturan</Link>.</p>
+      <fieldset>
+        <legend className="mb-2 text-[0.875rem] font-semibold">Huruf</legend>
+        <div className="grid gap-2" role="radiogroup">
+          {(Object.keys(FONTS) as SiteFont[]).map((k) => { const F = FONTS[k]; const on = (site.font || "klasik") === k; return (
+            <button key={k} type="button" role="radio" aria-checked={on} onClick={() => commit((s) => { s.font = k; })} className={cx("flex items-center gap-3 rounded-md border p-3 text-left", on ? "border-forest ring-2 ring-forest/25" : "border-line hover:border-line-2")}>
+              <span className="grid size-11 shrink-0 place-items-center rounded-md bg-paper text-[1.4rem]" style={{ fontFamily: F.display }}>Aa</span>
+              <span className="min-w-0 flex-1"><span className="block text-[1.1rem] leading-tight" style={{ fontFamily: F.display }}>{F.name}</span><span className="block text-[0.8125rem] text-ink-3" style={{ fontFamily: F.body }}>{F.desc}</span></span>
+              {on && <Check size={18} className="text-forest" />}
+            </button>
+          ); })}
+        </div>
+      </fieldset>
+      <div className="grid gap-3">
+        <Field label="Ukuran judul"><Segmented size="sm" label="Ukuran judul" value={site.headScale || "m"} onChange={(v) => commit((s) => { s.headScale = v; })} options={[{ value: "s", label: "Kecil" }, { value: "m", label: "Sedang" }, { value: "l", label: "Besar" }]} /></Field>
+        <Field label="Ketebalan judul"><Segmented size="sm" label="Ketebalan judul" value={site.headWeight || "regular"} onChange={(v) => commit((s) => { s.headWeight = v; })} options={[{ value: "light", label: "Tipis" }, { value: "regular", label: "Normal" }, { value: "bold", label: "Tebal" }]} /></Field>
+      </div>
+      <p className="text-[0.8125rem] leading-relaxed text-ink-3">Logo & tombol pojok kanan atas diatur di bagian <b>Header & navigasi</b>. Alamat, nomor WhatsApp, dan jam buka diambil dari <Link to="/app/pengaturan" className="font-semibold text-forest underline underline-offset-2">Pengaturan</Link>.</p>
     </div>
   );
 }
@@ -572,7 +710,16 @@ function MenuPicker({ label, props, setProp, menu, withCount }: { label: string;
         options={[{ value: "auto", label: "Otomatis" }, { value: "manual", label: "Pilih sendiri" }]} />
       {mode === "auto" ? (
         <>
-          <p className="text-[0.8125rem] text-ink-3">{withCount ? "Menu bertanda andalan tampil lebih dulu; status habis ikut stok." : "Semua menu aktif, dikelompokkan per kategori. Menu baru langsung ikut tampil."}</p>
+          {withCount ? (() => {
+            const fav = menu.filter((m) => m.active && m.featured);
+            const auto = (fav.length ? fav : menu.filter((m) => m.active).sort((a, b) => b.price - a.price)).slice(0, props.count || 3);
+            return (
+              <div className="grid gap-2 rounded-lg bg-card p-3 text-[0.8125rem] leading-relaxed text-ink-2">
+                <p className="flex gap-2"><Info size={15} className="mt-0.5 shrink-0 text-[#a8772f]" /><span><b>Kenapa otomatis?</b> Hidangan diambil dari menu yang Anda beri tanda <b>bintang “Andalan”</b> di <Link to="/app/menu" className="font-semibold text-forest underline underline-offset-2">Menu & resep</Link>{fav.length ? "" : " (belum ada, jadi dipakai menu termahal)"}. Mengubah tanda bintang langsung mengubah website, dan menu yang bahannya habis otomatis berlabel “Habis”.</span></p>
+                <p className="text-ink-3">Tampil sekarang: {auto.map((m) => m.name).join(", ") || "—"}</p>
+              </div>
+            );
+          })() : <p className="text-[0.8125rem] text-ink-3">Semua menu aktif, dikelompokkan per kategori. Menu baru langsung ikut tampil.</p>}
           {withCount && <Field label="Jumlah hidangan"><Stepper label="Jumlah hidangan" value={props.count || 3} min={1} max={6} onChange={(v) => setProp("count", v)} /></Field>}
         </>
       ) : (

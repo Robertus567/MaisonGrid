@@ -1,67 +1,45 @@
 import { useId } from "react";
 import { cx } from "../lib/format";
 
-/* Logo MaisonGrid — lambang brasserie Prancis:
-   - Pintu lengkung emas = "maison", rumah makan tempat tamu disambut.
-   - Kanopi bergaris bordeaux-krem = kanopi khas bistro Paris di depan rumah makan.
-   - Tudung saji (cloche) emas di nampan = hidangan yang disajikan dengan hormat.
-   - Belah ketupat di puncak = batu kunci lengkung; garis-garis kanopi juga membentuk "grid" yang rapi.
-   Latar noir → bordeaux beludru dengan aksen emas champagne. */
+/* Logo MaisonGrid — monogram "MG":
+   - huruf M bergaya Didone (garis tebal-tipis) di tengah,
+   - dililit lengkung G emas yang terbuka ke kanan dengan palang ke dalam,
+   - belah ketupat kecil di puncak sebagai batu kunci,
+   - di atas ubin bordeaux beludru dengan bingkai emas tipis. */
 export function LogoMark({ size = 32, className }: { size?: number; className?: string; invert?: boolean }) {
   const id = useId().replace(/:/g, "");
+  const g = `url(#g${id})`;
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" className={className} aria-hidden>
-        <defs>
-        <linearGradient id={`b${id}`} x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#2a0d18"/>
-        <stop offset=".55" stopColor="#5e1429"/>
-        <stop offset="1" stopColor="#8c2742"/>
-        </linearGradient>
-        <linearGradient id={`g${id}`} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#fbeec8"/>
-        <stop offset=".5" stopColor="#e0bd76"/>
-        <stop offset="1" stopColor="#b48640"/>
-        </linearGradient>
-        <clipPath id={`a${id}`}>
-        <path d="M12.5 41V23.5a11.5 11.5 0 0 1 23 0V41z"/>
-        </clipPath>
-        </defs>
-        <rect width="48" height="48" rx="12" fill={`url(#b${id})`}/>
-        <path d="M12.5 41V23.5a11.5 11.5 0 0 1 23 0V41z" fill="#1c0910" opacity=".55"/>
-        <g clipPath={`url(#a${id})`}>
-        <path d="M10 10h28v17H10z" fill="#f8ecd8"/>
-        <g fill="#a6354f">
-        <path d="M13.7 10h3.3v17h-3.3zM20.3 10h3.3v17h-3.3zM26.9 10h3.3v17h-3.3zM33.5 10h3.3v17h-3.3z"/>
-        </g>
-        <g fill="#f8ecd8">
-        <circle cx="13.85" cy="27" r="1.65"/>
-        <circle cx="20.45" cy="27" r="1.65"/>
-        <circle cx="27.05" cy="27" r="1.65"/>
-        <circle cx="33.65" cy="27" r="1.65"/>
-        </g>
-        <g fill="#a6354f">
-        <circle cx="17.15" cy="27" r="1.65"/>
-        <circle cx="23.75" cy="27" r="1.65"/>
-        <circle cx="30.35" cy="27" r="1.65"/>
-        </g>
-        </g>
-        <path d="M17 37.2a7 7 0 0 1 14 0z" fill={`url(#g${id})`}/>
-        <circle cx="24" cy="29.4" r="1.15" fill={`url(#g${id})`}/>
-        <rect x="15" y="37.4" width="18" height="1.9" rx=".95" fill={`url(#g${id})`}/>
-        <path d="M12.5 41V23.5a11.5 11.5 0 0 1 23 0V41" fill="none" stroke={`url(#g${id})`} strokeWidth="1.7"/>
-        <path d="M10.5 41.2h27" stroke={`url(#g${id})`} strokeWidth="1.7" strokeLinecap="round"/>
-        <path d="M24 7.2l1.6 2.6L24 12.4l-1.6-2.6z" fill={`url(#g${id})`}/>
+      <defs>
+        <linearGradient id={`b${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2a0b17" /><stop offset=".55" stopColor="#5b1328" /><stop offset="1" stopColor="#86233f" /></linearGradient>
+        <linearGradient id={`g${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fdf0cc" /><stop offset=".5" stopColor="#e2bf78" /><stop offset="1" stopColor="#b0813c" /></linearGradient>
+        <radialGradient id={`s${id}`} cx=".3" cy=".2" r=".9"><stop offset="0" stopColor="#fff" stopOpacity=".16" /><stop offset=".6" stopColor="#fff" stopOpacity="0" /></radialGradient>
+      </defs>
+      <rect width="48" height="48" rx="13" fill={`url(#b${id})`} />
+      <rect width="48" height="48" rx="13" fill={`url(#s${id})`} />
+      <rect x="2.6" y="2.6" width="42.8" height="42.8" rx="10.6" fill="none" stroke={g} strokeOpacity=".38" strokeWidth=".7" />
+      <path d="M34.6 15.2 A13.4 13.4 0 1 0 38.35 25.6" fill="none" stroke={g} strokeWidth="2.1" strokeLinecap="round" />
+      <rect x="31.6" y="24.55" width="7.8" height="2.1" rx="1.05" fill={g} />
+      <g fill={g}>
+        <path d="M16.3 17.2h1.05v12.6h-1.05z" />
+        <path d="M16.6 17.2h2.6l4.6 10.6-1.25 2.6z" />
+        <path d="M27.55 17.2h1.05l-5.25 12.6-.62-1.6z" />
+        <path d="M27.4 17.2h2.6v12.6h-2.6z" />
+        <path d="M14.9 29.6h3.85v.95h-3.85zM26.1 29.6h5.3v.95h-5.3zM14.9 16.6h2.9v.9h-2.9zM27.4 16.6h4v.9h-4z" />
+      </g>
+      <path d="M24 5.4l1.5 2.3L24 10l-1.5-2.3z" fill={g} />
     </svg>
   );
 }
 
+/** Logo lengkap: monogram + nama satu baris, satu jenis huruf. */
 export function Logo({ className, invert, size = 30 }: { className?: string; invert?: boolean; size?: number }) {
   return (
     <span className={cx("inline-flex items-center gap-2.5", className)}>
       <LogoMark size={size} />
-      <span className="flex flex-col leading-none">
-        <span className={cx("font-display text-[1.32rem] font-semibold italic tracking-[-0.01em]", invert ? "text-[#fbf1e2]" : "text-[#4a0f24]")}>Maison</span>
-        <span className={cx("mt-0.5 font-sans text-[0.62rem] font-semibold tracking-[0.42em]", invert ? "text-[#e0bd76]" : "text-[#a07432]")}>GRID</span>
+      <span className={cx("font-display text-[1.34rem] leading-none font-semibold tracking-[-0.01em] whitespace-nowrap", invert ? "text-[#fbf1e2]" : "text-[#4a0f24]")}>
+        Maison<span className={invert ? "text-[#e2bf78]" : "text-[#a87a35]"}>Grid</span>
       </span>
     </span>
   );

@@ -47,6 +47,8 @@ export interface WorldProps {
   onPickProduct?: (i: Ingredient) => void;
   marketFocus?: MarketFocus;
   autoRotate?: boolean;
+  /** tamu boleh mengetuk meja terisi juga (widget website: hanya melihat info) */
+  pickAny?: boolean;
   labels?: boolean;
   liftOpen?: boolean;
   /** jeda kendali mode jalan (panel fitur terbuka) */
@@ -454,7 +456,7 @@ function useAnchors(p: WorldProps): Anchor[] {
   plan.tables.forEach((pt) => {
     const st = tableState(p.ws, pt.table);
     const chosen = p.pickTable === pt.table.id;
-    const canPick = !!p.onTable && (!guest || st === "free" || chosen);
+    const canPick = !!p.onTable && (!guest || p.pickAny || st === "free" || chosen);
     const dot = chosen ? "#d4a857" : guest ? (st === "free" ? "#2f8a5a" : "#9a9387") : TABLE_DOT[st];
     const bill = !guest ? openBillOfTable(p.ws, pt.table.id) : null;
     out.push({ id: "t" + pt.table.id, x: pt.x, y: 1.45, z: pt.z, z2: 2, node: (

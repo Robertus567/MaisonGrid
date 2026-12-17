@@ -1,3 +1,4 @@
+import { LuxLoader } from "../ui/LuxLoader";
 import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Bell, LogOut, MoreHorizontal, CloudOff, Cloud, HardDrive, X, ChevronRight, PanelLeftClose, Crown, Sparkles, Box, Square, Sun, Moon, TreePine } from "lucide-react";
@@ -30,14 +31,7 @@ export function AppGate() {
 }
 
 export function Loading() {
-  return (
-    <div className="grid min-h-dvh place-items-center bg-paper">
-      <div className="flex flex-col items-center gap-4">
-        <LogoMark size={44} className="anim-pulse" />
-        <p className="text-[0.9rem] text-ink-3">Menyiapkan rumah makan…</p>
-      </div>
-    </div>
-  );
+  return <LuxLoader />;
 }
 export function Centered({ title, desc, action }: { title: string; desc?: string; action?: ReactNode }) {
   return (
