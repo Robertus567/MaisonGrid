@@ -18,7 +18,7 @@ export default function Landing() {
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pt-12 pb-16 md:pt-20 lg:grid-cols-[1fr_1.15fr]">
         <div>
           <p className="mb-4 text-[0.75rem] font-semibold tracking-[0.16em] text-brass uppercase">Untuk rumah makan, warung, dan resto keluarga</p>
-          <h1 className="font-display text-[2.6rem] leading-[1.04] tracking-[-0.02em] md:text-[3.6rem]">Seluruh rumah makan Anda, tertata dalam satu denah.</h1>
+          <h1 className="font-display text-[2.6rem] leading-[1.04] tracking-[-0.02em] md:text-[3.6rem]">Seluruh rumah makan Anda, <span className="text-luxe italic">tertata dalam satu denah.</span></h1>
           <p className="mt-5 max-w-xl text-[1.0625rem] leading-relaxed text-ink-2">Tamu memesan dari HP di meja. Dapur memasak sesuai antrean dan stok bahan terpotong otomatis. Kasir menutup tagihan, keuangan tercatat sendiri. Pemilik melihat semuanya dari denah 3D gedungnya.</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/mulai" className="inline-flex h-12 items-center gap-2 rounded-md bg-forest px-5 font-semibold text-white hover:bg-forest-2">Coba dengan data contoh<ArrowRight size={17} /></Link>
@@ -59,13 +59,13 @@ export default function Landing() {
       </section>
 
       {/* Modul */}
-      <section className="bg-forest-ink text-[#f3eee4]">
+      <section className="bg-forest-ink text-[#fbeef5]">
         <div className="mx-auto max-w-6xl px-5 py-20">
           <p className="mb-3 text-[0.75rem] font-semibold tracking-[0.16em] text-brass-2 uppercase">Yang ada di dalamnya</p>
           <h2 className="max-w-2xl font-display text-[2rem] leading-tight md:text-[2.6rem]">Katalog menu, transaksi, dan pergerakan stok saling terhubung.</h2>
           <div className="mt-12 grid gap-px overflow-hidden rounded-lg bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
             {MODULES.map((m) => (
-              <Link key={m.t} to={m.to} className="group bg-forest-ink p-6 transition-colors hover:bg-[#1a3d30]">
+              <Link key={m.t} to={m.to} className="group bg-forest-ink p-6 transition-colors hover:bg-white/5">
                 <m.icon size={22} className="text-brass-2" />
                 <h3 className="mt-4 font-sans text-[1.0625rem] font-semibold text-white">{m.t}</h3>
                 <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-[#cfd8d2]">{m.d}</p>

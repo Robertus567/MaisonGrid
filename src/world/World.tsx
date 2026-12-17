@@ -200,7 +200,7 @@ function goalFor(p: WorldProps & { plan: FloorPlan; y0: number }, size: { width:
 }
 
 /* ===== Mode jalan ===== */
-const ROLE_COLOR: Record<string, string> = { owner: "#1f4a3a", deputy: "#2b5f4b", cashier: "#2d5b86", chef: "#f4f1ea", waiter: "#a8792e", guest: "#b0392a" };
+const ROLE_COLOR: Record<string, string> = { owner: "#7a2f72", deputy: "#b8456b", cashier: "#2d5b86", chef: "#f4f1ea", waiter: "#a8792e", guest: "#b0392a" };
 
 function Walker({ plan, viewer, y0, input, onNear }: { plan: FloorPlan; viewer: string; y0: number; input?: MutableRefObject<{ x: number; y: number }>; onNear?: (n: Near) => void }) {
   const me = useRef<THREE.Group>(null);

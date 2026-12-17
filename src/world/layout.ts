@@ -5,7 +5,7 @@ import type { Area } from "../domain/roles";
 import type { TableState } from "../domain/logic";
 
 export const TABLE_TONE: Record<TableState, string> = { free: "#d9c9ab", occupied: "#9cc3ad", requested: "#ecc777", dirty: "#b3a998" };
-export const TABLE_DOT: Record<TableState, string> = { free: "#b7a88c", occupied: "#1f4a3a", requested: "#96620f", dirty: "#767b72" };
+export const TABLE_DOT: Record<TableState, string> = { free: "#b7a88c", occupied: "#8e3277", requested: "#96620f", dirty: "#767b72" };
 
 export const W = 12; // setengah lebar gedung
 export const H = 8; // setengah kedalaman gedung

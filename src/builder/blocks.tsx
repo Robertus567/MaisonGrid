@@ -7,10 +7,11 @@ import { cx, money } from "../lib/format";
 
 /* ===== Tema: sedikit pilihan yang sudah serasi, supaya pemilik tidak perlu jadi desainer ===== */
 export const THEMES: Record<SiteTheme, { name: string; desc: string; vars: Record<string, string>; serif: boolean }> = {
-  kenanga: { name: "Kenanga", desc: "Krem hangat, hijau tua, aksen kuningan", serif: true, vars: { bg: "#f7f3ec", surface: "#fffdf9", ink: "#1b1e1a", muted: "#5d625a", accent: "#1f4a3a", accentInk: "#ffffff", soft: "#e2ece5", line: "#e3dacb", brass: "#a8792e" } },
-  arang: { name: "Arang", desc: "Gelap elegan untuk makan malam", serif: true, vars: { bg: "#171715", surface: "#21211e", ink: "#f2ede3", muted: "#b3ad9f", accent: "#d7a24a", accentInk: "#171715", soft: "#2c2b27", line: "#36352f", brass: "#d7a24a" } },
-  pesisir: { name: "Pesisir", desc: "Putih bersih dan biru laut", serif: false, vars: { bg: "#f6f8f8", surface: "#ffffff", ink: "#14232b", muted: "#55656d", accent: "#1d5f86", accentInk: "#ffffff", soft: "#e0ecf3", line: "#dbe4e8", brass: "#c5803a" } },
-  kunyit: { name: "Kunyit", desc: "Kuning kunyit dan cokelat tua, ramai dan ramah", serif: true, vars: { bg: "#fbf3df", surface: "#fffaf0", ink: "#2b1d12", muted: "#6b5747", accent: "#8a3b1c", accentInk: "#fff6e6", soft: "#f4dfaa", line: "#ead8b0", brass: "#c98a1a" } },
+  anggrek: { name: "Anggrek", desc: "Blush lembut, plum anggur, kilau emas", serif: true, vars: { bg: "#fcf4f6", surface: "#fffcfd", ink: "#2a1a2c", muted: "#6a5870", accent: "#7a2f72", accentInk: "#ffffff", soft: "#f8e6ef", line: "#efdbe4", brass: "#c98a2b", grad: "linear-gradient(135deg,#5a2463,#8e3277 50%,#b8456b)" } },
+  kenanga: { name: "Kenanga", desc: "Krem hangat, hijau tua, aksen kuningan", serif: true, vars: { bg: "#f7f3ec", surface: "#fffdf9", ink: "#1b1e1a", muted: "#5d625a", accent: "#1f4a3a", accentInk: "#ffffff", soft: "#e2ece5", line: "#e3dacb", brass: "#a8792e" , grad: "linear-gradient(135deg,#163a2d,#1f4a3a 55%,#2f6a52)" } },
+  arang: { name: "Arang", desc: "Gelap elegan untuk makan malam", serif: true, vars: { bg: "#171715", surface: "#21211e", ink: "#f2ede3", muted: "#b3ad9f", accent: "#d7a24a", accentInk: "#171715", soft: "#2c2b27", line: "#36352f", brass: "#d7a24a" , grad: "linear-gradient(135deg,#b9832f,#d7a24a 55%,#ecc172)" } },
+  pesisir: { name: "Pesisir", desc: "Putih bersih dan biru laut", serif: false, vars: { bg: "#f6f8f8", surface: "#ffffff", ink: "#14232b", muted: "#55656d", accent: "#1d5f86", accentInk: "#ffffff", soft: "#e0ecf3", line: "#dbe4e8", brass: "#c5803a" , grad: "linear-gradient(135deg,#164c6d,#1d5f86 55%,#2f7fae)" } },
+  kunyit: { name: "Kunyit", desc: "Kuning kunyit dan cokelat tua, ramai dan ramah", serif: true, vars: { bg: "#fbf3df", surface: "#fffaf0", ink: "#2b1d12", muted: "#6b5747", accent: "#8a3b1c", accentInk: "#fff6e6", soft: "#f4dfaa", line: "#ead8b0", brass: "#c98a1a" , grad: "linear-gradient(135deg,#6e2c12,#8a3b1c 55%,#a8552a)" } },
 };
 export const themeStyle = (t: SiteTheme): CSSProperties => Object.fromEntries(Object.entries(THEMES[t].vars).map(([k, v]) => [`--s-${k}`, v])) as CSSProperties;
 
@@ -35,7 +36,7 @@ export function CtaButton({ cta, c, variant = "solid", className }: { cta?: Cta;
   if (!cta?.label) return null;
   const r = resolve(cta.to, c);
   const cls = cx("inline-flex h-12 items-center justify-center rounded-[6px] px-5 text-[0.95rem] font-semibold transition-[filter,background] hover:brightness-110",
-    variant === "solid" ? "bg-[var(--s-accent)] text-[var(--s-accentInk)]" : variant === "light" ? "bg-[var(--s-surface)] text-[var(--s-ink)]" : "border border-[var(--s-ink)]/25 text-[var(--s-ink)] hover:bg-[var(--s-ink)]/5", className);
+    variant === "solid" ? "bg-[var(--s-accent)] [background-image:var(--s-grad)] text-[var(--s-accentInk)]" : variant === "light" ? "bg-[var(--s-surface)] text-[var(--s-ink)]" : "border border-[var(--s-ink)]/25 text-[var(--s-ink)] hover:bg-[var(--s-ink)]/5", className);
   const internal = c.onNav && (cta.to.kind === "page" || cta.to.kind === "section");
   if (internal) return <button type="button" className={cls} onClick={() => c.onNav!(cta.to.kind === "page" || cta.to.kind === "section" ? (cta.to as any).pageId : "", cta.to.kind === "section" ? cta.to.blockId : undefined)}>{cta.label}</button>;
   if (!r.href) return <span className={cx(cls, "opacity-60")}>{cta.label}</span>;
@@ -44,7 +45,7 @@ export function CtaButton({ cta, c, variant = "solid", className }: { cta?: Cta;
 
 /* ===== Blok ===== */
 const Wrap = ({ id, children, tone, className }: { id: string; children: ReactNode; tone?: "soft" | "surface" | "accent"; className?: string }) => (
-  <section id={id} className={cx("scroll-mt-20 px-5 py-14 @3xl:px-8 @3xl:py-20", tone === "soft" && "bg-[var(--s-soft)]", tone === "surface" && "bg-[var(--s-surface)]", tone === "accent" && "bg-[var(--s-accent)] text-[var(--s-accentInk)]", className)}>
+  <section id={id} className={cx("scroll-mt-20 px-5 py-14 @3xl:px-8 @3xl:py-20", tone === "soft" && "bg-[var(--s-soft)]", tone === "surface" && "bg-[var(--s-surface)]", tone === "accent" && "bg-[var(--s-accent)] [background-image:var(--s-grad)] text-[var(--s-accentInk)]", className)}>
     <div className="mx-auto max-w-6xl">{children}</div>
   </section>
 );
@@ -58,7 +59,7 @@ export function BlockView({ b, c, theme, page }: { b: Block; c: LinkCtx; theme: 
   const menu = c.view.menu;
   switch (b.type) {
     case "announce":
-      return <div id={b.id} className="bg-[var(--s-accent)] px-5 py-2.5 text-center text-[0.875rem] font-medium text-[var(--s-accentInk)]">{p.text}</div>;
+      return <div id={b.id} className="bg-[var(--s-accent)] [background-image:var(--s-grad)] px-5 py-2.5 text-center text-[0.875rem] font-medium text-[var(--s-accentInk)]">{p.text}</div>;
     case "hero":
       return (
         <section id={b.id} className="px-5 pt-10 pb-14 @3xl:px-8 @3xl:pt-16 @3xl:pb-24">
@@ -288,7 +289,7 @@ export function SitePageView({ view, page, c, mobileNav, setMobileNav, wrap }: {
     <div style={themeStyle(t)} className="@container min-h-full bg-[var(--s-bg)] text-[var(--s-ink)] font-sans">
       <header className="sticky top-0 z-20 border-b border-[var(--s-line)] bg-[var(--s-bg)]/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5 @3xl:px-8">
-          <span className="flex min-w-0 items-center gap-2.5"><span className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-[var(--s-accent)] font-display text-[1.1rem] font-semibold text-[var(--s-accentInk)]">{view.settings.logoText || view.settings.name[0]}</span><span className={cx("truncate text-[1.15rem]", serif ? "font-display font-semibold" : "font-semibold")}>{view.settings.name}</span></span>
+          <span className="flex min-w-0 items-center gap-2.5"><span className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-[var(--s-accent)] [background-image:var(--s-grad)] font-display text-[1.1rem] font-semibold text-[var(--s-accentInk)]">{view.settings.logoText || view.settings.name[0]}</span><span className={cx("truncate text-[1.15rem]", serif ? "font-display font-semibold" : "font-semibold")}>{view.settings.name}</span></span>
           <nav aria-label="Menu website" className="ml-auto hidden items-center gap-7 @3xl:flex">{nav.map(link)}</nav>
           <span className="ml-auto @3xl:ml-0"><CtaButton cta={view.site.navCta} c={c} className="h-10 px-4 text-[0.875rem]" /></span>
           <button type="button" className="grid size-10 place-items-center rounded-md @3xl:hidden" aria-label="Buka menu halaman" aria-expanded={mobileNav} onClick={() => setMobileNav(!mobileNav)}><span className="grid gap-1.5"><span className="h-0.5 w-5 bg-current" /><span className="h-0.5 w-5 bg-current" /></span></button>

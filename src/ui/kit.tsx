@@ -8,11 +8,11 @@ import { useToasts } from "../store/toast";
 /* ---------- Tombol ---------- */
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "brass" | "quiet";
 const VAR: Record<Variant, string> = {
-  primary: "bg-forest text-[#fffdf9] hover:bg-forest-2 border border-forest shadow-[0_1px_0_rgba(255,255,255,.12)_inset]",
+  primary: "bg-forest text-[#fffcfd] border border-[#6a2a6a] ring-gold hover:brightness-110 hover:saturate-125",
   secondary: "bg-card text-ink border border-line-2 hover:border-ink-3 hover:bg-paper",
   ghost: "text-ink-2 hover:text-ink hover:bg-paper-2 border border-transparent",
   danger: "bg-card text-bad border border-[#e6c3bb] hover:bg-bad-soft",
-  brass: "bg-brass text-white border border-brass hover:bg-[#946a26]",
+  brass: "bg-brass text-white border border-[#8a5a14] ring-gold hover:brightness-110",
   quiet: "bg-paper-2 text-ink border border-transparent hover:bg-paper-3",
 };
 const SIZE = { sm: "h-9 px-3 text-[0.875rem] gap-1.5", md: "h-11 px-4 text-[0.9375rem] gap-2", lg: "h-12 px-5 text-base gap-2" };
@@ -21,7 +21,7 @@ export type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Var
 export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button({ variant = "primary", size = "md", loading, icon, block, className, children, disabled, type = "button", ...rest }, ref) {
   return (
     <button ref={ref} type={type} disabled={disabled || loading}
-      className={cx("inline-flex items-center justify-center rounded-md font-semibold whitespace-nowrap transition-colors duration-150 select-none disabled:opacity-50 disabled:cursor-not-allowed", VAR[variant], SIZE[size], block && "w-full", className)} {...rest}>
+      className={cx("inline-flex items-center justify-center rounded-md font-semibold whitespace-nowrap transition-[color,background-color,filter,border-color] duration-150 select-none disabled:opacity-50 disabled:cursor-not-allowed", VAR[variant], SIZE[size], block && "w-full", className)} {...rest}>
       {loading ? <Loader2 size={16} className="animate-spin" /> : icon}
       {children}
     </button>

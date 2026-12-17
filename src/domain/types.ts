@@ -224,7 +224,7 @@ export interface Block {
 
 export interface SitePage { id: string; title: string; slug: string; blocks: Block[]; inNav: boolean }
 
-export type SiteTheme = "kenanga" | "arang" | "pesisir" | "kunyit";
+export type SiteTheme = "anggrek" | "kenanga" | "arang" | "pesisir" | "kunyit";
 
 export interface Site {
   theme: SiteTheme;

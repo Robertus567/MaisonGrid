@@ -257,7 +257,7 @@ export function Market() {
   const sign = useCanvasTex(1024, 180, (g) => {
     g.fillStyle = "#f7f3ec"; g.fillRect(0, 0, 1024, 180);
     g.fillStyle = "#b0392a"; g.font = `700 86px ${SANS}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("GRAND PANGAN", 512, 72);
-    g.fillStyle = "#1f4a3a"; g.font = `600 34px ${SANS}`; g.fillText("M A R K E T  ·  segar setiap hari", 512, 144);
+    g.fillStyle = "#7a2f72"; g.font = `600 34px ${SANS}`; g.fillText("M A R K E T  ·  segar setiap hari", 512, 144);
   }, []);
   const { x, z } = MARKET;
   return (

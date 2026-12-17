@@ -9,7 +9,7 @@
   - Newsreader (serif editorial) untuk judul: hangat, berwibawa, seperti buku menu cetak.
   - Instrument Sans untuk UI & teks: tegas, sangat terbaca di layar kecil.
   - IBM Plex Mono hanya untuk nomor pesanan / jam, supaya mudah dicocokkan di dapur.
-  Palet diambil dari dapur sungguhan: hijau botol, kertas nasi, kuningan panci, merah cabai.
+  Palet "pesta malam": plum anggur, mawar, emas champagne, krem blush, dengan gradasi lembut.
 */
 @custom-variant hoverable (@media (hover: hover) and (pointer: fine));
 
@@ -18,25 +18,25 @@
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --color-paper: #f7f3ec;
-  --color-paper-2: #efe8dc;
-  --color-paper-3: #e6dccb;
-  --color-card: #fffdf9;
-  --color-ink: #1b1e1a;
-  --color-ink-2: #474c45;
-  --color-ink-3: #767b72;
-  --color-line: #e3dacb;
-  --color-line-2: #cfc3ae;
+  --color-paper: #fcf5f6;
+  --color-paper-2: #f6eaee;
+  --color-paper-3: #eedbe3;
+  --color-card: #fffcfd;
+  --color-ink: #241a26;
+  --color-ink-2: #514356;
+  --color-ink-3: #76667b;
+  --color-line: #f0dde5;
+  --color-line-2: #dcc3cf;
 
-  --color-forest: #1f4a3a;
-  --color-forest-2: #2b5f4b;
-  --color-forest-ink: #133126;
-  --color-forest-soft: #e2ece5;
-  --color-brass: #a8792e;
-  --color-brass-2: #c4974b;
-  --color-brass-soft: #f4ead6;
-  --color-chili: #b0392a;
-  --color-chili-soft: #f8e2dc;
+  --color-forest: #7a2f72;
+  --color-forest-2: #93397f;
+  --color-forest-ink: #34163a;
+  --color-forest-soft: #f7e5f0;
+  --color-brass: #a9741f;
+  --color-brass-2: #e2b35a;
+  --color-brass-soft: #fcefd9;
+  --color-chili: #c23a5a;
+  --color-chili-soft: #fbe1e8;
   --color-sky: #2d5b86;
   --color-sky-soft: #e1ebf4;
 
@@ -57,13 +57,19 @@
   color-scheme: light;
   --shadow-1: 0 1px 0 rgba(27, 30, 26, 0.04), 0 1px 2px rgba(27, 30, 26, 0.06);
   --shadow-2: 0 1px 0 rgba(27, 30, 26, 0.04), 0 12px 32px -16px rgba(27, 30, 26, 0.28);
-  --shadow-3: 0 24px 64px -24px rgba(19, 49, 38, 0.45);
+  --shadow-3: 0 24px 64px -24px rgba(70, 20, 70, 0.42);
 }
 
 @layer base {
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   background: var(--color-paper);
+  background-image:
+    radial-gradient(900px 520px at -5% -8%, rgba(250, 200, 224, .55), transparent 62%),
+    radial-gradient(760px 460px at 105% -4%, rgba(255, 226, 180, .5), transparent 60%),
+    radial-gradient(900px 640px at 60% 115%, rgba(214, 200, 250, .42), transparent 62%);
+  background-repeat: no-repeat;
+  min-height: 100dvh;
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 16px;
@@ -74,18 +80,19 @@ body {
 }
 h1, h2, h3, .font-display { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.012em; }
 .num { font-variant-numeric: tabular-nums; }
-::selection { background: #1f4a3a; color: #fffdf9; }
+::selection { background: #b23a74; color: #fffcfd; }
 
 }
 
 /* Fokus papan ketik selalu terlihat jelas (ketentuan lomba no. 6) */
 :focus { outline: none; }
 :focus-visible {
-  outline: 2.5px solid #a8792e;
+  outline: 2.5px solid #c2457f;
+  box-shadow: 0 0 0 5px rgba(226,179,90,.35);
   outline-offset: 2px;
   border-radius: 4px;
 }
-.focus-dark :focus-visible { outline-color: #f4ead6; }
+.focus-dark :focus-visible { outline-color: #f7d48a; }
 
 .skip-link {
   position: absolute; left: 12px; top: -60px; z-index: 200;
@@ -125,3 +132,27 @@ h1, h2, h3, .font-display { font-family: var(--font-display); font-optical-sizin
 /* area aman di HP berponi */
 .pb-safe { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 .pt-safe { padding-top: max(0px, env(safe-area-inset-top)); }
+
+/* ---------- Gradasi mewah: plum → mawar → emas ---------- */
+:root {
+  --grad-luxe: linear-gradient(135deg, #5a2463 0%, #8e3277 48%, #b8456b 100%);
+  --grad-night: linear-gradient(140deg, #2a1236 0%, #3f1a4c 45%, #5a2463 80%, #7a2f62 100%);
+  --grad-gold: linear-gradient(135deg, #8a5a14 0%, #b07c22 45%, #c99332 100%);
+  --grad-soft: linear-gradient(135deg, #fde7f0 0%, #fff1e0 52%, #efe6fd 100%);
+  --grad-text: linear-gradient(100deg, #7a2f72 0%, #c2457f 50%, #c98a2b 100%);
+}
+@layer utilities {
+  .bg-forest, .bg-luxe { background-image: var(--grad-luxe); }
+  .bg-forest-ink, .bg-night { background-image: var(--grad-night); }
+  .bg-brass { background-image: var(--grad-gold); }
+  .bg-forest-soft, .bg-soft { background-image: var(--grad-soft); }
+  .text-luxe { background: var(--grad-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .ring-gold { box-shadow: inset 0 1px 0 rgba(255, 236, 200, .35), 0 8px 22px -12px rgba(122, 47, 114, .65); }
+  .border-gold-grad { border: 1px solid transparent; background: linear-gradient(var(--color-card), var(--color-card)) padding-box, linear-gradient(135deg, #f0b8d2, #f3d39a, #cdbaf5) border-box; }
+}
+@layer components {
+  .card { box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 10px 30px -22px rgba(122, 47, 114, .35); }
+}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):focus-visible, textarea:focus-visible, select:focus-visible {
+  border-color: #c2457f;
+}

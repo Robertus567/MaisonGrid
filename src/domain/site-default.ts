@@ -3,7 +3,7 @@ import type { Site } from "./types.js";
 /** Website awal yang langsung layak terbit: teks sudah bermakna, tinggal disesuaikan pemilik. */
 export function defaultSite(name: string): Site {
   return {
-    theme: "kenanga",
+    theme: "anggrek",
     published: true,
     navCta: { label: "Pesan sekarang", to: { kind: "order" } },
     pages: [

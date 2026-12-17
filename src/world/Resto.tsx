@@ -270,7 +270,7 @@ function TeamBoard({ ws }: { ws: WorkspaceState }) {
   const staff = ws.staff.filter((s) => s.active).slice(0, 7);
   const tex = useCanvasTex(320, 256, (g) => {
     g.fillStyle = "#f4efe4"; g.fillRect(0, 0, 320, 256);
-    g.fillStyle = "#1f4a3a"; g.font = `600 26px ${SERIF}`; g.fillText("Tim hari ini", 18, 38);
+    g.fillStyle = "#7a2f72"; g.font = `600 26px ${SERIF}`; g.fillText("Tim hari ini", 18, 38);
     g.font = `500 17px ${SANS}`; g.fillStyle = "#30342f";
     staff.forEach((s, i) => g.fillText("• " + s.name.slice(0, 22), 18, 72 + i * 25));
   }, [staff.map((s) => s.name).join()]);

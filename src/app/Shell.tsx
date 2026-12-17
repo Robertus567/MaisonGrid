@@ -232,11 +232,11 @@ export function Shell() {
 
 function SideLink({ item, badge }: { item: NavItem; badge?: number }) {
   return (
-    <NavLink to={item.to} end={item.to === "/app"} className={({ isActive }) => cx("group flex items-center gap-3 rounded-md px-2.5 py-2 text-[0.9rem] font-medium transition-colors", isActive ? "bg-forest text-[#fffdf9]" : "text-ink-2 hover:bg-paper-2 hover:text-ink")}>
+    <NavLink to={item.to} end={item.to === "/app"} className={({ isActive }) => cx("group flex items-center gap-3 rounded-md px-2.5 py-2 text-[0.9rem] font-medium transition-colors", isActive ? "bg-forest text-[#fffcfd]" : "text-ink-2 hover:bg-paper-2 hover:text-ink")}>
       {({ isActive }) => (<>
         <item.icon size={18} className={isActive ? "text-brass-2" : "text-ink-3 group-hover:text-ink-2"} />
         <span className="flex-1 truncate">{item.label}</span>
-        {!!badge && <span className={cx("min-w-[20px] rounded-full px-1.5 text-center text-[11px] font-bold leading-5 num", isActive ? "bg-[#fffdf9] text-forest" : "bg-chili text-white")}>{badge}</span>}
+        {!!badge && <span className={cx("min-w-[20px] rounded-full px-1.5 text-center text-[11px] font-bold leading-5 num", isActive ? "bg-[#fffcfd] text-forest" : "bg-chili text-white")}>{badge}</span>}
       </>)}
     </NavLink>
   );
@@ -245,7 +245,7 @@ function SideLink({ item, badge }: { item: NavItem; badge?: number }) {
 export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   const init = name.replace(/^(bu|pak|mas|mbak)\s+/i, "").split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   const hue = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 5;
-  const bg = ["#1F4A3A", "#A8792E", "#2D5B86", "#B0392A", "#5B4E3A"][hue];
+  const bg = ["#7A2F72", "#B07C22", "#4F6BB5", "#C23A5A", "#2F8A86"][hue];
   return <span className="grid shrink-0 place-items-center rounded-full font-semibold text-white" style={{ width: size, height: size, background: bg, fontSize: size * 0.36 }} aria-hidden>{init}</span>;
 }
 
