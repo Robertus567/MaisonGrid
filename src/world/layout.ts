@@ -129,7 +129,7 @@ export function planFor(floor: Floor, tables: Table[]): FloorPlan {
   } else {
     rooms.push(R("back", "lounge", "Ruang keluarga", -W, -5, BK, BACK));
     rooms.push(R("hall", "hall", "Lorong", -5, X_LIFT[1], BK, BACK));
-    S({ id: "lounge", area: "wastafel", label: "Ruang keluarga", x: -8.5, z: -7.6, y: 1.9, room: "back", desc: "Sofa beludru & perapian untuk rombongan keluarga", cam: [-8.5, 2.75, -3.2, -8.5, 0.6, -9.2] });
+    S({ id: "lounge", area: "wastafel", label: "Ruang keluarga", x: -8.5, z: -7.6, y: 1.9, room: "back", desc: "Sofa beludru & perapian untuk rombongan keluarga", cam: [-8.5, 3.6, -4.4, -8.5, 0.4, -9.4] });
     S({ id: "wastafel", area: "wastafel", label: "Wastafel", x: -3.0, z: -10.6, y: 2.05, room: "hall", desc: "Cuci tangan", cam: [-3.0, 2.0, -6.6, -3.0, 1.1, -10.8] });
     S({ id: "akuarium", area: "akuarium", label: "Akuarium", x: 1.0, z: -10.6, y: 2.3, room: "hall", desc: "Akuarium air laut dengan ikan hias", cam: [1.0, 1.7, -7.2, 1.0, 1.2, -10.8] });
     walls.push(...wallRun(-W, BACK, -5, BACK, [win(-11.4, -9.6), [-9.2, -7.6], win(-7.2, -5.4)]));

@@ -30,6 +30,7 @@ const EXTRA: Record<string, { eyebrow: string; text: string }> = {
   wastafel: { eyebrow: "Fasilitas tamu", text: "Wastafel marmer berkeran kuningan untuk cuci tangan sebelum dan sesudah makan." },
   lift: { eyebrow: "Antar lantai", text: "Lift art-deco menghubungkan semua lantai. Pilih lantai tujuan di bawah." },
   kantor: { eyebrow: "Ruang keuangan", text: "Brankas & buku kas, layar ringkasan, komputer website, papan tim, dan lemari pengaturan. Pilih bendanya:" },
+  lounge: { eyebrow: "Fasilitas tamu", text: "Ruang keluarga di lantai 2: sofa beludru, kursi hijau, dan perapian marmer untuk rombongan keluarga yang ingin lebih tenang." },
   akuarium: { eyebrow: "Dekorasi", text: "Akuarium air laut dengan karang dan ikan hias, tempat favorit tamu menunggu meja." },
   exit: { eyebrow: "Pintu depan", text: "Keluar ke jalan. Dari sini kamu bisa terbang ke Grand Pangan Market untuk belanja bahan." },
 };
@@ -78,6 +79,9 @@ export default function Room({ panel = false }: { panel?: boolean }) {
     if (!fokus || focus) return;
     // fitur hanya ada di lantai dasar → pindah lantai
     if (ground.spots.some((s) => s.id === fokus || s.area === fokus) && floor.id !== floors[0].id) { setFloorId(floors[0].id); return; }
+    // benda yang hanya ada di lantai atas (mis. ruang keluarga) → pindah ke lantai pertama yang memilikinya
+    const up = floors.find((f) => f.id !== floor.id && f.level > 1 && planFor(f, ws.tables.filter((t) => t.floorId === f.id)).spots.some((s) => s.id === fokus));
+    if (up) { setFloorId(up.id); return; }
     if ((fokus === "notifikasi" || fokus === "ruang") && params.has("fokus")) clearFocus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fokus, focus]);
@@ -247,7 +251,7 @@ function FocusCard({ spot, role, badges, night, onBack, onOpen, onPick, onShop, 
   floors: { id: string; level: number; name: string; label?: string }[]; floorId: string; onFloor: (id: string) => void;
 }) {
   const item = NAV.find((n) => n.area === spot.area);
-  const extra = EXTRA[spot.area];
+  const extra = EXTRA[spot.id] || EXTRA[spot.area];
   const allowed = item ? can(role as any, item.area) : true;
   const openRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { const t = setTimeout(() => openRef.current?.focus({ preventScroll: true }), 700); return () => clearTimeout(t); }, []);
