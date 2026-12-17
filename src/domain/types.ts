@@ -228,7 +228,10 @@ export interface Block {
 
 export interface SitePage { id: string; title: string; slug: string; blocks: Block[]; inNav: boolean }
 
-export type SiteTheme = "anggrek" | "kenanga" | "arang" | "pesisir" | "kunyit";
+export type SiteTheme = "maison" | "anggrek" | "kenanga" | "arang" | "pesisir" | "kunyit";
+
+export type ContactPlatform = "lokasi" | "whatsapp" | "telepon" | "instagram" | "facebook" | "tiktok" | "youtube" | "x";
+export interface ContactItem { platform: ContactPlatform; text: string; to: LinkTarget }
 
 export interface Site {
   theme: SiteTheme;

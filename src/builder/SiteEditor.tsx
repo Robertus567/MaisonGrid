@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, ArrowDown, ArrowUp, Eye, EyeOff, Trash2, Plus, Laptop, Tablet, Smartphone, Undo2, ExternalLink, ChevronLeft,
-  Megaphone, PanelTop, Star, BookOpen, Feather, Clock, MapPin, ListChecks, Images, Quote, MousePointerClick, HelpCircle, Type, Wand2, Check, AlertTriangle,
+  Megaphone, PanelTop, Star, BookOpen, Feather, Clock, MapPin, ListChecks, Images, Quote, MousePointerClick, HelpCircle, Type, Wand2, Check, AlertTriangle, GripVertical, MousePointer2,
 } from "lucide-react";
-import type { Block, BlockType, Cta, LinkTarget, Site, SitePage, SiteTheme } from "../domain/types";
+import type { Block, BlockType, ContactItem, ContactPlatform, Cta, LinkTarget, MenuItem, Site, SitePage, SiteTheme } from "../domain/types";
 import { publicView } from "../domain/public";
 import type { SiteCopyInput, SiteCopyOutput } from "../domain/ai-shared";
 import { useWs, act } from "../store/ws";
@@ -15,40 +15,48 @@ import { cx, slugify, uid } from "../lib/format";
 import { Badge, Button, Field, Input, Modal, Segmented, Select, Stepper, Switch, Textarea } from "../ui/kit";
 import { ART_OPTIONS } from "../ui/FoodArt";
 import { LogoMark } from "../ui/Logo";
-import { SitePageView, THEMES, resolve } from "./blocks";
+import { SitePageView, THEMES, resolve, PLATFORMS, PlatformIcon, defaultContacts } from "./blocks";
 
 /* ===== Katalog widget rumah makan ===== */
 type Meta = { label: string; desc: string; icon: typeof Star; make: () => Record<string, any> };
 export const BLOCKS: Record<BlockType, Meta> = {
   hero: { label: "Sambutan utama", desc: "Judul besar, kalimat pembuka, dan dua tombol.", icon: PanelTop, make: () => ({ eyebrow: "Selamat datang", title: "Judul utama halaman", text: "Ceritakan dalam satu atau dua kalimat apa yang membuat rumah makan Anda istimewa.", primary: { label: "Lihat menu", to: { kind: "order" } }, secondary: { label: "", to: { kind: "none" } }, art: "rice-plate" }) },
-  announce: { label: "Pengumuman", desc: "Satu baris kabar singkat di bagian paling atas.", icon: Megaphone, make: () => ({ text: "Tulis kabar singkat, misalnya jam buka saat libur." }) },
-  signature: { label: "Menu andalan", desc: "Tiga sampai enam hidangan unggulan, ikut status habis.", icon: Star, make: () => ({ eyebrow: "Paling sering dipesan", title: "Hidangan andalan", count: 3, cta: { label: "Semua menu", to: { kind: "none" } } }) },
-  menu: { label: "Daftar menu lengkap", desc: "Semua menu aktif per kategori, harga, dan tanda habis.", icon: BookOpen, make: () => ({ showSoldOut: true }) },
+  announce: { label: "Pengumuman", desc: "Kabar singkat di paling atas dengan tombol opsional. Kosongkan teks untuk menyembunyikan.", icon: Megaphone, make: () => ({ text: "Tulis kabar singkat, misalnya jam buka saat libur.", cta: { label: "", to: { kind: "none" } } }) },
+  signature: { label: "Menu andalan", desc: "Hidangan unggulan: otomatis dari menu bertanda andalan, atau pilih sendiri.", icon: Star, make: () => ({ eyebrow: "Paling sering dipesan", title: "Hidangan andalan", mode: "auto", ids: [], count: 3, cta: { label: "Semua menu", to: { kind: "none" } } }) },
+  menu: { label: "Daftar menu lengkap", desc: "Semua menu aktif per kategori (otomatis), atau hanya menu yang dipilih.", icon: BookOpen, make: () => ({ eyebrow: "", title: "", mode: "auto", ids: [], showSoldOut: true, showOrderBar: true }) },
   about: { label: "Cerita usaha", desc: "Kisah singkat dan tiga angka penting.", icon: Feather, make: () => ({ eyebrow: "Cerita kami", title: "Tentang kami", text: "Tuliskan asal-usul rumah makan, resep keluarga, atau cara Anda memasak.", stat1: "", stat1Label: "", stat2: "", stat2Label: "", stat3: "", stat3Label: "" }) },
-  hours: { label: "Jam buka", desc: "Diambil otomatis dari Pengaturan, hari ini ditandai.", icon: Clock, make: () => ({ title: "Jam buka" }) },
-  location: { label: "Lokasi & kontak", desc: "Alamat, petunjuk arah, tombol Maps dan WhatsApp.", icon: MapPin, make: () => ({ title: "Lokasi dan kontak", note: "" }) },
+  hours: { label: "Jam buka", desc: "Otomatis dari Pengaturan (hari ini ditandai), atau jadwal khusus.", icon: Clock, make: () => ({ eyebrow: "Datang kapan saja", title: "Jam buka", mode: "auto", rows: [], note: "" }) },
+  location: { label: "Lokasi & kontak", desc: "Kartu lokasi, WhatsApp, dan media sosial, masing-masing dengan tautannya.", icon: MapPin, make: () => ({ eyebrow: "Mampir ke rumah", title: "Lokasi dan kontak", note: "", showMap: true, items: defaultContacts() }) },
   facilities: { label: "Fasilitas", desc: "Daftar fasilitas dengan ikon yang dipilih otomatis.", icon: ListChecks, make: () => ({ title: "Fasilitas", items: ["Toilet pria & wanita", "Parkir", "Ruang ber-AC"] }) },
   gallery: { label: "Galeri", desc: "Kisi foto hidangan dari menu Anda.", icon: Images, make: () => ({ title: "Galeri" }) },
-  reviews: { label: "Ulasan tamu", desc: "Tiga kutipan dari pelanggan.", icon: Quote, make: () => ({ title: "Kata tamu kami", items: [{ name: "Nama tamu", text: "Tulis ulasan yang pernah Anda terima." }] }) },
+  reviews: { label: "Ulasan tamu", desc: "Kutipan pelanggan dengan bintang.", icon: Quote, make: () => ({ eyebrow: "Ulasan", title: "Kata tamu kami", items: [
+    { name: "Rina, pelanggan setia", rating: 5, text: "Masakannya rumahan sekali, porsinya pas dan harganya jelas." },
+    { name: "Pak Hendra", rating: 5, text: "Pesan dari meja cepat, makanan datang masih panas." },
+    { name: "Keluarga Wibowo", rating: 4, text: "Tempatnya bersih dan nyaman untuk makan bersama anak-anak." },
+  ] }) },
   cta: { label: "Ajakan bertindak", desc: "Pita berwarna dengan satu tombol penting.", icon: MousePointerClick, make: () => ({ title: "Mau pesan tempat?", text: "Hubungi kami sehari sebelumnya.", button: { label: "Hubungi via WhatsApp", to: { kind: "whatsapp" } } }) },
-  faq: { label: "Tanya jawab", desc: "Pertanyaan yang sering diajukan tamu.", icon: HelpCircle, make: () => ({ title: "Pertanyaan umum", items: [{ q: "Pertanyaan?", a: "Jawaban singkat." }] }) },
+  faq: { label: "Tanya jawab", desc: "Pertanyaan yang sering diajukan tamu.", icon: HelpCircle, make: () => ({ eyebrow: "Tanya jawab", title: "Pertanyaan umum", items: [
+    { q: "Apakah bisa pesan untuk dibawa pulang?", a: "Bisa. Pesan lewat halaman pesan online atau WhatsApp, lalu ambil di kasir." },
+    { q: "Metode pembayaran apa saja yang diterima?", a: "Tunai, QRIS, kartu debit, dan transfer bank." },
+    { q: "Apakah bisa reservasi untuk rombongan?", a: "Bisa, kabari kami minimal sehari sebelumnya lewat WhatsApp." },
+  ] }) },
   text: { label: "Teks bebas", desc: "Judul, paragraf, dan tombol opsional.", icon: Type, make: () => ({ eyebrow: "", title: "Judul bagian", text: "Isi paragraf.", button: { label: "", to: { kind: "none" } } }) },
 };
 
-type FieldDef = { k: string; label: string; kind: "text" | "area" | "cta" | "count" | "switch" | "art" | "strings" | "reviews" | "faq"; hint?: string; req?: boolean };
+type FieldDef = { k: string; label: string; kind: "text" | "area" | "cta" | "count" | "switch" | "art" | "strings" | "reviews" | "faq" | "menupick" | "hours" | "contacts"; hint?: string; req?: boolean };
 const FIELDS: Record<BlockType, FieldDef[]> = {
-  announce: [{ k: "text", label: "Isi pengumuman", kind: "text", req: true }],
+  announce: [{ k: "text", label: "Isi pengumuman", kind: "text", hint: "Kosongkan untuk menyembunyikan pengumuman dari website." }, { k: "cta", label: "Tombol di pengumuman (opsional)", kind: "cta" }],
   hero: [{ k: "eyebrow", label: "Teks kecil di atas judul", kind: "text" }, { k: "title", label: "Judul", kind: "area", req: true }, { k: "text", label: "Kalimat pembuka", kind: "area" }, { k: "primary", label: "Tombol utama", kind: "cta" }, { k: "secondary", label: "Tombol kedua", kind: "cta" }, { k: "art", label: "Gambar hidangan", kind: "art" }],
-  signature: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text", req: true }, { k: "count", label: "Jumlah hidangan", kind: "count", hint: "Menu bertanda unggulan tampil lebih dulu." }, { k: "cta", label: "Tombol", kind: "cta" }],
-  menu: [{ k: "showSoldOut", label: "Tampilkan menu yang habis", kind: "switch", hint: "Dicoret dengan tulisan Habis, supaya tamu tahu menu itu ada." }],
+  signature: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text", req: true }, { k: "mode", label: "Hidangan yang tampil", kind: "menupick" }, { k: "cta", label: "Tombol", kind: "cta" }],
+  menu: [{ k: "eyebrow", label: "Teks kecil (opsional)", kind: "text" }, { k: "title", label: "Judul (opsional)", kind: "text" }, { k: "mode", label: "Menu yang tampil", kind: "menupick" }, { k: "showSoldOut", label: "Tampilkan menu yang habis", kind: "switch", hint: "Dicoret dengan tulisan Habis, supaya tamu tahu menu itu ada." }, { k: "showOrderBar", label: "Tampilkan ajakan pesan dari meja", kind: "switch" }],
   about: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text", req: true }, { k: "text", label: "Cerita", kind: "area" }, { k: "stat1", label: "Angka 1", kind: "text" }, { k: "stat1Label", label: "Keterangan angka 1", kind: "text" }, { k: "stat2", label: "Angka 2", kind: "text" }, { k: "stat2Label", label: "Keterangan angka 2", kind: "text" }, { k: "stat3", label: "Angka 3", kind: "text" }, { k: "stat3Label", label: "Keterangan angka 3", kind: "text" }],
-  hours: [{ k: "title", label: "Judul", kind: "text", hint: "Jam diambil dari Pengaturan > Jam buka." }],
-  location: [{ k: "title", label: "Judul", kind: "text" }, { k: "note", label: "Petunjuk arah", kind: "area", hint: "Alamat dan nomor diambil dari Pengaturan > Profil usaha." }],
-  facilities: [{ k: "title", label: "Judul", kind: "text" }, { k: "items", label: "Fasilitas", kind: "strings" }],
-  gallery: [{ k: "title", label: "Judul", kind: "text", hint: "Gambar diambil dari foto menu." }],
-  reviews: [{ k: "title", label: "Judul", kind: "text" }, { k: "items", label: "Ulasan", kind: "reviews" }],
+  hours: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "mode", label: "Jadwal", kind: "hours" }, { k: "note", label: "Catatan", kind: "area" }],
+  location: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "note", label: "Petunjuk arah", kind: "area" }, { k: "items", label: "Kartu kontak", kind: "contacts" }, { k: "showMap", label: "Tampilkan peta ilustrasi", kind: "switch" }],
+  facilities: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "items", label: "Fasilitas", kind: "strings" }],
+  gallery: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text", hint: "Gambar diambil dari foto menu." }],
+  reviews: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "items", label: "Ulasan", kind: "reviews" }],
   cta: [{ k: "title", label: "Judul", kind: "text", req: true }, { k: "text", label: "Keterangan", kind: "area" }, { k: "button", label: "Tombol", kind: "cta" }],
-  faq: [{ k: "title", label: "Judul", kind: "text" }, { k: "items", label: "Pertanyaan", kind: "faq" }],
+  faq: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "items", label: "Pertanyaan", kind: "faq" }],
   text: [{ k: "eyebrow", label: "Teks kecil", kind: "text" }, { k: "title", label: "Judul", kind: "text" }, { k: "text", label: "Paragraf", kind: "area" }, { k: "button", label: "Tombol", kind: "cta" }],
 };
 
@@ -72,6 +80,9 @@ export function problemsOf(site: Site): Problem[] {
       for (const f of FIELDS[b.type]) {
         if (f.req && !String(b.props[f.k] ?? "").trim()) out.push({ pageId: p.id, blockId: b.id, msg: `${BLOCKS[b.type].label}: ${f.label.toLowerCase()} wajib diisi.` });
         if (f.kind === "cta") { const m = ctaProblem(b.props[f.k], site); if (m) out.push({ pageId: p.id, blockId: b.id, msg: m }); }
+        if (f.kind === "menupick" && b.props.mode === "manual" && !(b.props.ids || []).length) out.push({ pageId: p.id, blockId: b.id, msg: `${BLOCKS[b.type].label}: pilih minimal satu hidangan, atau ubah ke Otomatis.` });
+        if (f.kind === "hours" && b.props.mode === "manual") for (const r of b.props.rows || []) { if (!String(r.day || "").trim()) out.push({ pageId: p.id, blockId: b.id, msg: "Jam buka: nama hari/keterangan wajib diisi." }); else if (!r.closed && !(r.open < r.close)) out.push({ pageId: p.id, blockId: b.id, msg: `Jam buka ${r.day}: jam tutup harus setelah jam buka.` }); }
+        if (f.kind === "contacts") (b.props.items || []).forEach((it: ContactItem) => { const m = ctaProblem({ label: PLATFORMS[it.platform]?.label || "Kontak", to: it.to }, site); if (m) out.push({ pageId: p.id, blockId: b.id, msg: `Kartu ${m}` }); if (!PLATFORMS[it.platform]?.auto && it.to.kind === "none") out.push({ pageId: p.id, blockId: b.id, msg: `Kartu ${PLATFORMS[it.platform]?.label}: pilih tujuan tautan.` }); });
       }
     }
   }
@@ -95,6 +106,9 @@ export default function SiteEditor() {
   const [palette, setPalette] = useState(false);
   const [mnav, setMnav] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [boxW, setBoxW] = useState(1000);
@@ -132,6 +146,30 @@ export default function SiteEditor() {
   const undo = () => { if (!hist.length) return; setDraft(hist[hist.length - 1]); setHist((h) => h.slice(0, -1)); };
   const pg = (s: Site) => s.pages.find((p) => p.id === page.id)!;
   const setProp = (k: string | Record<string, any>, v?: any) => commit((s) => { const b = pg(s).blocks.find((x) => x.id === sel); if (b) Object.assign(b.props, typeof k === "string" ? { [k]: v } : k); });
+  /** ubah satu nilai lewat jalur, mis. "items.1.text" (dipakai edit langsung di kanvas) */
+  const setAt = (bid: string, path: string, v: any) => commit((s) => {
+    const b = pg(s).blocks.find((x) => x.id === bid); if (!b) return;
+    const ks = path.split("."); let o: any = b.props;
+    for (const k of ks.slice(0, -1)) { if (o[k] == null) o[k] = /^\d+$/.test(k) ? [] : {}; o = o[k]; }
+    o[ks[ks.length - 1]] = v;
+  });
+  /** ketik langsung di kanvas: riwayat Urungkan dicatat sekali saat mulai mengetik, isi diperbarui tiap huruf */
+  const begin = () => setHist((h) => [...h.slice(-39), draft]);
+  const live = (bid: string, path: string, v: any) => setDraft((d) => {
+    const next = structuredClone(d); const b = next.pages.find((x) => x.id === page.id)?.blocks.find((x) => x.id === bid); if (!b) return d;
+    const ks = path.split("."); let o: any = b.props;
+    for (const k of ks.slice(0, -1)) { if (o[k] == null) o[k] = /^\d+$/.test(k) ? [] : {}; o = o[k]; }
+    o[ks[ks.length - 1]] = v; return next;
+  });
+  /** tukar posisi dua bagian (seret A ke B) */
+  const swap = (a: string, b: string) => { if (a === b) return; commit((s) => { const bs = pg(s).blocks; const i = bs.findIndex((x) => x.id === a), j = bs.findIndex((x) => x.id === b); if (i < 0 || j < 0) return; [bs[i], bs[j]] = [bs[j], bs[i]]; }); toast({ tone: "info", title: "Posisi bagian ditukar", body: "Tekan Urungkan (Ctrl+Z) untuk mengembalikan." }); };
+  const dragProps = (id: string) => ({
+    onDragOver: (e: React.DragEvent) => { if (drag && drag !== id) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== id) setOver(id); } },
+    onDragLeave: () => { if (over === id) setOver(null); },
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); if (drag) swap(drag, id); setDrag(null); setOver(null); },
+  });
+  const startDrag = (id: string) => (e: React.DragEvent) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); setDrag(id); };
+  const endDrag = () => { setDrag(null); setOver(null); };
   const move = (id: string, d: -1 | 1) => commit((s) => { const bs = pg(s).blocks; const i = bs.findIndex((b) => b.id === id); const j = i + d; if (j < 0 || j >= bs.length) return; [bs[i], bs[j]] = [bs[j], bs[i]]; });
   const toggle = (id: string) => commit((s) => { const b = pg(s).blocks.find((x) => x.id === id)!; b.hidden = !b.hidden; });
   const remove = (id: string) => { commit((s) => { const p = pg(s); p.blocks = p.blocks.filter((b) => b.id !== id); }); if (sel === id) setSel(null); toast({ tone: "info", title: "Bagian dihapus", body: "Tekan Urungkan (Ctrl+Z) bila tidak sengaja." }); };
@@ -202,7 +240,7 @@ export default function SiteEditor() {
         {/* Panel kiri */}
         <aside className={cx("min-h-0 w-full shrink-0 flex-col border-r border-line bg-card lg:flex lg:w-[360px]", mobileView === "edit" ? "flex" : "hidden")} aria-label="Pengaturan website">
           {block ? (
-            <BlockPanel key={block.id} block={block} site={draft} onBack={() => setSel(null)} setProp={setProp} onRemove={() => remove(block.id)} ws={ws} problems={problems.filter((p) => p.blockId === block.id)} />
+            <BlockPanel key={block.id} block={block} site={draft} onBack={() => { setSel(null); setFocusKey(null); }} setProp={setProp} onRemove={() => remove(block.id)} ws={ws} problems={problems.filter((p) => p.blockId === block.id)} focusKey={focusKey} />
           ) : (
             <>
               <div className="flex shrink-0 gap-1 border-b border-line p-2">
@@ -223,9 +261,11 @@ export default function SiteEditor() {
                       {page.blocks.map((b, i) => {
                         const M = BLOCKS[b.type];
                         return (
-                          <li key={b.id} className={cx("group flex items-center gap-2 rounded-md border bg-card p-1.5 pl-2", b.hidden ? "border-dashed border-line-2 opacity-60" : "border-line")}>
+                          <li key={b.id} draggable onDragStart={startDrag(b.id)} onDragEnd={endDrag} {...dragProps(b.id)}
+                            className={cx("group flex min-w-0 items-center gap-1.5 rounded-xl border bg-card p-1.5 pl-1 transition-all", b.hidden ? "border-dashed border-line-2 opacity-60" : "border-line", drag === b.id && "opacity-40", over === b.id && "border-[#c09248] bg-[#fbf1dd] ring-2 ring-[#d4a857]/50")}>
+                            <span className="grid h-8 w-5 shrink-0 cursor-grab place-items-center text-ink-3 active:cursor-grabbing" title="Seret ke bagian lain untuk menukar posisi" aria-hidden><GripVertical size={15} /></span>
                             <button type="button" onClick={() => { setSel(b.id); frame.current?.querySelector(`[data-bid="${b.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="flex min-w-0 flex-1 items-center gap-2.5 rounded py-1 text-left">
-                              <span className="grid size-8 shrink-0 place-items-center rounded-md bg-forest-soft text-forest"><M.icon size={16} /></span>
+                              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[linear-gradient(135deg,#f6e7bf,#e9cf96)] text-[#6d3a1c]"><M.icon size={16} /></span>
                               <span className="min-w-0 flex-1 overflow-hidden"><span className="block truncate text-[0.875rem] font-semibold">{M.label}</span><span className="block truncate text-[0.75rem] text-ink-3">{b.hidden ? "Disembunyikan" : summary(b)}</span></span>
                             </button>
                             <span className="flex shrink-0">
@@ -239,7 +279,7 @@ export default function SiteEditor() {
                     </ol>
                     {!page.blocks.length && <p className="rounded-md border border-dashed border-line-2 p-4 text-center text-[0.875rem] text-ink-3">Halaman ini masih kosong.</p>}
                     <Button block variant="secondary" className="mt-3" icon={<Plus size={16} />} onClick={() => setPalette(true)}>Tambah bagian</Button>
-                    <p className="mt-4 text-[0.8125rem] leading-relaxed text-ink-3">Klik bagian di pratinjau untuk langsung mengubahnya. Data menu, jam buka, dan alamat selalu ikut data aplikasi, jadi tidak perlu diketik dua kali.</p>
+                    <p className="mt-4 flex gap-2 rounded-xl bg-paper px-3 py-2.5 text-[0.8125rem] leading-relaxed text-ink-3"><MousePointer2 size={15} className="mt-0.5 shrink-0 text-[#a8772f]" /><span>Klik teks di pratinjau untuk langsung mengetik; panel ini ikut berubah. Seret bagian ke bagian lain (di daftar atau lewat pegangan di pratinjau) untuk menukar posisinya.</span></p>
                   </>
                 )}
                 {tab === "halaman" && <PagesPanel site={draft} commit={commit} current={page.id} open={(id) => { setPageId(id); setTab("bagian"); setSel(null); }} />}
@@ -262,10 +302,15 @@ export default function SiteEditor() {
             <div ref={frame} onClickCapture={onPreviewClick} style={{ width: dev.w, height: Math.max(320, boxH - 44) / scale, transform: `scale(${scale})`, transformOrigin: "top left" }}
               className="overflow-y-auto rounded-[10px] border border-line-2 bg-white shadow-[var(--shadow-2)]">
               <SitePageView view={view} page={page} mobileNav={mnav} setMobileNav={setMnav}
-                c={{ view, base: site, onNav: (pid, bid) => { setPageId(pid); setSel(null); setTimeout(() => { const el = bid ? frame.current?.querySelector(`[data-bid="${bid}"]`) : null; el ? el.scrollIntoView() : frame.current?.scrollTo(0, 0); }, 40); } }}
+                c={{ view, base: site, edit: { on: (bid, path, v) => setAt(bid, path, v), live, begin, focus: (bid, path) => { setSel(bid); setFocusKey(path); } }, onNav: (pid, bid) => { setPageId(pid); setSel(null); setTimeout(() => { const el = bid ? frame.current?.querySelector(`[data-bid="${bid}"]`) : null; el ? el.scrollIntoView() : frame.current?.scrollTo(0, 0); }, 40); } }}
                 wrap={(b, node) => (
-                  <div key={b.id} data-bid={b.id} onClick={() => setSel(b.id)} className={cx("relative cursor-pointer outline-offset-[-3px] hover:outline-2 hover:outline-dashed hover:outline-[#a8792e]", sel === b.id && "outline-3 outline-solid! outline-[#a8792e]")}>
-                    {sel === b.id && <span className="absolute top-2 left-2 z-10 rounded bg-[#a8792e] px-2 py-0.5 text-[11px] font-semibold text-white">{BLOCKS[b.type].label}</span>}
+                  <div key={b.id} data-bid={b.id} onClick={() => { if (sel !== b.id) { setSel(b.id); setFocusKey(null); } }} {...dragProps(b.id)}
+                    className={cx("group/blk relative cursor-pointer outline-offset-[-3px] transition-opacity hover:outline-2 hover:outline-dashed hover:outline-[#a8792e]", sel === b.id && "outline-3 outline-solid! outline-[#a8792e]", drag === b.id && "opacity-40", over === b.id && "outline-4 outline-solid! outline-[#d4a857] after:pointer-events-none after:absolute after:inset-0 after:bg-[#d4a857]/15")}>
+                    <span className={cx("absolute top-3 left-3 z-10 flex items-center gap-1 rounded-full bg-[#2a1320] py-1 pr-3 pl-1 text-[12px] font-semibold text-[#fbf1e2] shadow-lg transition-opacity", sel === b.id ? "opacity-100" : "opacity-0 group-hover/blk:opacity-100")}>
+                      <span draggable onDragStart={startDrag(b.id)} onDragEnd={endDrag} title="Seret ke bagian lain untuk menukar posisi" className="grid size-6 cursor-grab place-items-center rounded-full bg-[linear-gradient(135deg,#f6e7bf,#c09248)] text-[#2a180c] active:cursor-grabbing"><GripVertical size={14} /></span>
+                      {BLOCKS[b.type].label}
+                    </span>
+                    {over === b.id && drag && <span className="pointer-events-none absolute inset-x-0 top-1/2 z-10 mx-auto w-max -translate-y-1/2 rounded-full bg-[#2a1320] px-4 py-2 text-[13px] font-semibold text-[#f6e7bf] shadow-xl">Lepas untuk menukar dengan {BLOCKS[drag && page.blocks.find((x) => x.id === drag)?.type || b.type].label}</span>}
                     {node}
                   </div>
                 )} />
@@ -302,7 +347,10 @@ const Mini = ({ label, children, ...r }: { label: string; children: ReactNode; o
 );
 
 /* ===== Panel ubah bagian ===== */
-function BlockPanel({ block, site, onBack, setProp, onRemove, ws, problems }: { block: Block; site: Site; onBack: () => void; setProp: (k: string | Record<string, any>, v?: any) => void; onRemove: () => void; ws: any; problems: Problem[] }) {
+function BlockPanel({ block, site, onBack, setProp, onRemove, ws, problems, focusKey }: { block: Block; site: Site; onBack: () => void; setProp: (k: string | Record<string, any>, v?: any) => void; onRemove: () => void; ws: any; problems: Problem[]; focusKey: string | null }) {
+  const root = useRef<HTMLDivElement>(null);
+  const fk = focusKey?.split(".")[0];
+  useEffect(() => { if (fk) root.current?.querySelector(`[data-k="${fk}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }, [fk, focusKey]);
   const M = BLOCKS[block.type];
   const [ai, setAi] = useState<{ busy: boolean; src?: string }>({ busy: false });
   const [del, setDel] = useState(false);
@@ -323,7 +371,7 @@ function BlockPanel({ block, site, onBack, setProp, onRemove, ws, problems }: { 
       <div className="flex shrink-0 items-center gap-2 border-b border-line p-2">
         <button type="button" onClick={onBack} className="inline-flex h-9 items-center gap-1 rounded-md px-2 text-[0.875rem] font-semibold text-ink-2 hover:bg-paper-2"><ChevronLeft size={17} />Semua bagian</button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div ref={root} className="min-h-0 flex-1 overflow-y-auto p-4">
         <div className="mb-5 flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-md bg-forest-soft text-forest"><M.icon size={18} /></span>
           <div><h2 className="font-display text-[1.25rem] leading-tight">{M.label}</h2><p className="text-[0.8125rem] text-ink-3">{M.desc}</p></div>
@@ -337,7 +385,11 @@ function BlockPanel({ block, site, onBack, setProp, onRemove, ws, problems }: { 
           </div>
         )}
         <div className="grid gap-4">
-          {FIELDS[block.type].map((f) => <FieldEditor key={f.k} f={f} value={block.props[f.k]} onChange={(v) => setProp(f.k, v)} site={site} />)}
+          {FIELDS[block.type].map((f) => (
+            <div key={f.k} data-k={f.k} className={cx("-m-2 rounded-xl p-2 transition-[background,box-shadow] duration-500", fk === f.k && "bg-[#fbf1dd] shadow-[0_0_0_2px_#d4a857]")}>
+              <FieldEditor f={f} value={block.props[f.k]} props={block.props} onChange={(v) => setProp(f.k, v)} setProp={setProp} site={site} menu={ws.menu} />
+            </div>
+          ))}
         </div>
         <div className="mt-8 border-t border-line pt-4">
           {del ? (
@@ -349,7 +401,7 @@ function BlockPanel({ block, site, onBack, setProp, onRemove, ws, problems }: { 
   );
 }
 
-function FieldEditor({ f, value, onChange, site }: { f: FieldDef; value: any; onChange: (v: any) => void; site: Site }) {
+function FieldEditor({ f, value, onChange, site, props, setProp, menu }: { f: FieldDef; value: any; onChange: (v: any) => void; site: Site; props: Record<string, any>; setProp: (k: string | Record<string, any>, v?: any) => void; menu: MenuItem[] }) {
   const err = f.req && !String(value ?? "").trim() ? "Wajib diisi." : null;
   switch (f.kind) {
     case "text": return <Field label={f.label} hint={f.hint} error={err} required={f.req}><Input value={value || ""} onChange={(e) => onChange(e.target.value)} invalid={!!err} /></Field>;
@@ -361,7 +413,7 @@ function FieldEditor({ f, value, onChange, site }: { f: FieldDef; value: any; on
     case "strings": {
       const items: string[] = value || [];
       return (
-        <fieldset><legend className="mb-1.5 text-[0.875rem] font-semibold">{f.label}</legend>
+        <fieldset className="min-w-0"><legend className="mb-1.5 text-[0.875rem] font-semibold">{f.label}</legend>
           <div className="grid gap-2">{items.map((s, i) => (
             <div key={i} className="flex gap-2"><Input aria-label={`${f.label} ${i + 1}`} value={s} onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} /><Mini label="Hapus" onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 size={15} /></Mini></div>
           ))}</div>
@@ -369,16 +421,20 @@ function FieldEditor({ f, value, onChange, site }: { f: FieldDef; value: any; on
         </fieldset>
       );
     }
+    case "menupick": return <MenuPicker label={f.label} props={props} setProp={setProp} menu={menu} withCount={"count" in props || props.count != null} />;
+    case "hours": return <HoursEditor props={props} setProp={setProp} />;
+    case "contacts": return <ContactsEditor items={value?.length ? value : defaultContacts()} onChange={onChange} site={site} />;
     case "reviews":
     case "faq": {
       const items: any[] = value || [];
       const [a, b, la, lb] = f.kind === "reviews" ? ["name", "text", "Nama tamu", "Ulasan"] : ["q", "a", "Pertanyaan", "Jawaban"];
       return (
-        <fieldset><legend className="mb-1.5 text-[0.875rem] font-semibold">{f.label}</legend>
+        <fieldset className="min-w-0"><legend className="mb-1.5 text-[0.875rem] font-semibold">{f.label}</legend>
           <div className="grid gap-3">{items.map((it, i) => (
             <div key={i} className="grid gap-2 rounded-md border border-line p-3">
               <div className="flex gap-2"><Input aria-label={`${la} ${i + 1}`} placeholder={la} value={it[a] || ""} onChange={(e) => onChange(items.map((x, j) => (j === i ? { ...x, [a]: e.target.value } : x)))} /><Mini label="Hapus" onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 size={15} /></Mini></div>
               <Textarea aria-label={`${lb} ${i + 1}`} placeholder={lb} rows={2} value={it[b] || ""} onChange={(e) => onChange(items.map((x, j) => (j === i ? { ...x, [b]: e.target.value } : x)))} />
+              {f.kind === "reviews" && <div className="flex items-center gap-1" role="radiogroup" aria-label={`Bintang ulasan ${i + 1}`}>{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={(it.rating || 5) === n} aria-label={`${n} bintang`} onClick={() => onChange(items.map((x, j) => (j === i ? { ...x, rating: n } : x)))} className="rounded p-0.5 text-[#c09248] hover:scale-110"><Star size={17} className={n <= (it.rating || 5) ? "fill-current" : "opacity-35"} /></button>)}</div>}
             </div>
           ))}</div>
           <Button size="sm" variant="ghost" className="mt-2" icon={<Plus size={15} />} onClick={() => onChange([...items, { [a]: "", [b]: "" }])} disabled={items.length >= 8}>Tambah</Button>
@@ -403,7 +459,7 @@ export function CtaEditor({ label, value, onChange, site }: { label: string; val
   const urlErr = t.kind === "url" && !/^https?:\/\/\S+\.\S+/.test(t.url || "") ? "Alamat harus lengkap, contoh https://instagram.com/namaresto" : null;
   const labelErr = t.kind !== "none" && !value.label.trim() ? "Tulis teks tombol, atau pilih Tanpa tombol." : null;
   return (
-    <fieldset className="grid gap-2.5 rounded-md border border-line bg-paper/60 p-3">
+    <fieldset className="min-w-0 grid gap-2.5 rounded-md border border-line bg-paper/60 p-3">
       <legend className="px-1 text-[0.875rem] font-semibold">{label}</legend>
       <Field label="Teks tombol" error={labelErr}><Input value={value.label} placeholder="Contoh: Pesan sekarang" onChange={(e) => onChange({ ...value, label: e.target.value })} invalid={!!labelErr} /></Field>
       <Field label="Saat diklik, buka">
@@ -499,5 +555,112 @@ function ThemePanel({ site, commit }: { site: Site; commit: (fn: (s: Site) => vo
       <CtaEditor label="Tombol di pojok kanan atas" value={site.navCta} onChange={(c) => commit((s) => { s.navCta = c; })} site={site} />
       <p className="text-[0.8125rem] leading-relaxed text-ink-3">Nama, logo huruf, alamat, nomor WhatsApp, dan jam buka diambil dari <Link to="/app/pengaturan" className="font-semibold text-forest underline underline-offset-2">Pengaturan</Link>.</p>
     </div>
+  );
+}
+
+/* ===== Pilih hidangan: otomatis atau manual ===== */
+function MenuPicker({ label, props, setProp, menu, withCount }: { label: string; props: Record<string, any>; setProp: (k: string | Record<string, any>, v?: any) => void; menu: MenuItem[]; withCount: boolean }) {
+  const mode: "auto" | "manual" = props.mode === "manual" ? "manual" : "auto";
+  const ids: string[] = props.ids || [];
+  const [q, setQ] = useState("");
+  const list = menu.filter((m) => m.active && (!q || m.name.toLowerCase().includes(q.toLowerCase())));
+  const toggle = (id: string) => setProp("ids", ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  return (
+    <fieldset className="min-w-0 grid gap-3 rounded-xl border border-line bg-paper/60 p-3">
+      <legend className="px-1 text-[0.875rem] font-semibold">{label}</legend>
+      <Segmented size="sm" label={label} value={mode} onChange={(v) => setProp({ mode: v, ids: v === "manual" && !ids.length ? menu.filter((m) => m.active && m.featured).map((m) => m.id) : ids })}
+        options={[{ value: "auto", label: "Otomatis" }, { value: "manual", label: "Pilih sendiri" }]} />
+      {mode === "auto" ? (
+        <>
+          <p className="text-[0.8125rem] text-ink-3">{withCount ? "Menu bertanda andalan tampil lebih dulu; status habis ikut stok." : "Semua menu aktif, dikelompokkan per kategori. Menu baru langsung ikut tampil."}</p>
+          {withCount && <Field label="Jumlah hidangan"><Stepper label="Jumlah hidangan" value={props.count || 3} min={1} max={6} onChange={(v) => setProp("count", v)} /></Field>}
+        </>
+      ) : (
+        <>
+          <label className="relative block"><span className="sr-only">Cari menu</span><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari menu…" /></label>
+          <ul className="grid max-h-60 gap-1 overflow-y-auto pr-1 scroll-thin">
+            {list.map((m) => { const on = ids.includes(m.id); return (
+              <li key={m.id}><label className={cx("flex cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 py-2 text-[0.875rem] transition-colors", on ? "border-[#c09248] bg-[#fbf1dd]" : "border-transparent hover:bg-paper-2")}>
+                <input type="checkbox" checked={on} onChange={() => toggle(m.id)} className="size-4 accent-[#7a1f3a]" />
+                <span className="min-w-0 flex-1 truncate">{m.name}</span>{on && <span className="text-[0.75rem] font-semibold text-[#a8772f] num">#{ids.indexOf(m.id) + 1}</span>}
+              </label></li>); })}
+          </ul>
+          <p className="text-[0.75rem] text-ink-3">{ids.length} dipilih · urutan tampil mengikuti urutan dicentang.</p>
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+/* ===== Jam buka: otomatis dari Pengaturan atau jadwal khusus ===== */
+function HoursEditor({ props, setProp }: { props: Record<string, any>; setProp: (k: string | Record<string, any>, v?: any) => void }) {
+  const ws = useWs((s) => s.ws)!;
+  const mode: "auto" | "manual" = props.mode === "manual" ? "manual" : "auto";
+  const rows: { day: string; open: string; close: string; closed?: boolean }[] = props.rows || [];
+  const set = (i: number, p: Partial<(typeof rows)[number]>) => setProp("rows", rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  return (
+    <fieldset className="min-w-0 grid gap-3 rounded-xl border border-line bg-paper/60 p-3">
+      <legend className="px-1 text-[0.875rem] font-semibold">Jadwal</legend>
+      <Segmented size="sm" label="Sumber jadwal" value={mode} onChange={(v) => setProp({ mode: v, rows: v === "manual" && !rows.length ? ws.settings.hours.map((h) => ({ ...h })) : rows })}
+        options={[{ value: "auto", label: "Otomatis" }, { value: "manual", label: "Atur sendiri" }]} />
+      {mode === "auto" ? <p className="text-[0.8125rem] text-ink-3">Ikut <Link to="/app/pengaturan" className="font-semibold text-forest underline underline-offset-2">Pengaturan › Jam buka</Link>. Hari ini ditandai otomatis.</p> : (
+        <>
+          <ul className="grid gap-2">
+            {rows.map((r, i) => (
+              <li key={i} className="grid gap-2 rounded-lg border border-line bg-card p-2">
+                <div className="flex gap-2"><Input aria-label={`Hari ${i + 1}`} value={r.day} onChange={(e) => set(i, { day: e.target.value })} placeholder="Senin, atau Libur Natal" /><Mini label="Hapus baris" onClick={() => setProp("rows", rows.filter((_, j) => j !== i))}><Trash2 size={15} /></Mini></div>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                  <Input aria-label={`Buka ${r.day}`} type="time" value={r.open} disabled={r.closed} onChange={(e) => set(i, { open: e.target.value })} />
+                  <span className="text-ink-3">–</span>
+                  <Input aria-label={`Tutup ${r.day}`} type="time" value={r.close} disabled={r.closed} onChange={(e) => set(i, { close: e.target.value })} />
+                </div>
+                <label className="flex items-center gap-2 text-[0.8125rem]"><input type="checkbox" checked={!!r.closed} onChange={(e) => set(i, { closed: e.target.checked })} className="size-4 accent-[#7a1f3a]" />Tutup di hari ini</label>
+              </li>
+            ))}
+          </ul>
+          <Button size="sm" variant="ghost" icon={<Plus size={15} />} onClick={() => setProp("rows", [...rows, { day: "", open: "09:00", close: "21:00" }])} disabled={rows.length >= 10}>Tambah baris</Button>
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+/* ===== Kartu kontak per platform ===== */
+const ORDER_P: ContactPlatform[] = ["lokasi", "whatsapp", "telepon", "instagram", "facebook", "tiktok", "youtube", "x"];
+function ContactsEditor({ items, onChange, site }: { items: ContactItem[]; onChange: (v: ContactItem[]) => void; site: Site }) {
+  const set = (i: number, p: Partial<ContactItem>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const used = new Set(items.map((x) => x.platform));
+  const next = ORDER_P.find((p) => !used.has(p));
+  return (
+    <fieldset className="min-w-0 grid gap-3">
+      <legend className="mb-1.5 text-[0.875rem] font-semibold">Kartu kontak</legend>
+      {items.map((it, i) => {
+        const P = PLATFORMS[it.platform];
+        const kind = it.to.kind === "page" || it.to.kind === "section" ? "page" : it.to.kind === "url" ? "url" : "auto";
+        const urlErr = kind === "url" && !/^https?:\/\/\S+\.\S+/.test((it.to as any).url || "") ? "Alamat harus lengkap, contoh https://instagram.com/namaresto" : null;
+        return (
+          <div key={i} className="grid gap-2.5 rounded-xl border border-line bg-paper/60 p-3">
+            <div className="flex items-center gap-2">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[linear-gradient(135deg,#4a0f24,#7a1f3a)] text-[#f6e7bf]"><PlatformIcon p={it.platform} size={17} /></span>
+              <Select aria-label={`Platform kartu ${i + 1}`} value={it.platform} onChange={(e) => { const np = e.target.value as ContactPlatform; set(i, { platform: np, to: PLATFORMS[np].auto || (it.to.kind === "url" || it.to.kind === "page" ? it.to : { kind: "url", url: "https://" }) }); }}>
+                {ORDER_P.map((p) => <option key={p} value={p}>{PLATFORMS[p].label}</option>)}
+              </Select>
+              <Mini label="Naikkan" onClick={() => { const a = [...items]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; onChange(a); }} disabled={i === 0}><ArrowUp size={15} /></Mini>
+              <Mini label="Hapus kartu" onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 size={15} /></Mini>
+            </div>
+            <Field label="Teks di kartu" hint={P.auto && !it.text ? "Kosong = otomatis dari Pengaturan." : undefined}><Input value={it.text} placeholder={P.ph} onChange={(e) => set(i, { text: e.target.value })} /></Field>
+            <Field label="Saat diklik, buka">
+              <Select value={kind === "page" ? `page:${(it.to as any).pageId}` : kind} onChange={(e) => { const v = e.target.value; if (v === "auto") set(i, { to: P.auto! }); else if (v === "url") set(i, { to: { kind: "url", url: it.to.kind === "url" ? it.to.url : "https://" } }); else set(i, { to: { kind: "page", pageId: v.slice(5) } }); }}>
+                {P.auto && <option value="auto">Otomatis: {resolve(P.auto, { view: { site, settings: {} as any } as any, base: "" }).label}</option>}
+                <optgroup label="Halaman di website ini">{site.pages.map((p) => <option key={p.id} value={`page:${p.id}`}>Halaman: {p.title}</option>)}</optgroup>
+                <option value="url">URL kustom…</option>
+              </Select>
+            </Field>
+            {kind === "url" && <Field label="URL" error={urlErr}><Input type="url" inputMode="url" value={(it.to as any).url || ""} onChange={(e) => set(i, { to: { kind: "url", url: e.target.value.trim() } })} invalid={!!urlErr} placeholder="https://" /></Field>}
+          </div>
+        );
+      })}
+      <Button size="sm" variant="ghost" icon={<Plus size={15} />} disabled={!next || items.length >= 8} onClick={() => next && onChange([...items, { platform: next, text: "", to: PLATFORMS[next].auto || { kind: "url", url: "https://" } }])}>Tambah kartu{next ? ` (${PLATFORMS[next].label})` : ""}</Button>
+    </fieldset>
   );
 }

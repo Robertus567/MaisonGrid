@@ -11,7 +11,7 @@ export function publicView(s: WorkspaceState): PublicView {
     id: s.id,
     settings: s.settings,
     site: s.site,
-    menu: s.menu.filter((m) => m.active).map((m) => ({ ...m, recipe: [], portions: Math.min(avail[m.id]?.portions ?? 0, 99) })),
+    menu: s.menu.filter((m) => m.active).map((m) => ({ ...m, recipe: [], steps: undefined, video: undefined, portions: Math.min(avail[m.id]?.portions ?? 0, 99) })),
     floors: s.floors,
   };
 }
