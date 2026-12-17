@@ -415,9 +415,11 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
         if (!s.ingredients.some((i) => i.id === r.ingredientId)) fail("Ada bahan resep yang sudah dihapus.");
         if (!(r.qty > 0)) fail("Takaran setiap bahan resep harus lebih dari 0.");
       }
+      if (m.video && (typeof m.video !== "string" || m.video.length > 500)) fail("Tautan video terlalu panjang.");
+      const clean = { ...m, name: m.name.trim(), steps: (m.steps || []).filter((x) => typeof x === "string" && x.trim()).slice(0, 20).map((x) => x.trim().slice(0, 300)), video: m.video || undefined };
       const i = s.menu.findIndex((x) => x.id === m.id);
-      if (i >= 0) s.menu[i] = { ...m, name: m.name.trim() };
-      else s.menu.push({ ...m, name: m.name.trim() });
+      if (i >= 0) s.menu[i] = clean;
+      else s.menu.push(clean);
       break;
     }
     case "menu/toggle": {

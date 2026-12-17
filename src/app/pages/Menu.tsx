@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import { Plus, Search, Pencil, Flame, Sparkles, Trash2, EyeOff, Eye, Info } from "lucide-react";
+import { Plus, Search, Pencil, Flame, Sparkles, Trash2, EyeOff, Eye, Info, PlayCircle, ArrowUp, ArrowDown, Link2, Upload, X } from "lucide-react";
+import { RecipeBody, VideoPlayer } from "../parts/Recipe";
+import { putVideo, validVideoUrl } from "../../lib/videoStore";
 import { useWs, act, useMe } from "../../store/ws";
 import type { MenuItem, MenuCategory, RecipeLine } from "../../domain/types";
 import { availabilityAll, recipeCost } from "../../domain/logic";
@@ -11,7 +13,7 @@ import { CATS, availText } from "../parts/order";
 import { askAi, AI_SOURCE_LABEL } from "../../lib/ai";
 import { toast } from "../../store/toast";
 
-const blank = (): MenuItem => ({ id: uid("m"), name: "", category: "Makanan utama", price: 0, desc: "", art: "rice-plate", recipe: [], active: true, prepMin: 10, spicy: 0 });
+const blank = (): MenuItem => ({ id: uid("m"), name: "", category: "Makanan utama", price: 0, desc: "", art: "rice-plate", recipe: [], steps: [], active: true, prepMin: 10, spicy: 0 });
 
 export default function Menu() {
   const ws = useWs((s) => s.ws)!;
@@ -60,6 +62,7 @@ export default function Menu() {
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {!m.active ? <Badge>Disembunyikan</Badge> : out ? <Badge tone="bad">Habis</Badge> : a?.portions <= 5 ? <Badge tone="warn">Sisa {a.portions} porsi</Badge> : <Badge tone="good">Tersedia{a?.noRecipe ? "" : ` · ${a.portions >= 99 ? "99+" : a.portions} porsi`}</Badge>}
+                  {m.video && <Badge><PlayCircle size={12} />Video</Badge>}
                   {edit && <Badge tone={margin < 40 ? "warn" : "neutral"}>Modal {money(cost)} · margin {margin}%</Badge>}
                 </div>
                 {out && m.active && a?.limiting && <p className="mt-2 text-[0.8125rem] text-bad">{availText(a)}: sisa {qtyUnit(a.limiting.free, a.limiting.ingredient.unit)}, butuh {qtyUnit(a.limiting.need, a.limiting.ingredient.unit)} per porsi.</p>}
@@ -74,15 +77,11 @@ export default function Menu() {
         </ul>
       ) : <Empty title="Tidak ada menu di sini" desc={filter === "out" ? "Semua menu sedang bisa dipesan." : "Ubah saringan atau tambah menu baru."} />}
 
-      <Modal open={!!view} onClose={() => setView(null)} title={view?.name || ""} desc={view ? `${view.category} · ${money(view.price)} · target masak ${view.prepMin} menit` : ""} size="sm">
+      <Modal open={!!view} onClose={() => setView(null)} title={view?.name || ""} desc={view ? `${view.category} · ${money(view.price)} · target masak ${view.prepMin} menit` : ""} size="lg">
         {view && (
-          <div className="grid gap-3">
+          <div className="grid gap-4">
             <p className="text-ink-2">{view.desc}</p>
-            <h3 className="font-sans text-[0.875rem] font-semibold tracking-normal">Takaran per porsi</h3>
-            <ul className="divide-y divide-line rounded-md border border-line">
-              {view.recipe.map((r) => { const g = ings.get(r.ingredientId); return <li key={r.ingredientId} className="flex justify-between px-3 py-2 text-[0.9rem]"><span>{g?.name || "Bahan terhapus"}</span><span className="num text-ink-2">{g ? qtyUnit(r.qty, g.unit) : r.qty}</span></li>; })}
-              {!view.recipe.length && <li className="px-3 py-3 text-[0.875rem] text-ink-3">Belum ada resep. Stok tidak akan terpotong untuk menu ini.</li>}
-            </ul>
+            <RecipeBody m={view} ings={ings} />
           </div>
         )}
       </Modal>
@@ -111,9 +110,11 @@ function MenuEditor({ draft, onClose }: { draft: MenuItem; onClose: () => void }
     if (m.recipe.some((r) => !r.ingredientId)) e.recipe = "Pilih bahan untuk setiap baris resep, atau hapus barisnya.";
     else if (m.recipe.some((r) => !(r.qty > 0))) e.recipe = "Takaran setiap bahan harus lebih dari 0.";
     else if (new Set(m.recipe.map((r) => r.ingredientId)).size !== m.recipe.length) e.recipe = "Ada bahan yang dimasukkan dua kali.";
+    const steps = (m.steps || []).map((x) => x.trim()).filter(Boolean);
+    if (m.video && !m.video.startsWith("local:") && !m.video.startsWith("/video/") && !validVideoUrl(m.video)) e.video = "Tautan video belum dikenali. Pakai tautan YouTube, Google Drive, Vimeo, atau file .mp4 (https).";
     setErr(e);
     if (Object.keys(e).length) return;
-    const r = act({ type: "menu/save", item: m } as any);
+    const r = act({ type: "menu/save", item: { ...m, steps, video: m.video || undefined } } as any);
     if (r.ok) { toast({ tone: "good", title: isNew ? "Menu ditambahkan" : "Menu disimpan", body: m.name }); onClose(); }
     else setErr({ name: r.error });
   };
@@ -188,8 +189,73 @@ function MenuEditor({ draft, onClose }: { draft: MenuItem; onClose: () => void }
             <div><Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => set({ recipe: [...m.recipe, { ingredientId: "", qty: 0 }] })}>Tambah bahan</Button></div>
           </div>
         </section>
+        <section className="rounded-lg border border-line bg-paper p-4">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-sans text-[0.9375rem] font-semibold tracking-normal">Cara memasak</h3>
+            <p className="text-[0.8125rem] text-ink-3">{(m.steps || []).length} langkah · tampil di layar dapur</p>
+          </div>
+          <ol className="grid gap-2">
+            {(m.steps || []).map((st, i, arr) => (
+              <li key={i} className="grid grid-cols-[28px_1fr_auto] items-start gap-2">
+                <span className="mt-2.5 grid size-7 place-items-center rounded-full bg-[linear-gradient(135deg,#f6e7bf,#c09248)] text-[0.75rem] font-bold text-[#2a180c] num">{i + 1}</span>
+                <Textarea aria-label={`Langkah ${i + 1}`} rows={2} value={st} maxLength={300} placeholder="Contoh: Tumis bumbu halus sampai harum." onChange={(e) => set({ steps: arr.map((x, j) => (j === i ? e.target.value : x)) })} />
+                <div className="flex flex-col">
+                  <button type="button" aria-label={`Naikkan langkah ${i + 1}`} disabled={i === 0} onClick={() => { const a = [...arr]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; set({ steps: a }); }} className="grid size-7 place-items-center rounded-md text-ink-3 hover:bg-paper-2 disabled:opacity-30"><ArrowUp size={14} /></button>
+                  <button type="button" aria-label={`Turunkan langkah ${i + 1}`} disabled={i === arr.length - 1} onClick={() => { const a = [...arr]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; set({ steps: a }); }} className="grid size-7 place-items-center rounded-md text-ink-3 hover:bg-paper-2 disabled:opacity-30"><ArrowDown size={14} /></button>
+                  <button type="button" aria-label={`Hapus langkah ${i + 1}`} onClick={() => set({ steps: arr.filter((_, j) => j !== i) })} className="grid size-7 place-items-center rounded-md text-ink-3 hover:bg-bad-soft hover:text-bad"><Trash2 size={14} /></button>
+                </div>
+              </li>
+            ))}
+          </ol>
+          {err.steps && <p role="alert" className="mt-2 text-[0.8125rem] font-medium text-bad">{err.steps}</p>}
+          <div className="mt-2"><Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => set({ steps: [...(m.steps || []), ""] })} disabled={(m.steps || []).length >= 20}>Tambah langkah</Button></div>
+        </section>
+        <VideoField m={m} set={set} error={err.video} clearErr={() => setErr({ ...err, video: "" })} />
         <Switch checked={m.active} onChange={(v) => set({ active: v })} label="Dijual" desc="Matikan untuk menyembunyikan menu dari tamu tanpa menghapusnya." />
       </div>
     </Modal>
+  );
+}
+
+/** Video tutorial opsional: tautan (dibagikan ke semua perangkat) atau unggah file (tersimpan di perangkat ini). */
+function VideoField({ m, set, error, clearErr }: { m: MenuItem; set: (p: Partial<MenuItem>) => void; error?: string; clearErr: () => void }) {
+  const kind: "none" | "link" | "file" = !m.video && m.video !== "" ? "none" : m.video?.startsWith("local:") ? "file" : "link";
+  const [mode, setMode] = useState<"none" | "link" | "file">(kind);
+  const [busy, setBusy] = useState(false);
+  const pick = (v: "none" | "link" | "file") => { setMode(v); clearErr(); if (v === "none") set({ video: undefined }); else if (v === "link" && m.video?.startsWith("local:")) set({ video: "" }); };
+  return (
+    <section className="rounded-lg border border-line bg-paper p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-sans text-[0.9375rem] font-semibold tracking-normal">Video tutorial <span className="font-normal text-ink-3">(opsional)</span></h3>
+        <Segmented size="sm" label="Sumber video" value={mode} onChange={pick} options={[{ value: "none", label: "Tidak ada" }, { value: "link", label: <span className="inline-flex items-center gap-1"><Link2 size={13} />Tautan</span> }, { value: "file", label: <span className="inline-flex items-center gap-1"><Upload size={13} />Unggah</span> }]} />
+      </div>
+      {mode === "link" && (
+        <Field label="Tautan video" error={error} hint="YouTube, Google Drive, Vimeo, atau file .mp4. Bisa diputar di semua perangkat staf.">
+          <Input value={m.video?.startsWith("local:") ? "" : m.video || ""} onChange={(e) => { set({ video: e.target.value.trim() }); clearErr(); }} placeholder="https://youtu.be/…" invalid={!!error} inputMode="url" />
+        </Field>
+      )}
+      {mode === "file" && (
+        <div className="grid gap-2">
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line-2 bg-card px-4 py-5 text-[0.875rem] font-semibold text-ink-2 transition-colors hover:border-forest hover:text-forest focus-within:ring-2 focus-within:ring-[#d4a857]">
+            <Upload size={16} />{busy ? "Menyimpan…" : m.video?.startsWith("local:") ? "Ganti file video" : "Pilih file video (maks. 60 MB)"}
+            <input type="file" accept="video/mp4,video/webm,video/quicktime" className="sr-only" onChange={async (e) => {
+              const f = e.target.files?.[0]; if (!f) return;
+              if (f.size > 60_000_000) { toast({ tone: "bad", title: "Video terlalu besar", body: "Maksimal 60 MB. Untuk video panjang, pakai tautan YouTube." }); return; }
+              setBusy(true);
+              try { const id = uid("vid"); await putVideo(id, f); set({ video: "local:" + id }); toast({ tone: "good", title: "Video tersimpan", body: f.name }); }
+              catch { toast({ tone: "bad", title: "Gagal menyimpan video", body: "Penyimpanan browser penuh atau diblokir." }); }
+              setBusy(false);
+            }} />
+          </label>
+          <p className="flex items-start gap-1.5 text-[0.8125rem] text-ink-3"><Info size={14} className="mt-0.5 shrink-0" />File disimpan di perangkat ini agar sinkronisasi tetap ringan. Agar bisa diputar di perangkat dapur lain, gunakan tautan.</p>
+        </div>
+      )}
+      {m.video && mode !== "none" && (m.video.startsWith("local:") || m.video.startsWith("/video/") || validVideoUrl(m.video)) && (
+        <div className="mt-3 grid gap-2">
+          <VideoPlayer src={m.video} title={m.name || "menu"} />
+          <div><Button size="sm" variant="ghost" icon={<X size={14} />} onClick={() => pick("none")}>Hapus video</Button></div>
+        </div>
+      )}
+    </section>
   );
 }

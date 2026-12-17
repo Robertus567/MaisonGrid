@@ -48,7 +48,7 @@ export function marketLayout(ingredients: Ingredient[]): MarketLayout {
     aisles[c.cat] = [mx + c.x + 3.4, c.y + 1.75, mz + (lv ? -3.0 : -1.2), mx + c.x + 0.3, c.y + 1.1, mz - 11];
     c.items.forEach((it, i) => {
       const z = AISLE_Z0 + ((i + 0.5) * AISLE_LEN) / c.items.length;
-      products[it.id] = { x: mx + c.x + 1.0, y: c.y + 2.05, z: mz + z, level: lv, cam: [mx + c.x + 4.3, c.y + 1.85, mz + z + 2.9, mx + c.x + 0.8, c.y + 1.1, mz + z - 0.3] };
+      products[it.id] = { x: mx + c.x + 1.0, y: c.y + (i % 2 ? 1.3 : 2.15), z: mz + z, level: lv, cam: [mx + c.x + 4.3, c.y + 1.85, mz + z + 2.9, mx + c.x + 0.8, c.y + 1.1, mz + z - 0.3] };
     });
   }
   return { aisles, levelOf, cats, products, cashier: [mx - 1.6, 2.3, mz + 16.2, mx - 6, 1.0, mz + 10.5], entrance: [mx + 6, 2.1, mz + 15.8, mx + 3, 2.4, mz - 6] };

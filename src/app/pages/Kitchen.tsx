@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Flame, CheckCircle2, Clock, MoreHorizontal, Package, StickyNote, UtensilsCrossed } from "lucide-react";
+import { Flame, CheckCircle2, Clock, MoreHorizontal, Package, StickyNote, UtensilsCrossed, PlayCircle, BookOpen } from "lucide-react";
+import { RecipeBody } from "../parts/Recipe";
 import { useWs, act, useMe } from "../../store/ws";
 import { kitchenTickets, readyToServe, billPlace, ingredientState, staffName } from "../../domain/logic";
-import type { Order, OrderItem, Bill } from "../../domain/types";
-import { Badge, Button, Empty, PageHead, ReasonDialog, Segmented } from "../../ui/kit";
+import type { Order, OrderItem, Bill, MenuItem } from "../../domain/types";
+import { Badge, Button, Empty, Modal, PageHead, ReasonDialog, Segmented } from "../../ui/kit";
 import { cx, minutesSince, qtyUnit, time } from "../../lib/format";
 import { useNow, useMedia } from "../useNow";
 import { FoodArt } from "../../ui/FoodArt";
@@ -19,6 +20,8 @@ export default function Kitchen() {
   const [col, setCol] = useState<Col>("antre");
   const [mine, setMine] = useState(false);
   const [voiding, setVoiding] = useState<{ o: Order; it: OrderItem } | null>(null);
+  const [recipe, setRecipe] = useState<{ m: MenuItem; qty: number } | null>(null);
+  const ingMap = useMemo(() => new Map(ws.ingredients.map((i) => [i.id, i])), [ws.ingredients]);
 
   const tickets = useMemo(() => kitchenTickets(ws), [ws]);
   const queue = tickets.map((t) => ({ ...t, items: t.items.filter((i) => i.status === "queued") })).filter((t) => t.items.length);
@@ -56,6 +59,7 @@ export default function Kitchen() {
                   <p className="font-semibold leading-snug"><span className="mr-1 num">{it.qty}×</span>{it.name}</p>
                   {it.note && <p className="text-[0.8125rem] font-semibold text-chili">“{it.note}”</p>}
                   {stage === "masak" && it.chefId && <p className="text-[0.75rem] text-ink-3">{staffName(ws, it.chefId)}</p>}
+                  {m && <button type="button" aria-label={`Resep ${it.name}`} onClick={() => setRecipe({ m, qty: it.qty })} className="mt-0.5 inline-flex items-center gap-1 rounded text-[0.75rem] font-semibold text-[#a8772f] hover:underline">{m.video ? <PlayCircle size={12} /> : <BookOpen size={12} />}Resep{m.video ? " & video" : ""}</button>}
                 </div>
                 <button type="button" aria-label={`Batalkan ${it.name}`} title="Batalkan item" onClick={() => setVoiding({ o, it })} className="grid size-9 place-items-center rounded-md text-ink-3 hover:bg-paper-2"><MoreHorizontal size={17} /></button>
                 {stage === "antre"
@@ -111,6 +115,9 @@ export default function Kitchen() {
           <Column c={col} />
         </>
       )}
+      <Modal open={!!recipe} onClose={() => setRecipe(null)} title={recipe ? `Resep ${recipe.m.name}` : ""} desc={recipe ? `${recipe.qty} porsi · target ${recipe.m.prepMin} menit` : ""} size="lg">
+        {recipe && <RecipeBody m={recipe.m} ings={ingMap} qty={recipe.qty} />}
+      </Modal>
       <ReasonDialog open={!!voiding} onClose={() => setVoiding(null)} title={`Batalkan ${voiding?.it.name ?? ""}?`}
         desc={voiding?.it.status === "cooking" ? "Bahan sudah terpakai dan akan tercatat terbuang. Tamu dan pelayan diberi tahu." : "Item ini belum dimasak, jadi bahannya dikembalikan ke stok."}
         presets={["Bahan habis", "Tamu membatalkan", "Salah input", "Masakan gagal"]} confirmLabel="Batalkan item"

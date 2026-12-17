@@ -28,7 +28,7 @@ export interface Table {
   needsCleaning?: boolean;
 }
 
-export type Unit = "g" | "ml" | "butir" | "pcs" | "lembar" | "ikat" | "bungkus";
+export type Unit = "g" | "ml" | "butir" | "pcs" | "lembar" | "ikat" | "bungkus" | "batang";
 
 export type IngredientCategory = "Protein" | "Sayur & buah" | "Bumbu & rempah" | "Bahan pokok" | "Minuman" | "Kemasan";
 
@@ -60,6 +60,10 @@ export interface MenuItem {
   art: ArtKey;
   photo?: string; // data URL opsional
   recipe: RecipeLine[];
+  /** langkah memasak, berurutan */
+  steps?: string[];
+  /** video tutorial opsional: tautan (YouTube/MP4), "/video/..." contoh, atau "local:<id>" (tersimpan di perangkat) */
+  video?: string;
   active: boolean; // dijual atau disembunyikan
   prepMin: number; // target waktu masak
   spicy: 0 | 1 | 2 | 3;

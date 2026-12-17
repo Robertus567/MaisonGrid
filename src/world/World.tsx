@@ -415,7 +415,12 @@ function useAnchors(p: WorldProps): Anchor[] {
   const guest = p.viewer === "guest";
   const scene = p.scene ?? "inside";
   if (scene === "market") {
-    return p.ws.ingredients.filter((it) => mk.products[it.id]).map((it) => {
+    // saat fokus ke rak/lorong: hanya label di lorong itu (dan dekat produk yang dipilih) agar tidak bertumpuk
+    const f = p.marketFocus;
+    const fp = f?.kind === "product" ? mk.products[f.id] : null;
+    const aisleX = fp ? fp.x : f?.kind === "aisle" ? mk.aisles[f.cat]?.[0] - 2.4 : null;
+    const keep = (a: { x: number; y: number; z: number }) => aisleX == null ? true : Math.abs(a.x - aisleX) < 1 && Math.abs(a.y - (fp ? fp.y : a.y)) < 4 && (!fp || Math.abs(a.z - fp.z) < 3.2);
+    return p.ws.ingredients.filter((it) => mk.products[it.id] && keep(mk.products[it.id])).map((it) => {
       const a = mk.products[it.id];
       const s = ingredientState(it);
       const n = p.cart?.[it.id];

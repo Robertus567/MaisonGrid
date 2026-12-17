@@ -9,7 +9,7 @@ import { ago, cx, money, num, qtyUnit, uid } from "../../lib/format";
 import { toast } from "../../store/toast";
 
 export const ING_CATS: IngredientCategory[] = ["Protein", "Sayur & buah", "Bumbu & rempah", "Bahan pokok", "Minuman", "Kemasan"];
-export const UNITS: Unit[] = ["g", "ml", "butir", "pcs", "lembar", "ikat", "bungkus"];
+export const UNITS: Unit[] = ["g", "ml", "butir", "pcs", "lembar", "ikat", "bungkus", "batang"];
 export const STATE_TONE: Record<IngState, "good" | "warn" | "bad"> = { ok: "good", low: "warn", below: "bad", empty: "bad" };
 const MOVE_LABEL: Record<MoveType, string> = { purchase: "Belanja", usage: "Dipakai masak", waste: "Terbuang", adjust: "Hitung ulang" };
 
