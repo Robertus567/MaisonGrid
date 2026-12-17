@@ -60,6 +60,7 @@
   --shadow-3: 0 24px 64px -24px rgba(19, 49, 38, 0.45);
 }
 
+@layer base {
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   background: var(--color-paper);
@@ -74,6 +75,8 @@ body {
 h1, h2, h3, .font-display { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.012em; }
 .num { font-variant-numeric: tabular-nums; }
 ::selection { background: #1f4a3a; color: #fffdf9; }
+
+}
 
 /* Fokus papan ketik selalu terlihat jelas (ketentuan lomba no. 6) */
 :focus { outline: none; }

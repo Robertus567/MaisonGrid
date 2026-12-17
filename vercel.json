@@ -1,0 +1,6 @@
+{
+  "framework": "vite",
+  "regions": ["pdx1"],
+  "functions": { "api/*.ts": { "maxDuration": 30 } },
+  "rewrites": [{ "source": "/((?!api/|assets/|favicon).*)", "destination": "/index.html" }]
+}
