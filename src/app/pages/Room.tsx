@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Box, Map as MapIcon, Footprints, Eye, Building2, Plane, ArrowUpDown, X } from "lucide-react";
+import { Box, Map as MapIcon, Footprints, Eye, Building2, Plane, ArrowUpDown, X, Sun, Moon, TreePine } from "lucide-react";
+import { useMood } from "../../world/mood";
 import { useWs, useMe } from "../../store/ws";
 import { can, ROLE_LABEL } from "../../domain/roles";
 import { NAV } from "../nav";
@@ -141,6 +142,7 @@ export default function Room() {
             {floors.length > 1 && scene === "inside" && <Tool on={false} onClick={() => setLift(true)} icon={<ArrowUpDown size={16} />} className="md:hidden">Lt {floor.level}</Tool>}
             {view === "3d" && <Tool on={scene === "city"} onClick={() => { setWalk(false); setScene(scene === "city" ? "inside" : "city"); }} icon={<Building2 size={16} />} compact>{scene === "city" ? "Masuk" : "Gedung"}</Tool>}
             {view === "3d" && canShop && <Tool on={false} onClick={() => fly("market")} icon={<Plane size={16} />} compact>Supermarket</Tool>}
+            {view === "3d" && <><span className="mx-1 h-6 w-px bg-line" /><MoodTools /></>}
           </div>
         </div>
       )}
@@ -219,6 +221,17 @@ function FloorList({ floors, current, onPick, big }: { floors: { id: string; lev
         );
       })}
     </ul>
+  );
+}
+
+/** Suasana: siang/malam dan dekorasi Natal (disimpan di perangkat). */
+export function MoodTools() {
+  const { night, xmas, set } = useMood();
+  return (
+    <>
+      <Tool on={night} onClick={() => set({ night: !night })} icon={night ? <Moon size={16} /> : <Sun size={16} />} compact>{night ? "Malam" : "Siang"}</Tool>
+      <Tool on={xmas} onClick={() => set({ xmas: !xmas })} icon={<TreePine size={16} />} compact>Natal</Tool>
+    </>
   );
 }
 

@@ -7,6 +7,8 @@ import { planFor, focusBox, colliders, STOREY, W, H, TABLE_DOT, type FloorPlan, 
 import { Resto } from "./Resto";
 import { City, Building, MARKET } from "./City";
 import { MarketInside } from "./MarketInside";
+import { useMood } from "./mood";
+import { Snow } from "./decor";
 import { B, Ball, mat } from "./parts";
 import { LabelLayer, Projector, type Anchor, type Registry } from "./labels";
 import { openBillOfTable, tableState, TABLE_STATE_LABEL, ingredientState } from "../domain/logic";
@@ -51,7 +53,20 @@ export function World(p: WorldProps) {
   );
 }
 
+function Sky({ night, xmas }: { night: boolean; xmas: boolean }) {
+  const bg = night ? "#232a55" : xmas ? "#dfeaf3" : "#cfe8f6";
+  return (
+    <>
+      <color attach="background" args={[bg]} />
+      <fog attach="fog" args={[bg, 90, 330]} />
+      <hemisphereLight args={night ? ["#b9b4ff", "#4a3a5a", 1.05] : ["#fff8ec", "#c9b6a8", 1.15]} />
+      {night && <ambientLight color="#ffd9a8" intensity={0.55} />}
+    </>
+  );
+}
+
 function WorldCanvas(p: WorldProps & { reg: React.MutableRefObject<Registry>; ver: string }) {
+  const mood = useMood();
   const [dpr, setDpr] = useState<number>(p.quality === "high" ? Math.min(window.devicePixelRatio, 1.75) : Math.min(window.devicePixelRatio, 1.35));
   const animated = p.scene !== "inside" || p.walk || !!p.flight || p.autoRotate || p.quality === "high";
   return (
@@ -59,10 +74,8 @@ function WorldCanvas(p: WorldProps & { reg: React.MutableRefObject<Registry>; ve
       camera={{ fov: 40, near: 0.3, far: 900, position: [0, 30, 30] }} gl={{ antialias: p.quality === "high", powerPreference: "high-performance" }}
       onPointerMissed={() => (document.body.style.cursor = "")}>
       <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.8, d - 0.25))} onIncline={() => setDpr((d) => Math.min(p.quality === "high" ? 1.75 : 1.35, d + 0.15))} />
-      <color attach="background" args={["#dfe6e2"]} />
-      <fog attach="fog" args={["#dfe6e2", 90, 330]} />
-      <hemisphereLight args={["#fff8ec", "#b8ab95", 1.15]} />
-      <directionalLight position={[18, 34, 22]} intensity={1.5} castShadow={p.quality === "high"} shadow-mapSize={[1024, 1024]} shadow-camera-left={-20} shadow-camera-right={20} shadow-camera-top={16} shadow-camera-bottom={-16} shadow-bias={-0.0004} />
+      <Sky night={mood.night} xmas={mood.xmas} />
+      <directionalLight position={mood.night ? [-20, 30, 18] : [18, 34, 22]} color={mood.night ? "#c9c4ff" : "#fff4e0"} intensity={mood.night ? 0.75 : 1.5} castShadow={p.quality === "high"} shadow-mapSize={[1024, 1024]} shadow-camera-left={-20} shadow-camera-right={20} shadow-camera-top={16} shadow-camera-bottom={-16} shadow-bias={-0.0004} />
       <Suspense fallback={null}><Stage {...p} /></Suspense>
       <Projector reg={p.reg} ver={p.ver} />
     </Canvas>
@@ -70,6 +83,7 @@ function WorldCanvas(p: WorldProps & { reg: React.MutableRefObject<Registry>; ve
 }
 
 function Stage(p: WorldProps) {
+  const { night, xmas } = useMood();
   const floor = p.ws.floors.find((f) => f.id === p.floorId) || p.ws.floors[0];
   const plan = useMemo(() => planFor(floor, p.ws.tables.filter((t) => t.floorId === floor.id)), [floor, p.ws.tables]);
   const y0 = baseOf(floor.level) * STOREY;
@@ -78,17 +92,19 @@ function Stage(p: WorldProps) {
   const showMarketInside = p.scene === "market" && !flying;
   return (
     <group>
-      {(p.quality === "high" || p.scene !== "inside" || flying) && <City floors={p.ws.floors.length} name={p.ws.settings.name} quality={p.quality} marketShell={!showMarketInside} />}
-      {p.scene === "inside" && p.quality === "low" && !flying && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 0]} material={mat("#cfc6b6")}><planeGeometry args={[80, 60]} /></mesh>}
-      {(flying || p.scene === "city") && <Building floors={p.ws.floors.length} name={p.ws.settings.name} />}
-      {showInside && y0 > 0 && <Building floors={baseOf(floor.level)} name={p.ws.settings.name} base />}
+      {(p.quality === "high" || p.scene !== "inside" || flying) && <City floors={p.ws.floors.length} name={p.ws.settings.name} quality={p.quality} marketShell={!showMarketInside} night={night} xmas={xmas} />}
+      {p.scene === "inside" && p.quality === "low" && !flying && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 0]} material={mat(xmas ? "#eef2f6" : night ? "#5b5a78" : "#cfe3c4")}><planeGeometry args={[80, 60]} /></mesh>}
+      {(flying || p.scene === "city") && <Building floors={p.ws.floors.length} name={p.ws.settings.name} night={night} xmas={xmas} />}
+      {showInside && y0 > 0 && <Building floors={baseOf(floor.level)} name={p.ws.settings.name} base night={night} xmas={xmas} />}
       {showInside && (
         <group position={[0, y0, 0]}>
-          <Resto ws={p.ws} plan={plan} viewer={p.viewer} onTable={p.onTable} quality={p.quality} pickTable={p.pickTable} liftOpen={p.liftOpen} />
+          <Resto ws={p.ws} plan={plan} viewer={p.viewer} onTable={p.onTable} quality={p.quality} pickTable={p.pickTable} liftOpen={p.liftOpen} night={night} xmas={xmas} />
           {p.walk && <Walker plan={plan} viewer={p.viewer} y0={y0} input={p.walkInput} onNear={p.onNear} />}
         </group>
       )}
       {showMarketInside && <MarketInside ingredients={p.ws.ingredients} cart={p.cart || {}} onPick={(i) => p.onPickProduct?.(i)} />}
+      {xmas && !showMarketInside && <Snow count={p.quality === "high" ? 1400 : 600} area={p.scene === "inside" && !flying ? [70, 24, 60] : [240, 60, 240]} center={p.scene === "inside" && !flying ? [0, y0, 6] : [20, 0, -20]} />}
+      {xmas && showMarketInside && <Snow count={500} area={[90, 30, 60]} center={[MARKET.x, 0, MARKET.z + 30]} />}
       <Rig {...p} plan={plan} y0={y0} />
     </group>
   );

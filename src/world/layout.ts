@@ -28,7 +28,7 @@ export interface FloorPlan {
   dining: { x0: number; x1: number; z0: number; z1: number };
 }
 
-const R = (id: string, kind: RoomKind, name: string, x0: number, x1: number, z0: number, z1: number, staffOnly = false, floor = "#d9cdb8"): Room => ({ id, kind, name, x0, x1, z0, z1, staffOnly, floor });
+const R = (id: string, kind: RoomKind, name: string, x0: number, x1: number, z0: number, z1: number, staffOnly = false, floor = "#f3dcc8"): Room => ({ id, kind, name, x0, x1, z0, z1, staffOnly, floor });
 
 /** Dinding sebuah garis dengan celah pintu. */
 function wallWithGaps(x0: number, z0: number, x1: number, z1: number, gaps: [number, number][], h = 2.6): Wall[] {
@@ -53,18 +53,18 @@ export function planFor(floor: Floor, tables: Table[]): FloorPlan {
   const back = -2.5; // batas ruang belakang
 
   // ruang yang sama di semua lantai: lift, toilet pria & wanita, wastafel umum
-  rooms.push(R("lift", "lift", "Lift", 3.5, 6, -H, -5.5, false, "#bfb6a8"));
-  rooms.push(R("wcm", "wc-m", "Toilet pria", 6, 9, -H, back, false, "#d3dcde"));
-  rooms.push(R("wcf", "wc-f", "Toilet wanita", 9, W, -H, back, false, "#e5d9d9"));
+  rooms.push(R("lift", "lift", "Lift", 3.5, 6, -H, -5.5, false, "#d9cfe8"));
+  rooms.push(R("wcm", "wc-m", "Toilet pria", 6, 9, -H, back, false, "#cfe6f2"));
+  rooms.push(R("wcf", "wc-f", "Toilet wanita", 9, W, -H, back, false, "#f8dbe4"));
   spots.push({ id: "lift", area: "lift", label: "Lift", x: 4.75, z: -5.2, y: 1.4, staffOnly: false, desc: "Pindah lantai" });
   spots.push({ id: "wcm", area: "toilet", label: "Toilet pria", x: 7.5, z: -4.6, y: 2.2, staffOnly: false, desc: "Urinoir, bilik WC, dan wastafel" });
   spots.push({ id: "wcf", area: "toilet", label: "Toilet wanita", x: 10.5, z: -4.6, y: 2.2, staffOnly: false, desc: "Bilik WC duduk dan wastafel" });
 
   if (ground) {
-    rooms.push(R("kitchen", "kitchen", "Dapur", -W, -4, -H, back, true, "#cfd3cf"));
-    rooms.push(R("store", "storage", "Gudang bahan", -4, -0.5, -H, -4.5, true, "#cbbfa9"));
-    rooms.push(R("office", "office", "Kantor pemilik", -0.5, 3.5, -H, -4.5, true, "#c9b79a"));
-    rooms.push(R("hall", "hall", "Lorong", -4, 3.5, -4.5, back, false, "#d6cab4"));
+    rooms.push(R("kitchen", "kitchen", "Dapur", -W, -4, -H, back, true, "#e8eef0"));
+    rooms.push(R("store", "storage", "Gudang bahan", -4, -0.5, -H, -4.5, true, "#e9dcc4"));
+    rooms.push(R("office", "office", "Kantor pemilik", -0.5, 3.5, -H, -4.5, true, "#e3d4f0"));
+    rooms.push(R("hall", "hall", "Lorong", -4, 3.5, -4.5, back, false, "#f1e2d0"));
     spots.push({ id: "dapur", area: "dapur", label: "Dapur", x: -9.4, z: -6.9, y: 1.9, staffOnly: true, desc: "Antrean masak" });
     spots.push({ id: "pesanan", area: "pesanan", label: "Konter saji", x: -7, z: -2.2, y: 1.7, staffOnly: true, desc: "Pesanan & makanan siap antar" });
     spots.push({ id: "gudang", area: "persediaan", label: "Gudang", x: -2.25, z: -7.0, y: 2.3, staffOnly: true, desc: "Stok bahan & belanja", options: ["persediaan", "belanja"] });
@@ -80,8 +80,8 @@ export function planFor(floor: Floor, tables: Table[]): FloorPlan {
     walls.push({ x0: -0.5, z0: -H, x1: -0.5, z1: -4.5, h: 2.6 });
     doors.push({ x: -4.45, z: back, axis: "x", w: 0.9 }, { x: -2.7, z: -4.5, axis: "x", w: 1 }, { x: 2.5, z: -4.5, axis: "x", w: 1 });
   } else {
-    rooms.push(R("back", "lounge", "Ruang keluarga", -W, -4, -H, back, false, "#d9cdb8"));
-    rooms.push(R("hall", "hall", "Lorong", -4, 3.5, -H, back, false, "#d6cab4"));
+    rooms.push(R("back", "lounge", "Ruang keluarga", -W, -4, -H, back, false, "#f3dcc8"));
+    rooms.push(R("hall", "hall", "Lorong", -4, 3.5, -H, back, false, "#f1e2d0"));
     spots.push({ id: "wastafel", area: "wastafel", label: "Wastafel", x: 0, z: -7.2, y: 1.5, staffOnly: false, desc: "Cuci tangan" });
     walls.push(...wallWithGaps(-W, back, -4, back, [[-6.4, -5.2]]));
     walls.push({ x0: -4, z0: -H, x1: -4, z1: back, h: 2.6 });
@@ -98,7 +98,7 @@ export function planFor(floor: Floor, tables: Table[]): FloorPlan {
   else walls.push({ x0: -W, z0: H, x1: W, z1: H, h: 1, glass: true });
 
   const dining = ground ? { x0: -6.5, x1: 11, z0: -1.4, z1: 6.8 } : { x0: -11, x1: 11, z0: -1.4, z1: 6.8 };
-  rooms.push(R("dining", "dining", floor.label || "Ruang makan", -W, W, back, H, false, "#e4d6bf"));
+  rooms.push(R("dining", "dining", floor.label || "Ruang makan", -W, W, back, H, false, "#e9c9a0"));
   return { level: floor.level, rooms, walls, doors, spots, tables: placeTables(tables, dining), dining };
 }
 

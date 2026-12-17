@@ -48,7 +48,7 @@ export function Chair({ p, r = 0, c = C.wood }: { p: V3; r?: number; c?: string 
   );
 }
 
-export function DiningSet({ seats, r, tone, dishes = 0, dirty }: { seats: number; r: number; tone: string; dishes?: number; dirty?: boolean }) {
+export function DiningSet({ seats, r, tone, dishes = 0, dirty, chair }: { seats: number; r: number; tone: string; dishes?: number; dirty?: boolean; chair?: string }) {
   const long = seats > 4;
   const w = long ? r * 2.6 : r * 1.7, d = r * 1.6;
   const chairs = useMemo(() => {
@@ -68,7 +68,8 @@ export function DiningSet({ seats, r, tone, dishes = 0, dirty }: { seats: number
       <B p={[0, 0.74, 0]} s={[w, 0.05, d]} c={C.woodLight} />
       <B p={[0, 0, 0]} s={[0.08, 0.74, 0.08]} c={C.woodDark} />
       <B p={[0, 0, 0]} s={[w * 0.5, 0.03, d * 0.5]} c={C.woodDark} cast={false} />
-      {chairs.map((c, i) => <Chair key={i} p={c.p} r={c.r} />)}
+      {chairs.map((c, i) => <Chair key={i} p={c.p} r={c.r} c={chair} />)}
+      <B p={[0, 0.79, 0]} s={[w * 0.3, 0.006, d + 0.02]} c="#fff6ea" cast={false} />
       {Array.from({ length: Math.min(dishes, 4) }).map((_, i) => (
         <group key={i} position={[(i % 2 ? 0.22 : -0.22) * (w / 1.2), 0.79, (i < 2 ? -0.15 : 0.15)]}>
           <Cyl p={[0, 0, 0]} r={0.13} h={0.02} c={C.ceramic} />

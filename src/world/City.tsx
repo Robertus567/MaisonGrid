@@ -5,6 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { B, C, mat } from "./parts";
 import { useCanvasTex, SERIF, SANS } from "./tex";
 import { STOREY } from "./layout";
+import { StreetLamps, StringLights, Wreath, XmasTree, PASTEL } from "./decor";
 
 /* Kota di sekitar rumah makan. Semua yang berulang memakai InstancedMesh: ratusan benda, belasan draw call. */
 export const MARKET = { x: 92, z: -96 }; // pusat supermarket
@@ -12,13 +13,15 @@ const ROAD_Z = 16, ROAD2_Z = -60, ROAD_X = 44;
 
 function rng(seed: number) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
 
-export function City({ floors, name, quality, marketShell = true }: { floors: number; name: string; quality: "low" | "high"; marketShell?: boolean }) {
+export function City({ quality, marketShell = true, night = false, xmas = false }: { floors: number; name: string; quality: "low" | "high"; marketShell?: boolean; night?: boolean; xmas?: boolean }) {
+  const lamps = useMemo(() => { const o: [number, number][] = []; for (let x = -150; x <= 150; x += 18) { o.push([x + 3, ROAD_Z - 4.6], [x + 12, ROAD_Z + 4.6], [x + 6, ROAD2_Z + 4.6]); } return o; }, []);
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow material={mat("#c9c2b3")}><planeGeometry args={[420, 420]} /></mesh>
-      <Roads />
-      <Blocks quality={quality} />
-      <Trees />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow material={mat(xmas ? "#f1f5fa" : night ? "#56607a" : "#bfe0b4")}><planeGeometry args={[420, 420]} /></mesh>
+      <Roads xmas={xmas} />
+      <Blocks quality={quality} night={night} xmas={xmas} />
+      <Trees xmas={xmas} />
+      <StreetLamps pts={lamps} night={night} />
       <Cars count={quality === "high" ? 26 : 14} />
       <Walkers count={quality === "high" ? 26 : 12} />
       {marketShell && <Market />}
@@ -26,7 +29,8 @@ export function City({ floors, name, quality, marketShell = true }: { floors: nu
   );
 }
 
-function Roads() {
+function Roads({ xmas }: { xmas: boolean }) {
+  const walk = xmas ? "#e6ebf1" : "#efc9cf";
   const dash = useMemo(() => Array.from({ length: 40 }, (_, i) => -200 + i * 10), []);
   return (
     <group>
@@ -37,10 +41,10 @@ function Roads() {
       {dash.map((x) => <mesh key={x} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.01, ROAD_Z]} material={mat("#efe9d8")}><planeGeometry args={[3, 0.18]} /></mesh>)}
       {dash.map((x) => <mesh key={"b" + x} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.01, ROAD2_Z]} material={mat("#efe9d8")}><planeGeometry args={[3, 0.18]} /></mesh>)}
       {/* trotoar */}
-      <B p={[0, 0, ROAD_Z - 5.75]} s={[420, 0.14, 3.5]} c="#bdb3a2" cast={false} />
-      <B p={[0, 0, ROAD_Z + 5.75]} s={[420, 0.14, 3.5]} c="#bdb3a2" cast={false} />
-      <B p={[0, 0, ROAD2_Z - 5.75]} s={[420, 0.14, 3.5]} c="#bdb3a2" cast={false} />
-      <B p={[0, 0, ROAD2_Z + 5.75]} s={[420, 0.14, 3.5]} c="#bdb3a2" cast={false} />
+      <B p={[0, 0, ROAD_Z - 5.75]} s={[420, 0.14, 3.5]} c={walk} cast={false} />
+      <B p={[0, 0, ROAD_Z + 5.75]} s={[420, 0.14, 3.5]} c={walk} cast={false} />
+      <B p={[0, 0, ROAD2_Z - 5.75]} s={[420, 0.14, 3.5]} c={walk} cast={false} />
+      <B p={[0, 0, ROAD2_Z + 5.75]} s={[420, 0.14, 3.5]} c={walk} cast={false} />
       {/* zebra cross di depan rumah makan */}
       {Array.from({ length: 8 }).map((_, i) => <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[-3.5 + i, 0.012, ROAD_Z]} material={mat("#f3efe4")}><planeGeometry args={[0.5, 7]} /></mesh>)}
     </group>
@@ -48,11 +52,13 @@ function Roads() {
 }
 
 /** Gedung rumah makan: tinggi mengikuti jumlah lantai (maks 5 divisualkan). */
-export function Building({ floors, name, base }: { floors: number; name: string; base?: boolean }) {
+export function Building({ floors, name, base, night = false, xmas = false }: { floors: number; name: string; base?: boolean; night?: boolean; xmas?: boolean }) {
   const n = Math.max(1, Math.min(5, floors));
   const sign = useCanvasTex(1024, 160, (g) => {
-    g.fillStyle = "#1f4a3a"; g.fillRect(0, 0, 1024, 160);
-    g.fillStyle = "#e8cf98"; g.font = `600 78px ${SERIF}`; g.textAlign = "center"; g.textBaseline = "middle";
+    const gr = g.createLinearGradient(0, 0, 1024, 0); gr.addColorStop(0, "#5b2a5e"); gr.addColorStop(0.5, "#8a3b6e"); gr.addColorStop(1, "#5b2a5e");
+    g.fillStyle = gr; g.fillRect(0, 0, 1024, 160);
+    g.strokeStyle = "#e8c06a"; g.lineWidth = 6; g.strokeRect(10, 10, 1004, 140);
+    g.fillStyle = "#f6dc9c"; g.font = `600 78px ${SERIF}`; g.textAlign = "center"; g.textBaseline = "middle";
     let s = 78; while (g.measureText(name).width > 940 && s > 30) { s -= 4; g.font = `600 ${s}px ${SERIF}`; }
     g.fillText(name, 512, 84);
   }, [name]);
@@ -62,30 +68,38 @@ export function Building({ floors, name, base }: { floors: number; name: string;
         <group key={i} position={[0, i * STOREY, 0]}>
           {i > 0 && <B p={[0, 0, 0]} s={[24.4, 0.3, 16.4]} c="#e7dfd0" />}
           {/* fasad: dinding samping & belakang solid, depan kaca */}
-          <B p={[0, i === 0 ? 0 : 0.3, -8]} s={[24.2, STOREY - (i === 0 ? 0 : 0.3), 0.25]} c="#e9e0cf" />
-          <B p={[-12, i === 0 ? 0 : 0.3, 0]} s={[0.25, STOREY - (i === 0 ? 0 : 0.3), 16]} c="#e9e0cf" />
-          <B p={[12, i === 0 ? 0 : 0.3, 0]} s={[0.25, STOREY - (i === 0 ? 0 : 0.3), 16]} c="#e9e0cf" />
-          <B p={[0, i === 0 ? 0 : 0.3, 8]} s={[23.8, STOREY - 0.6, 0.1]} c="#9fc1c4" o={{ opacity: 0.55, rough: 0.08, metal: 0.2 }} cast={false} />
-          {Array.from({ length: 7 }).map((_, k) => <B key={k} p={[-12 + k * 4, 0, 8.05]} s={[0.2, STOREY, 0.2]} c={C.forest} />)}
-          <B p={[0, STOREY - 0.3, 8.05]} s={[24.4, 0.3, 0.25]} c={C.forest} />
+          <B p={[0, i === 0 ? 0 : 0.3, -8]} s={[24.2, STOREY - (i === 0 ? 0 : 0.3), 0.25]} c="#f7e4e9" />
+          <B p={[-12, i === 0 ? 0 : 0.3, 0]} s={[0.25, STOREY - (i === 0 ? 0 : 0.3), 16]} c="#f7e4e9" />
+          <B p={[12, i === 0 ? 0 : 0.3, 0]} s={[0.25, STOREY - (i === 0 ? 0 : 0.3), 16]} c="#f7e4e9" />
+          <B p={[0, i === 0 ? 0 : 0.3, 8]} s={[23.8, STOREY - 0.6, 0.1]} c={night ? "#ffd99a" : "#a9d6e6"} o={{ opacity: night ? 0.45 : 0.5, rough: 0.08, metal: 0.2, emissive: night ? "#a8722e" : undefined }} cast={false} />
+          {Array.from({ length: 7 }).map((_, k) => <B key={k} p={[-12 + k * 4, 0, 8.05]} s={[0.2, STOREY, 0.2]} c="#7b3f73" />)}
+          <B p={[0, STOREY - 0.3, 8.05]} s={[24.4, 0.3, 0.25]} c="#7b3f73" />
+          <B p={[0, STOREY - 0.36, 8.12]} s={[24.4, 0.06, 0.2]} c={PASTEL.gold} o={{ metal: 0.6, rough: 0.3 }} cast={false} />
         </group>
       ))}
-      {!base && <B p={[0, n * STOREY, 0]} s={[24.6, 0.35, 16.6]} c="#d8cdb9" />}
-      {!base && <B p={[0, n * STOREY + 0.35, -6]} s={[3, 1.2, 2.4]} c="#b9ae9b" />}
+      {!base && <B p={[0, n * STOREY, 0]} s={[24.6, 0.35, 16.6]} c={xmas ? "#ffffff" : "#e7c6d3"} />}
+      {!base && <B p={[0, n * STOREY + 0.35, -6]} s={[3, 1.2, 2.4]} c={xmas ? "#f4f7fb" : "#cfa7b9"} />}
+      {!base && <StringLights a={[-12.2, n * STOREY + 0.1, 8.35]} b={[12.2, n * STOREY + 0.1, 8.35]} n={28} sag={0.25} night={night} />}
       {/* papan nama & kanopi */}
       {!base && <mesh position={[0, STOREY - 0.3, 8.3]}><planeGeometry args={[11, 1.7]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>}
-      <B p={[0, 2.5, 9]} s={[7, 0.12, 1.8]} c={C.brass} />
-      <B p={[0, -0.01, 9.4]} s={[24.4, 0.02, 2.6]} c="#d1c6b2" cast={false} />
+      {/* kanopi bergaris */}
+      {Array.from({ length: 10 }).map((_, k) => <B key={k} p={[-3.15 + k * 0.7, 2.45, 9]} s={[0.7, 0.14, 1.9]} c={k % 2 ? "#ffffff" : "#e5637f"} />)}
+      <B p={[0, 2.38, 9.95]} s={[7.1, 0.12, 0.06]} c={PASTEL.gold} />
+      {xmas && !base && <Wreath p={[0, 2.0, 8.2]} />}
+      {xmas && <XmasTree p={[-5, 0, 10.6]} s={1.1} night={night} />}
+      {[-3.6, 3.6].map((x) => <group key={x}><B p={[x, 0, 9.6]} s={[0.7, 0.5, 0.7]} c="#7b3f73" /><mesh position={[x, 0.95, 9.6]} material={mat("#3f8a5a")}><sphereGeometry args={[0.5, 10, 8]} /></mesh></group>)}
+      <B p={[0, -0.01, 9.4]} s={[24.4, 0.02, 2.6]} c={xmas ? "#eef2f7" : "#f0d8de"} cast={false} />
     </group>
   );
 }
 
-function Blocks({ quality }: { quality: "low" | "high" }) {
+function Blocks({ quality, night, xmas }: { quality: "low" | "high"; night: boolean; xmas: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
+  const caps = useRef<THREE.InstancedMesh>(null);
   const items = useMemo(() => {
     const r = rng(7);
     const out: { x: number; z: number; w: number; d: number; h: number; c: THREE.Color }[] = [];
-    const tones = ["#d9cbb3", "#c9b9a0", "#b7c0bd", "#d2c2b8", "#c1b49c", "#a9b4ae", "#e0d6c3", "#bfa98e"];
+    const tones = ["#f4b6c2", "#b8e0d2", "#f9e2ae", "#c7b8ea", "#a8d8f0", "#f7c59f", "#e8a6c8", "#9fd8cb", "#ffd6a5", "#cdb4db"];
     const step = quality === "high" ? 15 : 19;
     for (let x = -180; x <= 180; x += step)
       for (let z = -180; z <= 70; z += step) {
@@ -102,21 +116,38 @@ function Blocks({ quality }: { quality: "low" | "high" }) {
   }, [quality]);
   const tex = useCanvasTex(64, 128, (g) => {
     g.fillStyle = "#ffffff"; g.fillRect(0, 0, 64, 128);
-    g.fillStyle = "#6f7f86";
+    g.fillStyle = "#56607e";
     for (let y = 8; y < 128; y += 32) for (let x = 6; x < 64; x += 20) g.fillRect(x, y, 12, 16);
+  }, []);
+  const lit = useCanvasTex(64, 128, (g) => {
+    g.fillStyle = "#000000"; g.fillRect(0, 0, 64, 128);
+    let k = 0;
+    for (let y = 8; y < 128; y += 32) for (let x = 6; x < 64; x += 20) { k++; if (k % 5 !== 2) { g.fillStyle = k % 3 ? "#ffd27a" : "#ffe9b8"; g.fillRect(x, y, 12, 16); } }
   }, []);
   useLayoutEffect(() => {
     const m = ref.current!; const o = new THREE.Object3D();
-    items.forEach((b, i) => { o.position.set(b.x, b.h / 2, b.z); o.scale.set(b.w, b.h, b.d); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, b.c); });
+    const dim = new THREE.Color("#3a4170");
+    items.forEach((b, i) => {
+      o.position.set(b.x, b.h / 2, b.z); o.scale.set(b.w, b.h, b.d); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+      m.setColorAt(i, night ? b.c.clone().lerp(dim, 0.62) : b.c);
+      if (caps.current) { o.position.set(b.x, b.h + 0.15, b.z); o.scale.set(b.w + 0.3, 0.3, b.d + 0.3); o.updateMatrix(); caps.current.setMatrixAt(i, o.matrix); }
+    });
     m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2, 3);
-  }, [items, tex]);
-  return <instancedMesh ref={ref} args={[undefined, undefined, items.length]} castShadow={false} receiveShadow><boxGeometry /><meshStandardMaterial map={tex} roughness={0.9} /></instancedMesh>;
+    if (caps.current) caps.current.instanceMatrix.needsUpdate = true;
+    for (const t of [tex, lit]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 3); }
+  }, [items, tex, lit, night, xmas]);
+  return (
+    <group>
+      <instancedMesh ref={ref} args={[undefined, undefined, items.length]} castShadow={false} receiveShadow><boxGeometry /><meshStandardMaterial map={tex} roughness={0.9} emissiveMap={lit} emissive={night ? "#ffcf7a" : "#000000"} emissiveIntensity={night ? 1.1 : 0} /></instancedMesh>
+      {xmas && <instancedMesh ref={caps} args={[undefined, mat("#ffffff", { rough: 1 }), items.length]}><boxGeometry /></instancedMesh>}
+    </group>
+  );
 }
 
-function Trees() {
+function Trees({ xmas }: { xmas: boolean }) {
   const trunk = useRef<THREE.InstancedMesh>(null);
   const crown = useRef<THREE.InstancedMesh>(null);
+  const snow = useRef<THREE.InstancedMesh>(null);
   const pts = useMemo(() => {
     const out: [number, number][] = [];
     for (let x = -150; x <= 150; x += 12) { if (Math.abs(x) > 14) out.push([x, ROAD_Z - 6.6]); out.push([x + 6, ROAD_Z + 6.6]); out.push([x, ROAD2_Z + 6.6]); }
@@ -126,14 +157,20 @@ function Trees() {
     const o = new THREE.Object3D();
     pts.forEach(([x, z], i) => {
       o.position.set(x, 1, z); o.scale.set(0.18, 2, 0.18); o.updateMatrix(); trunk.current!.setMatrixAt(i, o.matrix);
-      o.position.set(x, 2.8, z); o.scale.setScalar(1.3 + ((i * 37) % 10) / 20); o.updateMatrix(); crown.current!.setMatrixAt(i, o.matrix);
+      const sc = 1.3 + ((i * 37) % 10) / 20;
+      o.position.set(x, 2.8, z); o.scale.setScalar(sc); o.updateMatrix(); crown.current!.setMatrixAt(i, o.matrix);
+      crown.current!.setColorAt(i, new THREE.Color(xmas ? (i % 2 ? "#2f7d4f" : "#3e9160") : ["#7cc47f", "#5fae6e", "#f3a6c0", "#8fd3a8"][i % 4]));
+      if (snow.current) { o.position.set(x, 2.8 + sc * 0.55, z); o.scale.set(sc * 0.8, sc * 0.35, sc * 0.8); o.updateMatrix(); snow.current.setMatrixAt(i, o.matrix); }
     });
     trunk.current!.instanceMatrix.needsUpdate = crown.current!.instanceMatrix.needsUpdate = true;
-  }, [pts]);
+    crown.current!.instanceColor!.needsUpdate = true;
+    if (snow.current) snow.current.instanceMatrix.needsUpdate = true;
+  }, [pts, xmas]);
   return (
     <group>
       <instancedMesh ref={trunk} args={[undefined, mat("#6b4b33"), pts.length]}><cylinderGeometry args={[1, 1, 1, 6]} /></instancedMesh>
-      <instancedMesh ref={crown} args={[undefined, mat("#5f8a52"), pts.length]}><icosahedronGeometry args={[1, 0]} /></instancedMesh>
+      <instancedMesh ref={crown} args={[undefined, undefined, pts.length]}><icosahedronGeometry args={[1, 0]} /><meshStandardMaterial roughness={0.85} /></instancedMesh>
+      {xmas && <instancedMesh ref={snow} args={[undefined, mat("#ffffff", { rough: 1 }), pts.length]}><sphereGeometry args={[1, 8, 6]} /></instancedMesh>}
     </group>
   );
 }
@@ -152,7 +189,7 @@ function Cars({ count }: { count: number }) {
   const dark = useRef<THREE.InstancedMesh>(null);
   const cars = useMemo(() => {
     const r = rng(11);
-    const tones = ["#b0392a", "#f2efe8", "#2d5b86", "#1b1e1a", "#a8792e", "#6f7679", "#3d6b54", "#d9d2c3"];
+    const tones = ["#e5637f", "#ffffff", "#4fa3e0", "#f6c453", "#8fd3bf", "#b9a3e3", "#ff9671", "#3b3a4a"];
     return Array.from({ length: count }, (_, i) => {
       const lane = i % 5; // 0,1: jalan depan; 2: jalan belakang; 3,4: jalan melintang
       return { lane, t: r() * 400, speed: 7 + r() * 6, c: new THREE.Color(tones[i % tones.length]) };
@@ -188,7 +225,7 @@ function Walkers({ count }: { count: number }) {
   const head = useRef<THREE.InstancedMesh>(null);
   const ppl = useMemo(() => {
     const r = rng(23);
-    const tones = ["#2d5b86", "#b0392a", "#3d6b54", "#a8792e", "#5b4a6e", "#d9d2c3", "#1b1e1a"];
+    const tones = ["#e5637f", "#4fa3e0", "#3fa7a0", "#f6c453", "#7b3f73", "#ff9671", "#b9a3e3"];
     return Array.from({ length: count }, (_, i) => ({ side: i % 3, x: (r() - 0.5) * 240, dir: r() > 0.5 ? 1 : -1, speed: 1 + r() * 0.6, c: new THREE.Color(tones[i % tones.length]), ph: r() * 6 }));
   }, [count]);
   useLayoutEffect(() => { ppl.forEach((p, i) => body.current!.setColorAt(i, p.c)); body.current!.instanceColor!.needsUpdate = true; }, [ppl]);

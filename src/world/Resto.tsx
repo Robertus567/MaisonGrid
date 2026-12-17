@@ -4,6 +4,8 @@ import { availabilityAll, ingredientState, openBillOfTable, tableState } from ".
 import { TABLE_TONE, type FloorPlan, type PlacedTable, type Room } from "./layout";
 import { B, C, Chair, DiningSet, Desk, Fridge, G, Lift, Pendant, Plant, PrepCounter, Safe, SeatedWC, Shelf, Sink, Stall, Stove, Urinal, mat, Cyl, Ball } from "./parts";
 import { useCanvasTex, SERIF, SANS } from "./tex";
+import { Bunting, Clock, ConeLamp, Painting, PASTEL, RingRug, StringLights, WallWindow, Wreath, XmasTree } from "./decor";
+import * as THREE from "three";
 import { money } from "../lib/format";
 
 
@@ -15,9 +17,30 @@ export interface RestoProps {
   quality: "low" | "high";
   pickTable?: string | null; // meja yang dipilih tamu
   liftOpen?: boolean;
+  night?: boolean;
+  xmas?: boolean;
 }
 
-export const Resto = memo(function Resto({ ws, plan, viewer, onTable, quality, pickTable, liftOpen }: RestoProps) {
+const CHAIRS = [PASTEL.rose, PASTEL.teal, PASTEL.butter, PASTEL.lilac, PASTEL.peach, "#7b3f73"];
+const LAMPS = [PASTEL.pink, PASTEL.gold, PASTEL.mint, PASTEL.lilac];
+
+/** Tekstur lantai: papan kayu, ubin catur, ubin pastel. */
+function useFloorMats() {
+  const plank = useCanvasTex(256, 256, (g) => {
+    const cols = ["#d9a571", "#cf9862", "#e0b27f", "#c98f5a"];
+    for (let i = 0; i < 8; i++) { g.fillStyle = cols[i % 4]; g.fillRect(0, i * 32, 256, 32); g.fillStyle = "rgba(90,50,20,.25)"; g.fillRect(0, i * 32, 256, 2); g.fillRect(((i * 97) % 200) + 20, i * 32, 2, 32); }
+  }, []);
+  const checker = useCanvasTex(128, 128, (g) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? "#ffffff" : "#bfe3dc"; g.fillRect(x * 32, y * 32, 32, 32); } }, []);
+  const tileB = useCanvasTex(128, 128, (g) => { g.fillStyle = "#d6ecf7"; g.fillRect(0, 0, 128, 128); g.strokeStyle = "#ffffff"; g.lineWidth = 3; for (let i = 0; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); } }, []);
+  const tileP = useCanvasTex(128, 128, (g) => { g.fillStyle = "#fadbe5"; g.fillRect(0, 0, 128, 128); g.strokeStyle = "#ffffff"; g.lineWidth = 3; for (let i = 0; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); } }, []);
+  return useMemo(() => {
+    const mk = (t: THREE.Texture, rough = 0.8) => { const m = new THREE.MeshStandardMaterial({ map: t, roughness: rough }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return m; };
+    return { plank: mk(plank, 0.7), checker: mk(checker, 0.4), tileB: mk(tileB, 0.4), tileP: mk(tileP, 0.4) };
+  }, [plank, checker, tileB, tileP]);
+}
+
+export const Resto = memo(function Resto({ ws, plan, viewer, onTable, quality, pickTable, liftOpen, night = false, xmas = false }: RestoProps) {
+  const fm = useFloorMats();
   const guest = viewer === "guest";
   const ground = plan.level === 1;
   const live = useMemo(() => {
@@ -31,22 +54,35 @@ export const Resto = memo(function Resto({ ws, plan, viewer, onTable, quality, p
   return (
     <group>
       {/* lantai per ruang */}
-      {plan.rooms.map((r) => (
-        <mesh key={r.id} rotation={[-Math.PI / 2, 0, 0]} position={[(r.x0 + r.x1) / 2, r.kind === "dining" ? 0 : 0.004, (r.z0 + r.z1) / 2]} receiveShadow material={mat(r.floor, { rough: r.kind.startsWith("wc") || r.kind === "kitchen" ? 0.45 : 0.9 })}>
-          <planeGeometry args={[r.x1 - r.x0, r.z1 - r.z0]} />
-        </mesh>
-      ))}
+      {plan.rooms.map((r) => {
+        const w = r.x1 - r.x0, d = r.z1 - r.z0;
+        const m = r.kind === "dining" || r.kind === "lounge" || r.kind === "hall" ? fm.plank : r.kind === "kitchen" ? fm.checker : r.kind === "wc-m" ? fm.tileB : r.kind === "wc-f" ? fm.tileP : mat(r.floor, { rough: 0.9 });
+        return (
+          <mesh key={r.id} rotation={[-Math.PI / 2, 0, 0]} position={[(r.x0 + r.x1) / 2, r.kind === "dining" ? 0 : 0.004, (r.z0 + r.z1) / 2]} receiveShadow material={m}>
+            <planeGeometry args={[w, d]} onUpdate={(g) => { const uv = g.attributes.uv as THREE.BufferAttribute; const sx = m === fm.plank ? w / 3 : w / 1.6, sy = m === fm.plank ? d / 3 : d / 1.6; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * sx, uv.getY(i) * sy); uv.needsUpdate = true; }} />
+          </mesh>
+        );
+      })}
       {/* dinding */}
       {plan.walls.map((w, i) => {
         const len = Math.hypot(w.x1 - w.x0, w.z1 - w.z0);
         const horiz = w.z0 === w.z1;
-        return <B key={i} p={[(w.x0 + w.x1) / 2, 0, (w.z0 + w.z1) / 2]} s={horiz ? [len, w.h, 0.12] : [0.12, w.h, len]} c={w.glass ? C.glass : w.h >= 3 ? "#ece3d3" : "#f3ece0"} o={w.glass ? { opacity: 0.35, rough: 0.1 } : undefined} cast={!w.glass} />;
+        const cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2;
+        return (
+          <group key={i}>
+            <B p={[cx, 0, cz]} s={horiz ? [len, w.h, 0.12] : [0.12, w.h, len]} c={w.glass ? C.glass : w.h >= 3 ? "#f6e4ee" : "#fbeff3"} o={w.glass ? { opacity: 0.35, rough: 0.1 } : undefined} cast={!w.glass} />
+            {!w.glass && len > 0.6 && <B p={[cx, 0, cz]} s={horiz ? [len, 0.95, 0.16] : [0.16, 0.95, len]} c="#c98aa6" cast={false} />}
+            {!w.glass && len > 0.6 && <B p={[cx, 0.95, cz]} s={horiz ? [len, 0.05, 0.19] : [0.19, 0.05, len]} c={PASTEL.gold} o={{ metal: 0.5, rough: 0.35 }} cast={false} />}
+          </group>
+        );
       })}
       {/* list kayu di atas dinding luar belakang supaya bentuk ruang terbaca dari atas */}
-      <B p={[0, 3, -8]} s={[24.2, 0.08, 0.2]} c={C.woodDark} cast={false} />
+      <B p={[0, 3, -8]} s={[24.2, 0.08, 0.2]} c={PASTEL.gold} cast={false} />
+      <Decor ground={ground} night={night} xmas={xmas} quality={quality} guest={guest} />
 
       {ground ? <GroundRooms ws={ws} live={live} guest={guest} quality={quality} /> : <UpperRooms quality={quality} />}
       <Toilets />
+      {plan.rooms.some((r) => r.kind === "lounge") && <RingRug p={[-8, 0.02, -5.5]} r={2.1} />}
       <Lift p={[4.75, 0, -5.5]} open={liftOpen} />
       <Sink p={ground ? [0.3, 0, -4.25] : [0.3, 0, -7.7]} />
       <Sink p={ground ? [-0.6, 0, -4.25] : [-0.6, 0, -7.7]} mirror={false} />
@@ -68,8 +104,8 @@ export const Resto = memo(function Resto({ ws, plan, viewer, onTable, quality, p
         const canPick = !guest || st === "free" || chosen;
         return (
           <G key={pt.table.id} p={[pt.x, 0, pt.z]} onClick={onTable && canPick ? (e) => { e.stopPropagation(); onTable(pt); } : undefined}>
-            <DiningSet seats={pt.seats} r={pt.r} tone={chosen ? "#c4974b" : guest ? (st === "free" ? "#cfe0c9" : "#cfc6b8") : TABLE_TONE[st]} dishes={guest && !chosen ? 0 : served} dirty={st === "dirty"} />
-            {quality === "high" && plan.tables.length <= 16 && <Pendant p={[0, 2.35, 0]} />}
+            <DiningSet seats={pt.seats} r={pt.r} tone={chosen ? "#c4974b" : guest ? (st === "free" ? "#cfe0c9" : "#cfc6b8") : TABLE_TONE[st]} dishes={guest && !chosen ? 0 : served} dirty={st === "dirty"} chair={CHAIRS[pt.table.code.charCodeAt(pt.table.code.length - 1) % CHAIRS.length]} />
+            {quality === "high" && plan.tables.length <= 16 && <ConeLamp p={[0, 2.25, 0]} c={LAMPS[plan.tables.indexOf(pt) % LAMPS.length]} night={night} />}
           </G>
         );
       })}
@@ -80,6 +116,31 @@ export const Resto = memo(function Resto({ ws, plan, viewer, onTable, quality, p
     </group>
   );
 });
+
+/** Hiasan: lampu tali, bendera, jendela, jam, lukisan, karpet, dan dekorasi Natal. */
+function Decor({ ground, night, xmas, quality, guest }: { ground: boolean; night: boolean; xmas: boolean; quality: "low" | "high"; guest: boolean }) {
+  const hi = quality === "high";
+  return (
+    <group>
+      <StringLights a={[-11.8, 2.9, -2.2]} b={[11.8, 2.9, -2.2]} n={hi ? 30 : 16} sag={0.35} night={night} />
+      <StringLights a={[-11.8, 2.9, 7.7]} b={[11.8, 2.9, 7.7]} n={hi ? 30 : 16} sag={0.35} night={night} />
+      <Bunting a={[-11.85, 2.75, -2.2]} b={[-11.85, 2.75, 7.6]} n={12} xmas={xmas} />
+      <Bunting a={[11.85, 2.75, -2.2]} b={[11.85, 2.75, 7.6]} n={12} xmas={xmas} />
+      <WallWindow p={[11.9, 1.25, 0.6]} r={-Math.PI / 2} night={night} xmas={xmas} />
+      <WallWindow p={[11.9, 1.25, 4.8]} r={-Math.PI / 2} night={night} xmas={xmas} />
+      {!ground && <WallWindow p={[-11.9, 1.25, 2.5]} r={Math.PI / 2} night={night} xmas={xmas} />}
+      <WallWindow p={[-11.9, 1.3, ground ? -0.9 : -5.5]} r={Math.PI / 2} w={1.1} night={night} xmas={xmas} />
+      <Clock p={[7.5, 2.35, -2.42]} />
+      <Painting p={[11.9, 2.35, 2.7]} r={-Math.PI / 2} a={PASTEL.peach} b={PASTEL.rose} w={1.1} h={0.6} />
+      {ground && !guest && <Painting p={[1.6, 2.2, -7.9]} a={PASTEL.mint} b={PASTEL.lilac} w={0.9} h={0.6} />}
+      {!ground && <Painting p={[-8, 2.2, -7.9]} a={PASTEL.sky} b={PASTEL.butter} w={1.4} h={0.7} />}
+      {ground && <RingRug p={[-3.2, 0.01, 6.2]} r={1.25} />}
+      {xmas && <XmasTree p={ground ? [3.4, 0, 6.9] : [-5, 0, -7.2]} s={hi ? 1 : 0.9} night={night} />}
+      {xmas && <Wreath p={[0, 2.45, 7.93]} r={Math.PI} />}
+      {xmas && <Wreath p={[-3.5, 2.2, -2.42]} />}
+    </group>
+  );
+}
 
 function GroundRooms({ ws, live, guest, quality }: { ws: WorkspaceState; live: { cooking: number; ready: number; worst: "ok" | "warn" | "bad"; fill: number }; guest: boolean; quality: "low" | "high" }) {
   return (
@@ -93,7 +154,8 @@ function GroundRooms({ ws, live, guest, quality }: { ws: WorkspaceState; live: {
           <Fridge p={[-11.5, 0, -5.6]} r={Math.PI / 2} />
           <Fridge p={[-11.5, 0, -4.6]} r={Math.PI / 2} />
           <PrepCounter p={[-8.2, 0, -5.1]} w={2.4} />
-          <B p={[-11.6, 0, -7.4]} s={[0.6, 1.2, 0.6]} c="#3a6b8c" />
+          <B p={[-11.6, 0, -7.4]} s={[0.6, 1.2, 0.6]} c={PASTEL.teal} />
+          <B p={[-8, 0.95, -7.9]} s={[7.8, 0.9, 0.04]} c="#bfe3dc" cast={false} />
           {/* gudang */}
           <Shelf p={[-2.25, 0, -7.6]} fill={live.fill} alert={live.worst === "ok" ? null : live.worst} />
           <Shelf p={[-3.6, 0, -6.1]} r={Math.PI / 2} fill={Math.max(0.2, live.fill - 0.15)} />
@@ -118,8 +180,8 @@ function GroundRooms({ ws, live, guest, quality }: { ws: WorkspaceState; live: {
       ))}
       {/* kasir */}
       <group>
-        <B p={[-9, 0, 5.6]} s={[3.8, 1.02, 0.75]} c={C.forest} />
-        <B p={[-9, 1.02, 5.6]} s={[3.9, 0.05, 0.85]} c="#e6dcc8" />
+        <B p={[-9, 0, 5.6]} s={[3.8, 1.02, 0.75]} c="#7b3f73" />
+        <B p={[-9, 1.02, 5.6]} s={[3.9, 0.05, 0.85]} c={PASTEL.gold} o={{ metal: 0.45, rough: 0.35 }} />
         <B p={[-10, 1.07, 5.55]} s={[0.4, 0.12, 0.35]} c={C.ink} />
         <B p={[-10, 1.19, 5.45]} s={[0.36, 0.26, 0.03]} c="#26473b" o={{ emissive: "#26473b" }} />
         <B p={[-8.4, 1.07, 5.4]} s={[0.22, 0.32, 0.02]} c="#ffffff" />
@@ -137,8 +199,9 @@ function GroundRooms({ ws, live, guest, quality }: { ws: WorkspaceState; live: {
       {quality === "high" && <Plant p={[-1.6, 0, 7.4]} s={0.8} />}
       <Plant p={[1.6, 0, 7.4]} s={0.8} />
       {/* ruang tunggu */}
-      <B p={[-11.4, 0, 0.6]} s={[0.7, 0.45, 2.4]} c={C.forest} />
-      <B p={[-11.7, 0.45, 0.6]} s={[0.15, 0.5, 2.4]} c={C.forest} />
+      <B p={[-11.4, 0, 0.6]} s={[0.7, 0.45, 2.4]} c={PASTEL.teal} />
+      <B p={[-11.7, 0.45, 0.6]} s={[0.15, 0.5, 2.4]} c={PASTEL.teal} />
+      {[0, 0.8].map((z) => <B key={z} p={[-11.35, 0.45, z + 0.2]} s={[0.35, 0.3, 0.15]} c={z ? PASTEL.pink : PASTEL.butter} />)}
     </group>
   );
 }
@@ -146,12 +209,12 @@ function GroundRooms({ ws, live, guest, quality }: { ws: WorkspaceState; live: {
 function UpperRooms({ quality }: { quality: "low" | "high" }) {
   return (
     <group>
-      <B p={[-8, 0.008, -5.5]} s={[6.5, 0.02, 4]} c="#c8b28c" cast={false} />
-      <B p={[-8, 0, -7.4]} s={[4, 0.45, 0.9]} c={C.forest} />
-      <B p={[-8, 0.45, -7.8]} s={[4, 0.5, 0.2]} c={C.forest} />
+      <B p={[-8, 0, -7.4]} s={[4, 0.45, 0.9]} c={PASTEL.rose} />
+      <B p={[-8, 0.45, -7.8]} s={[4, 0.5, 0.2]} c={PASTEL.rose} />
+      {[-9.4, -8, -6.6].map((x, i) => <B key={x} p={[x, 0.45, -7.55]} s={[0.4, 0.35, 0.15]} c={[PASTEL.butter, PASTEL.mint, PASTEL.lilac][i]} />)}
       <B p={[-8, 0, -5.4]} s={[2, 0.4, 1]} c={C.woodLight} />
-      <B p={[-11.3, 0, -5.4]} s={[0.9, 0.45, 2.2]} c={C.forest} />
-      <B p={[-8, 0, -3.6]} s={[4, 0.45, 0.9]} c={C.forest} />
+      <B p={[-11.3, 0, -5.4]} s={[0.9, 0.45, 2.2]} c={PASTEL.teal} />
+      <B p={[-8, 0, -3.6]} s={[4, 0.45, 0.9]} c={PASTEL.lilac} />
       {quality === "high" && <Plant p={[-5, 0, -7.4]} s={0.8} />}
     </group>
   );
