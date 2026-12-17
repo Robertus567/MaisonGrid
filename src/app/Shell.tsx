@@ -75,7 +75,7 @@ function SyncDot() {
 }
 
 /** Hitungan kecil di samping menu: berapa hal yang menunggu peran ini */
-function useBadges() {
+export function useBadges() {
   const ws = useWs((s) => s.ws)!;
   return useMemo(() => {
     const tickets = kitchenTickets(ws);
