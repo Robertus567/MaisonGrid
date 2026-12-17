@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, ShoppingBag, Trash2, Flame, ChevronUp, MessageSquare } from "lucide-react";
 import type { ItemStatus, MenuCategory, MenuItem, WorkspaceState, Bill } from "../../domain/types";
 import { availabilityAll, billTotals, billableLines, ITEM_LABEL, ITEM_LABEL_GUEST, type Availability } from "../../domain/logic";
@@ -24,7 +24,7 @@ export function availText(a: Availability | undefined) {
 }
 
 /** Pemilih menu + keranjang. Dipakai pelayan, kasir, dan tamu. */
-export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy }: { ws: WorkspaceState; onSubmit: (lines: CartLine[], note: string) => boolean | void; submitLabel: string; guest?: boolean; busy?: boolean }) {
+export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest }: { ws: WorkspaceState; onSubmit: (lines: CartLine[], note: string) => boolean | void; submitLabel: string; guest?: boolean; busy?: boolean; addRequest?: { menuId: string; key: number } | null }) {
   const avail = useMemo(() => availabilityAll(ws), [ws]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<MenuCategory | "all">("all");
@@ -37,6 +37,12 @@ export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy }: { ws: Wor
   const shown = menu.filter((m) => (cat === "all" || m.category === cat) && (!q || m.name.toLowerCase().includes(q.toLowerCase())));
   const inCart = (id: string) => cart.find((c) => c.menuId === id)?.qty || 0;
   const setQty = (id: string, qty: number) => setCart((c) => (qty <= 0 ? c.filter((x) => x.menuId !== id) : c.some((x) => x.menuId === id) ? c.map((x) => (x.menuId === id ? { ...x, qty } : x)) : [...c, { menuId: id, qty, note: "" }]));
+  useEffect(() => {
+    if (!addRequest) return;
+    const p = avail[addRequest.menuId]?.portions ?? 0;
+    if (p > inCart(addRequest.menuId)) setQty(addRequest.menuId, inCart(addRequest.menuId) + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addRequest?.key]);
   const total = cart.reduce((a, l) => a + (ws.menu.find((m) => m.id === l.menuId)?.price || 0) * l.qty, 0);
   const count = cart.reduce((a, l) => a + l.qty, 0);
   const problems = cart.filter((l) => (avail[l.menuId]?.portions ?? 0) < l.qty);

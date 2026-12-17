@@ -1,6 +1,6 @@
 import { reduce, DomainError, type Action } from "../src/domain/reducer";
 import { seedDemo, seedFresh } from "../src/domain/seed";
-import { availabilityAll } from "../src/domain/logic";
+import { publicView } from "../src/domain/public";
 import type { WorkspaceState } from "../src/domain/types";
 import { store, storeKind } from "./db";
 import { runAi } from "./ai";
@@ -13,17 +13,6 @@ const ID_RE = /^[a-z0-9]{8,24}$/;
 const newId = () => Array.from({ length: 10 }, () => "abcdefghijkmnpqrstuvwxyz23456789"[Math.floor(Math.random() * 32)]).join("");
 
 /** Bagian state yang aman dikirim ke halaman publik (tanpa keuangan, staf, dll). */
-export function publicView(s: WorkspaceState) {
-  const avail = availabilityAll(s);
-  return {
-    id: s.id,
-    settings: s.settings,
-    site: s.site,
-    menu: s.menu.filter((m) => m.active).map((m) => ({ ...m, recipe: [], portions: Math.min(avail[m.id]?.portions ?? 0, 99) })),
-    floors: s.floors,
-  };
-}
-
 export async function handle(path: string, method: string, query: Record<string, string>, body: any): Promise<Res> {
   try {
     if (path === "/api/health") return ok({ ok: true, store: storeKind() });
@@ -82,6 +71,7 @@ export async function handle(path: string, method: string, query: Record<string,
       if (!ID_RE.test(id || "")) return bad(400, "Alamat website tidak valid.");
       const row = await store().get(id);
       if (!row) return bad(404, "Website tidak ditemukan.");
+      if (!row.data.site.published) return bad(403, "Website ini belum diterbitkan oleh pemiliknya.");
       return ok({ view: publicView(row.data) });
     }
 

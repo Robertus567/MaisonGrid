@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { createContext, forwardRef, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { X, Loader2, Minus, Plus, CheckCircle2, AlertTriangle, Info, XCircle } from "lucide-react";
@@ -46,18 +46,30 @@ export function IconButton({ label, children, className, badge, ...rest }: Butto
 }
 
 /* ---------- Formulir dengan pesan validasi ---------- */
+/** Field menautkan label, pesan galat, dan petunjuk ke kontrol di dalamnya (id otomatis untuk pembaca layar). */
+const FieldCtx = createContext<{ id: string; desc?: string; invalid: boolean } | null>(null);
 export function Field({ label, hint, error, children, required, htmlFor, className }: { label: string; hint?: ReactNode; error?: string | null; children: ReactNode; required?: boolean; htmlFor?: string; className?: string }) {
+  const auto = useId();
+  const id = htmlFor || "f" + auto.replace(/:/g, "");
+  const desc = error || hint ? id + "-d" : undefined;
   return (
-    <div className={cx("grid gap-1.5", className)}>
-      <label htmlFor={htmlFor} className="text-[0.875rem] font-semibold text-ink">
-        {label} {required && <span className="text-chili" aria-hidden>*</span>}
-      </label>
-      {children}
-      {error ? (
-        <p role="alert" className="flex items-start gap-1.5 text-[0.8125rem] font-medium text-bad"><XCircle size={14} className="mt-0.5 shrink-0" />{error}</p>
-      ) : hint ? <p className="text-[0.8125rem] text-ink-3">{hint}</p> : null}
-    </div>
+    <FieldCtx.Provider value={{ id, desc, invalid: !!error }}>
+      <div className={cx("grid gap-1.5", className)}>
+        <label htmlFor={id} className="text-[0.875rem] font-semibold text-ink">
+          {label} {required && <span className="text-chili" aria-hidden>*</span>}
+        </label>
+        {children}
+        {error ? (
+          <p id={desc} role="alert" className="flex items-start gap-1.5 text-[0.8125rem] font-medium text-bad"><XCircle size={14} className="mt-0.5 shrink-0" />{error}</p>
+        ) : hint ? <p id={desc} className="text-[0.8125rem] text-ink-3">{hint}</p> : null}
+      </div>
+    </FieldCtx.Provider>
   );
+}
+function useFieldProps(rest: { id?: string; invalid?: boolean }) {
+  const f = useContext(FieldCtx);
+  if (!f) return {};
+  return { id: rest.id || f.id, "aria-describedby": f.desc, "aria-invalid": f.invalid || rest.invalid || undefined };
 }
 
 const inputCls = (err?: boolean) =>
@@ -65,25 +77,28 @@ const inputCls = (err?: boolean) =>
     err ? "border-bad bg-bad-soft/30" : "border-line-2 hover:border-ink-3");
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; suffix?: ReactNode; prefix?: ReactNode }>(function Input({ invalid, className, suffix, prefix, ...rest }, ref) {
+  const fp = useFieldProps({ id: rest.id, invalid });
   if (suffix || prefix)
     return (
       <div className={cx("flex items-center rounded-md border bg-card focus-within:border-forest focus-within:ring-2 focus-within:ring-forest/15", invalid ? "border-bad" : "border-line-2")}>
         {prefix && <span className="pl-3 text-ink-3 text-sm">{prefix}</span>}
-        <input ref={ref} aria-invalid={invalid || undefined} className={cx("h-11 w-full min-w-0 bg-transparent px-3 text-[0.9375rem] outline-none num", className)} {...rest} />
+        <input ref={ref} aria-invalid={invalid || undefined} {...fp} className={cx("h-11 w-full min-w-0 bg-transparent px-3 text-[0.9375rem] outline-none num", className)} {...rest} />
         {suffix && <span className="pr-3 text-ink-3 text-sm whitespace-nowrap">{suffix}</span>}
       </div>
     );
-  return <input ref={ref} aria-invalid={invalid || undefined} className={cx(inputCls(invalid), "h-11", className)} {...rest} />;
+  return <input ref={ref} aria-invalid={invalid || undefined} {...fp} className={cx(inputCls(invalid), "h-11", className)} {...rest} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }>(function Textarea({ invalid, className, ...rest }, ref) {
-  return <textarea ref={ref} aria-invalid={invalid || undefined} className={cx(inputCls(invalid), "py-2.5 min-h-[88px] leading-relaxed", className)} {...rest} />;
+  const fp = useFieldProps({ id: rest.id, invalid });
+  return <textarea ref={ref} aria-invalid={invalid || undefined} {...fp} className={cx(inputCls(invalid), "py-2.5 min-h-[88px] leading-relaxed", className)} {...rest} />;
 });
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }>(function Select({ invalid, className, children, ...rest }, ref) {
+  const fp = useFieldProps({ id: rest.id, invalid });
   return (
     <div className="relative">
-      <select ref={ref} aria-invalid={invalid || undefined} className={cx(inputCls(invalid), "h-11 appearance-none pr-9 cursor-pointer", className)} {...rest}>{children}</select>
+      <select ref={ref} aria-invalid={invalid || undefined} {...fp} className={cx(inputCls(invalid), "h-11 appearance-none pr-9 cursor-pointer", className)} {...rest}>{children}</select>
       <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-ink-3"><path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </div>
   );
@@ -286,7 +301,7 @@ export function Toaster() {
   const drop = useToasts((s) => s.drop);
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[84px] z-[120] flex flex-col items-center gap-2 px-3 md:bottom-6 md:right-6 md:left-auto md:items-end">
-      {list.map((t) => {
+      {list.slice(-3).map((t) => {
         const Icon = t.tone === "good" ? CheckCircle2 : t.tone === "bad" ? XCircle : t.tone === "warn" ? AlertTriangle : Info;
         const c = t.tone === "good" ? "text-ok" : t.tone === "bad" ? "text-bad" : t.tone === "warn" ? "text-warn" : "text-sky";
         return (
