@@ -99,6 +99,19 @@ Alur pendukung:
 
 ## 6. Menjalankan Karya
 
+### Cara tercepat di Windows: `run.bat`
+
+1. Unduh repository ini sebagai ZIP (*Code › Download ZIP*), lalu ekstrak.
+2. Klik dua kali `run.bat`.
+3. Skrip memeriksa Node.js (menawarkan pemasangan lewat `winget` bila belum ada), lalu meminta:
+   - `GEMINI_API_KEY`: tempel API key Gemini dari [Google AI Studio](https://aistudio.google.com/apikey). Tekan Enter untuk melewati; fitur AI tetap jalan dengan Mode Hemat.
+   - `DATABASE_URL`: opsional. Tekan Enter agar data disimpan di memori selama aplikasi berjalan.
+4. Isian disimpan ke `.env.local` (diabaikan Git). Paket dipasang otomatis pada jalankan pertama, lalu browser terbuka di `http://localhost:5173`.
+
+Pada jalankan berikutnya, `run.bat` langsung menyalakan aplikasi. Kunci bisa diganti dengan menekan `Y` saat ditanya.
+
+### Cara manual (semua sistem operasi)
+
 Kebutuhan: Node.js 22 atau lebih baru dan npm 10 atau lebih baru.
 
 ```bash
@@ -151,13 +164,24 @@ Pengujian dijalankan dengan skrip Playwright di Chromium, pada 1440×900 (deskto
 
 ## 9. Akun Demonstrasi untuk Juri
 
-Aplikasi **tidak memerlukan kata sandi**. Cara mencobanya:
+Restoran contoh **Maison Céleste** sudah berisi menu, meja, pesanan, stok, keuangan, dan tim.
 
-1. Pada halaman beranda, pilih *Coba gratis*.
-2. Pilih *Coba dengan data contoh*.
-3. Pilih peran (pemilik, wakil, kasir, koki, atau pelayan) dari daftar staf.
+1. Pada halaman beranda, pilih *Coba sebagai pemilik* (langsung masuk sebagai Kenneth) atau *Coba sebagai karyawan*.
+2. Untuk berganti peran, keluar lalu di halaman masuk klik salah satu akun contoh, atau ketik email dan kata sandinya. Semua akun contoh memakai kata sandi `demo1234`.
 
-Untuk mencoba sisi pelanggan, buka *Pengaturan › Perangkat & tautan*, lalu salin tautan tamu atau pindai QR meja. Tidak ada kredensial yang disimpan di repository ini.
+| Peran | Nama | Email |
+| --- | --- | --- |
+| Pemilik | Kenneth Wijaya | kenneth@maisonceleste.id |
+| Wakil pemilik | Rafael Santoso | rafael@maisonceleste.id |
+| Kasir | Kevin Hartono | kevin@maisonceleste.id |
+| Koki | Caren Angelica | caren@maisonceleste.id |
+| Koki | Benaya Putra | benaya@maisonceleste.id |
+| Pelayan | Robert Tanoto | robert@maisonceleste.id |
+| Pelayan | Jessica Natalia | jessica@maisonceleste.id |
+
+Kata sandi ini hanya berlaku untuk data contoh. Rumah makan baru membuat kata sandinya sendiri, dan pemilik bisa mengatur ulang kata sandi staf dari menu *Tim*.
+
+Untuk mencoba sisi pelanggan, buka *Pengaturan › Perangkat & tautan*, lalu salin tautan tamu atau pindai QR meja. Website restoran (termasuk rumah makan virtual 3D) bisa dibuka dari *Website restoran › Buka website*.
 
 ## 10. Tim Pengembang
 

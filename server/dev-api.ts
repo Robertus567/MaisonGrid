@@ -7,9 +7,11 @@ export function devApi(): Plugin {
     name: "maisongrid-dev-api",
     configureServer(server) {
       if (existsSync(".env.local")) {
-        for (const line of readFileSync(".env.local", "utf8").split("\n")) {
-          const m = line.match(/^([A-Z_]+)=(.*)$/);
-          if (m && !process.env[m[1]]) process.env[m[1]] = m[2];
+        // dukung akhir baris Windows (run.bat) dan nilai bertanda kutip
+        for (const line of readFileSync(".env.local", "utf8").split(/\r?\n/)) {
+          const m = line.trim().match(/^([A-Z_][A-Z0-9_]*)=(.*)$/);
+          const v = m?.[2].trim().replace(/^"(.*)"$/, "$1");
+          if (m && v && !process.env[m[1]]) process.env[m[1]] = v;
         }
       }
       if (process.env.MG_DEV_MEMORY) delete process.env.DATABASE_URL;
