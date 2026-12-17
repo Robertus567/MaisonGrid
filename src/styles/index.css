@@ -95,7 +95,7 @@ h1, h2, h3, .font-display { font-family: var(--font-display); font-optical-sizin
 .skip-link:focus { top: 12px; }
 
 .hairline { border-color: var(--color-line); }
-.card { background: var(--color-card); border: 1px solid var(--color-line); border-radius: var(--radius-lg); }
+@layer components { .card { background: var(--color-card); border: 1px solid var(--color-line); border-radius: var(--radius-lg); } }
 .scroll-thin { scrollbar-width: thin; scrollbar-color: var(--color-line-2) transparent; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
