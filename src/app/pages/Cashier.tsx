@@ -69,7 +69,7 @@ function PayPanel({ bill, onPaid }: { bill: Bill; onPaid: (b: Bill) => void }) {
           </Field>
           {method === "cash" && (
             <Field label="Uang diterima" error={err} required>
-              <Input inputMode="numeric" prefix="Rp" value={recv} onChange={(e) => { setErr(null); setRecv(e.target.value.replace(/\D/g, "") ? Number(e.target.value.replace(/\D/g, "")).toLocaleString("id-ID") : ""); }} placeholder={t.total.toLocaleString("id-ID")} invalid={!!err} />
+              <Input inputMode="numeric" prefix="Rp" value={recv} onChange={(e) => { setErr(null); setRecv(e.target.value.replace(/\D/g, "") ? Number(e.target.value.replace(/\D/g, "")).toLocaleString("id-ID") : ""); }} placeholder="Ketik nominal, atau pilih tombol di bawah" invalid={!!err} />
               <div className="flex flex-wrap gap-1.5">{quickCash(t.total).map((v, i) => <button key={v} type="button" onClick={() => { setRecv(v.toLocaleString("id-ID")); setErr(null); }} className="rounded-full border border-line-2 bg-card px-3 py-1.5 text-[0.8125rem] font-semibold hover:border-forest num">{i === 0 ? "Uang pas" : money(v)}</button>)}</div>
             </Field>
           )}
