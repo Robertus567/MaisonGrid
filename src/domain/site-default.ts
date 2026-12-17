@@ -1,0 +1,60 @@
+import type { Site } from "./types";
+
+/** Website awal yang langsung layak terbit: teks sudah bermakna, tinggal disesuaikan pemilik. */
+export function defaultSite(name: string): Site {
+  return {
+    theme: "kenanga",
+    published: true,
+    navCta: { label: "Pesan sekarang", to: { kind: "order" } },
+    pages: [
+      {
+        id: "pg-home", title: "Beranda", slug: "", inNav: true,
+        blocks: [
+          { id: "b-ann", type: "announce", props: { text: "Buka setiap hari. Jumat mulai pukul 13.00 setelah salat Jumat.", tone: "brass" } },
+          { id: "b-hero", type: "hero", props: {
+            eyebrow: "Masakan rumahan sejak 2011",
+            title: `Makan siang yang rasanya seperti pulang ke rumah.`,
+            text: `${name} memasak rendang, ayam kremes, dan sayur segar setiap pagi. Pesan dari meja, bayar di kasir, tanpa antre panjang.`,
+            primary: { label: "Lihat menu", to: { kind: "page", pageId: "pg-menu" } },
+            secondary: { label: "Pesan untuk dibawa pulang", to: { kind: "whatsapp", text: "Halo, saya mau pesan untuk dibawa pulang." } },
+            art: "rice-plate",
+          } },
+          { id: "b-sig", type: "signature", props: { eyebrow: "Paling sering dipesan", title: "Hidangan andalan dapur kami", count: 3, cta: { label: "Semua menu", to: { kind: "page", pageId: "pg-menu" } } } },
+          { id: "b-fac", type: "facilities", props: { title: "Nyaman untuk keluarga", items: ["Mushola", "Toilet pria & wanita", "Wastafel cuci tangan", "Lift ke lantai 2", "Parkir motor & mobil", "Ruang ber-AC"] } },
+          { id: "b-rev", type: "reviews", props: { title: "Kata mereka yang sudah mampir", items: [
+            { name: "Andini, Tembalang", text: "Rendangnya empuk dan tidak terlalu manis. Pesan dari meja juga cepat, makanan datang belum 15 menit." },
+            { name: "Pak Joko, pegawai kantor", text: "Langganan makan siang. Harga jelas di menu, struknya rapi, jadi gampang untuk reimburse." },
+            { name: "Keluarga Siregar", text: "Anak-anak suka ayam kremesnya. Ada mushola dan toiletnya bersih, itu penting buat kami." },
+          ] } },
+          { id: "b-hours", type: "hours", props: { title: "Jam buka" } },
+          { id: "b-cta", type: "cta", props: { title: "Datang rombongan lebih dari 10 orang?", text: "Kabari kami sehari sebelumnya supaya meja dan masakan disiapkan lebih dulu.", button: { label: "Hubungi via WhatsApp", to: { kind: "whatsapp", text: "Halo, saya mau pesan tempat untuk rombongan." } } } },
+        ],
+      },
+      {
+        id: "pg-menu", title: "Menu", slug: "menu", inNav: true,
+        blocks: [
+          { id: "b-mhead", type: "text", props: { eyebrow: "Menu", title: "Semua yang kami masak hari ini", text: "Harga sudah termasuk nasi kecuali disebutkan lain. Menu bertanda habis sedang menunggu bahan baru dari pasar." } },
+          { id: "b-menu", type: "menu", props: { showSoldOut: true } },
+        ],
+      },
+      {
+        id: "pg-about", title: "Tentang", slug: "tentang", inNav: true,
+        blocks: [
+          { id: "b-about", type: "about", props: { eyebrow: "Cerita kami", title: "Dari dapur rumah ke meja tamu", text: "Kami mulai dari etalase kecil di depan rumah dengan tiga lauk. Resep rendang datang dari nenek di Bukittinggi, sementara sambal dan sayurnya mengikuti selera Semarang. Sampai sekarang kami tetap memasak dalam porsi kecil berkali-kali sehari, supaya yang sampai di meja selalu hangat.", stat1: "2011", stat1Label: "Mulai berjualan", stat2: "18", stat2Label: "Menu tetap", stat3: "6 jam", stat3Label: "Waktu masak rendang" } },
+          { id: "b-gal", type: "gallery", props: { title: "Suasana rumah makan" } },
+        ],
+      },
+      {
+        id: "pg-contact", title: "Kontak", slug: "kontak", inNav: true,
+        blocks: [
+          { id: "b-loc", type: "location", props: { title: "Lokasi dan kontak", note: "Lima menit dari Simpang Lima, sebelah apotek. Parkir mobil tersedia di halaman depan." } },
+          { id: "b-faq", type: "faq", props: { title: "Pertanyaan yang sering ditanyakan", items: [
+            { q: "Apakah bisa pesan antar?", a: "Bisa lewat ojek online atau pesan via WhatsApp lalu diambil sendiri." },
+            { q: "Apakah menerima QRIS?", a: "Ya. Kami menerima tunai, QRIS, kartu debit, dan transfer bank." },
+            { q: "Apakah semua menu halal?", a: "Ya. Kami tidak memakai babi dan alkohol dalam masakan apa pun." },
+          ] } },
+        ],
+      },
+    ],
+  };
+}

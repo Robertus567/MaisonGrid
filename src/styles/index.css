@@ -1,0 +1,124 @@
+@import "tailwindcss";
+@import "@fontsource-variable/newsreader";
+@import "@fontsource-variable/newsreader/wght-italic.css";
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+/*
+  MaisonGrid — bahasa visual "rumah makan yang tertata":
+  - Newsreader (serif editorial) untuk judul: hangat, berwibawa, seperti buku menu cetak.
+  - Instrument Sans untuk UI & teks: tegas, sangat terbaca di layar kecil.
+  - IBM Plex Mono hanya untuk nomor pesanan / jam, supaya mudah dicocokkan di dapur.
+  Palet diambil dari dapur sungguhan: hijau botol, kertas nasi, kuningan panci, merah cabai.
+*/
+@custom-variant hoverable (@media (hover: hover) and (pointer: fine));
+
+@theme {
+  --font-display: "Newsreader Variable", Georgia, "Times New Roman", serif;
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-paper: #f7f3ec;
+  --color-paper-2: #efe8dc;
+  --color-paper-3: #e6dccb;
+  --color-card: #fffdf9;
+  --color-ink: #1b1e1a;
+  --color-ink-2: #474c45;
+  --color-ink-3: #767b72;
+  --color-line: #e3dacb;
+  --color-line-2: #cfc3ae;
+
+  --color-forest: #1f4a3a;
+  --color-forest-2: #2b5f4b;
+  --color-forest-ink: #133126;
+  --color-forest-soft: #e2ece5;
+  --color-brass: #a8792e;
+  --color-brass-2: #c4974b;
+  --color-brass-soft: #f4ead6;
+  --color-chili: #b0392a;
+  --color-chili-soft: #f8e2dc;
+  --color-sky: #2d5b86;
+  --color-sky-soft: #e1ebf4;
+
+  --color-ok: #2f6b3f;
+  --color-ok-soft: #e1eee2;
+  --color-warn: #96620f;
+  --color-warn-soft: #f8ecd3;
+  --color-bad: #a8321f;
+  --color-bad-soft: #f8e1db;
+
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  color-scheme: light;
+  --shadow-1: 0 1px 0 rgba(27, 30, 26, 0.04), 0 1px 2px rgba(27, 30, 26, 0.06);
+  --shadow-2: 0 1px 0 rgba(27, 30, 26, 0.04), 0 12px 32px -16px rgba(27, 30, 26, 0.28);
+  --shadow-3: 0 24px 64px -24px rgba(19, 49, 38, 0.45);
+}
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "ss01";
+}
+h1, h2, h3, .font-display { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.012em; }
+.num { font-variant-numeric: tabular-nums; }
+::selection { background: #1f4a3a; color: #fffdf9; }
+
+/* Fokus papan ketik selalu terlihat jelas (ketentuan lomba no. 6) */
+:focus { outline: none; }
+:focus-visible {
+  outline: 2.5px solid #a8792e;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.focus-dark :focus-visible { outline-color: #f4ead6; }
+
+.skip-link {
+  position: absolute; left: 12px; top: -60px; z-index: 200;
+  background: var(--color-ink); color: #fff; padding: 10px 16px; border-radius: 6px;
+  font-weight: 600; transition: top .2s;
+}
+.skip-link:focus { top: 12px; }
+
+.hairline { border-color: var(--color-line); }
+.card { background: var(--color-card); border: 1px solid var(--color-line); border-radius: var(--radius-lg); }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--color-line-2) transparent; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* garis kertas menu: aksen halus untuk judul bagian */
+.rule-dots {
+  background-image: radial-gradient(circle, var(--color-line-2) 1px, transparent 1.2px);
+  background-size: 6px 6px; background-repeat: repeat-x; background-position: left center;
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes slide-left { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes pulse-dot { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes flash { 0% { opacity: .9; } 100% { opacity: 0; } }
+.anim-rise { animation: rise .38s var(--ease-soft) both; }
+.anim-fade { animation: fade .25s ease both; }
+.anim-sheet { animation: sheet .32s var(--ease-soft) both; }
+.anim-slide-left { animation: slide-left .32s var(--ease-soft) both; }
+.anim-pulse { animation: pulse-dot 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* area aman di HP berponi */
+.pb-safe { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.pt-safe { padding-top: max(0px, env(safe-area-inset-top)); }

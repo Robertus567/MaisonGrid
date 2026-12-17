@@ -1,0 +1,273 @@
+/* ===== Model data MaisonGrid =====
+   Satu "workspace" = satu rumah makan. Semua perubahan lewat aksi (lihat reducer.ts)
+   sehingga logika yang sama berjalan di browser dan di server. */
+
+export type Role = "owner" | "deputy" | "cashier" | "chef" | "waiter";
+export type Viewer = { kind: "staff"; staffId: string; role: Role } | { kind: "guest"; billId: string };
+
+export interface Staff {
+  id: string;
+  name: string;
+  role: Role;
+  active: boolean;
+  since: number;
+}
+
+export interface Floor {
+  id: string;
+  level: number; // 1 = lantai dasar
+  name: string; // "Lantai 1"
+  label?: string; // "Ruang keluarga"
+}
+
+export interface Table {
+  id: string;
+  floorId: string;
+  code: string; // "A1"
+  seats: number;
+  needsCleaning?: boolean;
+}
+
+export type Unit = "g" | "ml" | "butir" | "pcs" | "lembar" | "ikat" | "bungkus";
+
+export type IngredientCategory = "Protein" | "Sayur & buah" | "Bumbu & rempah" | "Bahan pokok" | "Minuman" | "Kemasan";
+
+export interface Ingredient {
+  id: string;
+  name: string;
+  unit: Unit;
+  category: IngredientCategory;
+  stock: number;
+  safeMin: number; // batas aman: di bawah ini = peringatan
+  costPerUnit: number; // rupiah per satuan (dari pembelian terakhir)
+  pack: { size: number; label: string; price: number }; // kemasan di supermarket
+}
+
+export type MenuCategory = "Makanan utama" | "Lauk" | "Sayur" | "Camilan" | "Minuman" | "Penutup";
+
+export type ArtKey =
+  | "rice-plate" | "fried-rice" | "noodle" | "soup" | "satay" | "fried-chicken" | "fish"
+  | "veggie" | "fritter" | "grill" | "omelette" | "tea" | "coffee" | "juice" | "dessert" | "rice-bowl";
+
+export interface RecipeLine { ingredientId: string; qty: number }
+
+export interface MenuItem {
+  id: string;
+  name: string;
+  category: MenuCategory;
+  price: number;
+  desc: string;
+  art: ArtKey;
+  photo?: string; // data URL opsional
+  recipe: RecipeLine[];
+  active: boolean; // dijual atau disembunyikan
+  prepMin: number; // target waktu masak
+  spicy: 0 | 1 | 2 | 3;
+  featured?: boolean;
+}
+
+export type ItemStatus = "queued" | "cooking" | "ready" | "served" | "void";
+export type OrderStatus = "pending" | "confirmed" | "rejected";
+export type ServiceType = "dinein" | "takeaway";
+
+export interface OrderItem {
+  id: string;
+  menuId: string;
+  name: string;
+  price: number; // harga saat dipesan (tidak ikut berubah bila menu diubah)
+  qty: number;
+  note: string;
+  status: ItemStatus;
+  chefId?: string;
+  waiterId?: string;
+  at: { queued: number; cooking?: number; ready?: number; served?: number; void?: number };
+  voidReason?: string;
+  wasted?: boolean; // dibatalkan setelah dimasak: bahan sudah terpakai
+  lateFlag?: boolean; // sudah diberi peringatan "masak terlambat"
+  waitFlag?: boolean; // sudah diberi peringatan "siap tapi belum diantar"
+}
+
+export interface Order {
+  id: string;
+  no: string; // "P-014"
+  billId: string;
+  source: "guest" | "staff";
+  createdBy: string; // staffId atau "guest"
+  status: OrderStatus;
+  createdAt: number;
+  confirmedAt?: number;
+  confirmedBy?: string;
+  rejectReason?: string;
+  note: string;
+  items: OrderItem[];
+}
+
+export type PayMethod = "cash" | "qris" | "debit" | "transfer";
+
+export interface Payment {
+  method: PayMethod;
+  subtotal: number;
+  discount: number;
+  service: number;
+  tax: number;
+  total: number;
+  received: number;
+  change: number;
+  paidAt: number;
+  cashierId: string;
+}
+
+export type BillStatus = "open" | "requested" | "paid" | "void";
+
+export interface Bill {
+  id: string;
+  no: string; // "T-0031"
+  type: ServiceType;
+  tableId: string | null;
+  guestName: string;
+  guests: number;
+  status: BillStatus;
+  openedAt: number;
+  openedBy: string; // staffId atau "guest"
+  requestedAt?: number;
+  payment?: Payment;
+  voidReason?: string;
+}
+
+export type MoveType = "purchase" | "usage" | "waste" | "adjust";
+
+export interface StockMove {
+  id: string;
+  ingredientId: string;
+  type: MoveType;
+  delta: number;
+  balance: number;
+  note: string;
+  ref?: string;
+  at: number;
+  by: string;
+}
+
+export interface PurchaseLine { ingredientId: string; packs: number; packSize: number; packPrice: number }
+
+export interface Purchase {
+  id: string;
+  no: string; // "B-0007"
+  supplier: string;
+  lines: PurchaseLine[];
+  total: number;
+  method: PayMethod;
+  at: number;
+  by: string;
+  via: "supermarket" | "manual";
+}
+
+export type FinanceCategory = "Penjualan" | "Belanja bahan" | "Gaji" | "Listrik & air" | "Sewa" | "Gas" | "Perawatan" | "Lainnya";
+
+export interface FinanceEntry {
+  id: string;
+  type: "in" | "out";
+  category: FinanceCategory;
+  amount: number;
+  method: PayMethod;
+  note: string;
+  ref?: string;
+  at: number;
+  by: string;
+  auto: boolean; // dicatat otomatis oleh sistem
+}
+
+export type NoticeKind =
+  | "order-new" | "order-confirmed" | "order-rejected" | "kitchen-new" | "item-cooking" | "item-ready"
+  | "item-served" | "item-void" | "item-late" | "bill-requested" | "bill-paid" | "table-dirty"
+  | "menu-soldout" | "menu-back" | "stock-low" | "stock-empty" | "stock-in" | "purchase" | "expense"
+  | "income" | "staff" | "site" | "floor";
+
+export type Audience = Role | "guest";
+
+export interface Notice {
+  id: string;
+  kind: NoticeKind;
+  tone: "info" | "good" | "warn" | "bad";
+  title: string;
+  body: string;
+  to: Audience[];
+  billId?: string; // untuk pelanggan: hanya pemilik tagihan ini yang melihat
+  link?: string;
+  at: number;
+  readBy: string[];
+}
+
+/* ===== Website restoran ===== */
+export type LinkTarget =
+  | { kind: "page"; pageId: string }
+  | { kind: "section"; pageId: string; blockId: string }
+  | { kind: "order" }
+  | { kind: "whatsapp"; text?: string }
+  | { kind: "phone" }
+  | { kind: "maps" }
+  | { kind: "url"; url: string }
+  | { kind: "none" };
+
+export interface Cta { label: string; to: LinkTarget }
+
+export type BlockType =
+  | "hero" | "announce" | "about" | "signature" | "menu" | "hours" | "location" | "facilities"
+  | "gallery" | "reviews" | "cta" | "faq" | "text";
+
+export interface Block {
+  id: string;
+  type: BlockType;
+  props: Record<string, any>;
+  hidden?: boolean;
+}
+
+export interface SitePage { id: string; title: string; slug: string; blocks: Block[]; inNav: boolean }
+
+export type SiteTheme = "kenanga" | "arang" | "pesisir" | "kunyit";
+
+export interface Site {
+  theme: SiteTheme;
+  published: boolean;
+  publishedAt?: number;
+  pages: SitePage[];
+  navCta: Cta;
+}
+
+export interface Settings {
+  name: string;
+  slug: string;
+  tagline: string;
+  address: string;
+  city: string;
+  phone: string;
+  whatsapp: string;
+  hours: { day: string; open: string; close: string; closed?: boolean }[];
+  taxPct: number; // PB1 / pajak restoran
+  servicePct: number;
+  guestOrderNeedsConfirm: boolean;
+  lateAfterMin: number; // ambang "terlambat" di dapur (tambahan dari target menu)
+  logoText: string;
+}
+
+export interface Counters { order: number; bill: number; purchase: number }
+
+export interface WorkspaceState {
+  v: number; // versi state (naik setiap aksi)
+  id: string;
+  createdAt: number;
+  settings: Settings;
+  staff: Staff[];
+  floors: Floor[];
+  tables: Table[];
+  ingredients: Ingredient[];
+  menu: MenuItem[];
+  bills: Bill[];
+  orders: Order[];
+  moves: StockMove[];
+  purchases: Purchase[];
+  finance: FinanceEntry[];
+  notices: Notice[];
+  site: Site;
+  counters: Counters;
+}
