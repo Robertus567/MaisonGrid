@@ -951,7 +951,8 @@ function Xmas({ on, ground, night, HH, hi, tall }: { on: boolean; ground: boolea
     <group>
       <XmasTree p={ground ? [3.6, 0, HH - 1.3] : [-5, 0, -7.2]} s={hi ? 1.15 : 1} night={night} />
       <Wreath p={[0, 2.25, HH - 0.08]} r={Math.PI} />
-      <Wreath p={[-3.5, 2.2, BACK + 0.1]} />
+      {/* di atas pintu gudang, kiri wastafel (dinding z = -5.5 hanya ada di lantai dasar) */}
+      {ground && <Wreath p={[-4.25, 2.53, -5.5 + 0.13]} />}
       {/* garland emas-hijau di atas jendela */}
       <mesh position={[0, tall ? 2.95 : 1.12, HH - 0.12]} rotation={[0, 0, Math.PI / 2]} material={memoMat("garland", "#245a3a", 0.9)}><cylinderGeometry args={[0.08, 0.08, 23, 8]} /></mesh>
       {Array.from({ length: 22 }).map((_, i) => <S key={i} p={[-11 + i * 1.05, 2.92, HH - 0.2]} r={0.05} m={i % 2 ? LM.gold : memoMat("ornR", "#b3202e", 0.3)} />)}
