@@ -78,7 +78,7 @@ export default function Dashboard() {
                   const ts = ws.tables.filter((t) => t.floorId === f.id);
                   return (
                     <div key={f.id}>
-                      <p className="mb-1.5 text-[0.8125rem] font-semibold text-ink-2">{f.name}{f.label ? ` · ${f.label}` : ""}</p>
+                      <p className="mb-1.5 text-[0.8125rem] font-semibold text-ink-2">{`${f.name}${f.label ? ` · ${f.label}` : ""}`}</p>
                       <div className="flex flex-wrap gap-1.5">
                         {ts.map((t) => { const s = tableState(ws, t); return <span key={t.id} title={`${t.code}`} className={cx("grid h-8 min-w-9 place-items-center rounded-md border px-1.5 text-[0.75rem] font-semibold num", TABLE_STYLE[s].tile)}>{t.code}</span>; })}
                         {!ts.length && <span className="text-[0.8125rem] text-ink-3">Belum ada meja.</span>}

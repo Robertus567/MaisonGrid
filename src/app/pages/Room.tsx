@@ -284,7 +284,7 @@ function FocusCard({ spot, role, badges, night, onBack, onOpen, onPick, onShop, 
         {spot.area === "lift" && (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {floors.map((f) => <button key={f.id} type="button" onClick={() => onFloor(f.id)} aria-current={f.id === floorId ? "true" : undefined}
-              className={cx("h-9 rounded-full px-3.5 text-[0.8125rem] font-semibold transition-colors", f.id === floorId ? "bg-[linear-gradient(135deg,#f6e7bf,#c09248)] text-[#2a180c]" : "border border-white/20 hover:bg-white/10")}>Lt {f.level}{f.label ? ` · ${f.label}` : ""}</button>)}
+              className={cx("h-9 rounded-full px-3.5 text-[0.8125rem] font-semibold transition-colors", f.id === floorId ? "bg-[linear-gradient(135deg,#f6e7bf,#c09248)] text-[#2a180c]" : "border border-white/20 hover:bg-white/10")}>{`Lt ${f.level}${f.label ? ` · ${f.label}` : ""}`}</button>)}
           </div>
         )}
         <div className="mt-5 flex flex-wrap items-center gap-2">

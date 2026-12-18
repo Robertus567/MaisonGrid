@@ -25,7 +25,7 @@ export const useLang = create<{ lang: Lang; set: (l: Lang) => void }>((set) => (
 }));
 
 /* ---------- kamus ---------- */
-type Tpl = { re: RegExp; out: string; order: number[]; lit: string };
+type Tpl = { re: RegExp; out: string; order: number[]; lit: string; all: number };
 let dict: Record<string, string> | null = null;
 let tpls: Tpl[] = [];
 const cache = new Map<string, string | null>();
@@ -45,10 +45,10 @@ async function loadDict() {
     parts.forEach((p, i) => { if (i % 2) { order.push(+p); src += "(.+?)"; } else src += esc(p); });
     const lits = parts.filter((_, i) => i % 2 === 0).sort((a, b) => b.length - a.length);
     if (!lits[0] || lits[0].trim().length < 2) continue; // templat tanpa teks tetap (mis. "{0}{1}") tidak berguna
-    tpls.push({ re: new RegExp(src + "$", "s"), out: v, order, lit: lits[0] });
+    tpls.push({ re: new RegExp(src + "$", "s"), out: v, order, lit: lits[0], all: lits.join("").length });
   }
   // templat dengan teks tetap terpanjang dicoba lebih dulu (lebih spesifik)
-  tpls.sort((a, b) => b.lit.length - a.lit.length);
+  tpls.sort((a, b) => b.lit.length - a.lit.length || b.all - a.all);
 }
 
 const DAYS: Record<string, string> = { Senin: "Monday", Selasa: "Tuesday", Rabu: "Wednesday", Kamis: "Thursday", Jumat: "Friday", Sabtu: "Saturday", Minggu: "Sunday" };
