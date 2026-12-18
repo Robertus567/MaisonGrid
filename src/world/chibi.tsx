@@ -53,10 +53,10 @@ export function lookFor(kind: Outfit, seed = 0, xmas = false): Look {
   switch (kind) {
     case "girl": return { outfit: "girl", fem: true, skin: "#fbe0cf", hair: "#c9874a", hairStyle: "twin", top: "#f4b6c8", bottom: "#fff6f8", accent: "#e2557a", eyes: "#6a3fa0", hat: xmas ? "santa" : "beret" };
     case "maid": return { outfit: "maid", skin: "#f9dccb", hair: "#5a2f22", hairStyle: "twin", top: "#22161c", bottom: "#22161c", accent: "#b3263f", eyes: "#7a1f3a", hat: xmas ? "santa" : "band" };
-    case "chef": { const fem = seed % 2 === 1; return { outfit: "chef", fem, skin, hair, hairStyle: fem ? "long" : "short", top: "#fbfaf6", bottom: "#2a2a30", accent: "#b3263f", eyes: fem ? "#5a3a8a" : undefined, hat: "toque" }; }
-    case "waiter": return { outfit: "waiter", skin, hair, hairStyle: "short", top: "#fbfaf6", bottom: "#1d1418", accent: "#7a1f3a", hat };
+    case "chef": return { outfit: "chef", fem: true, skin, hair, hairStyle: seed % 2 ? "long" : "twin", top: "#fbfaf6", bottom: "#2a2a30", accent: "#b3263f", eyes: "#5a3a8a", hat: "toque" };
+    case "waiter": return { outfit: "waiter", fem: true, skin, hair, hairStyle: seed % 2 ? "bun" : "twin", eyes: "#7a3a2a", top: "#fbfaf6", bottom: "#1d1418", accent: "#7a1f3a", hat };
     case "cashier": return { outfit: "cashier", fem: true, skin, hair: "#3a2418", hairStyle: "bob", top: "#7a1f3a", bottom: "#2a1219", accent: "#d9b46c", eyes: "#7a3a2a", hat };
-    case "owner": return { outfit: "owner", skin, hair: "#2b1d17", hairStyle: "short", top: "#2a1219", bottom: "#2a1219", accent: "#d9b46c", hat };
+    case "owner": return { outfit: "owner", fem: true, skin, hair: "#2b1d17", hairStyle: "long", eyes: "#7a1f3a", top: "#2a1219", bottom: "#2a1219", accent: "#d9b46c", hat };
     case "suit": return { outfit: "suit", skin, hair, hairStyle: "short", top: ["#2f3b5c", "#3a3a3a", "#5a3a2a"][Math.floor(r(4) * 3)], bottom: "#22232a", accent: "#d9b46c", hat };
     case "dress": return { outfit: "dress", fem: true, skin, hair, hairStyle: (["long", "bob", "twin", "bun"] as const)[Math.floor(r(5) * 4)], top: ["#e86a8a", "#f2b45a", "#6aa8e0", "#9a7ad8", "#5cbf9a", "#f08a5a"][Math.floor(r(4) * 6)], bottom: "#fff", accent: "#fff", hat };
     default: return { outfit: "casual", skin, hair, hairStyle: (["short", "bob", "long", "bun"] as const)[Math.floor(r(5) * 4)], top: ["#e86a8a", "#f2b45a", "#6aa8e0", "#9a7ad8", "#5cbf9a", "#f08a5a", "#e0e0e0"][Math.floor(r(4) * 7)], bottom: ["#3a4a6a", "#2a2a2a", "#7a5a3a", "#5a6a8a"][Math.floor(r(6) * 4)], accent: "#fff", hat };

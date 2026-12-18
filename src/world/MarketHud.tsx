@@ -20,7 +20,7 @@ export function MarketHud({ ws, onBack, canBuy, focus, onFocus }: { ws: Workspac
   return (
     <>
       {/* lorong: kamera berpindah antar rak & lantai */}
-      <nav aria-label="Lorong supermarket" className="absolute top-20 left-4 z-20 flex max-w-[calc(100%-32px)] gap-1 overflow-x-auto rounded-full border border-[#d4a857]/40 bg-[linear-gradient(135deg,#2a1320f0,#160b11f0)] p-1 shadow-xl backdrop-blur no-scrollbar md:max-w-[calc(100%-376px)] md:flex-wrap md:overflow-visible md:rounded-[22px]">
+      <nav aria-label="Lorong supermarket" className="absolute top-[72px] left-3 z-20 flex max-w-[calc(100%-24px)] gap-1 overflow-x-auto rounded-full border border-[#d4a857]/40 bg-[linear-gradient(135deg,#2a1320f0,#160b11f0)] p-1 shadow-xl backdrop-blur no-scrollbar md:top-3 md:left-3 md:max-w-[calc(100%-376px)] md:flex-wrap md:overflow-visible md:rounded-[22px]">
         <Chip on={!focus} onClick={() => onFocus(null)}><Store size={14} />Pintu masuk</Chip>
         {lay.cats.map((c) => <Chip key={c.cat} on={focus?.kind === "aisle" && focus.cat === c.cat || (focus?.kind === "product" && aisleOf(ws.ingredients.find((i) => i.id === focus.id)?.category || "") === c.cat)} onClick={() => onFocus({ kind: "aisle", cat: c.cat })}>{c.cat}<span className="text-[0.66rem] opacity-60">Lt {c.y ? 2 : 1}</span></Chip>)}
         <Chip on={atCashier} onClick={() => onFocus({ kind: "cashier" })}><ScanLine size={14} />Kasir</Chip>
