@@ -88,7 +88,7 @@ export default function Kitchen() {
           </div>
         </header>
         <dl className="mx-4 mb-3 grid grid-cols-3 overflow-hidden rounded-xl border border-line text-center">
-          <div className="px-1.5 py-1.5"><dt className="flex items-center justify-center gap-1 text-[0.66rem] font-semibold tracking-wide text-ink-3 uppercase"><LogIn size={11} />Masuk</dt><dd className="num text-[0.9rem] font-semibold">{time(inAt)}</dd></div>
+          <div className="px-1.5 py-1.5"><dt className="flex items-center justify-center gap-1 text-[0.66rem] font-semibold tracking-wide text-ink-3 uppercase"><LogIn size={11} /><span data-en="Time in">Masuk</span></dt><dd className="num text-[0.9rem] font-semibold">{time(inAt)}</dd></div>
           <div className="border-x border-line px-1.5 py-1.5"><dt className="flex items-center justify-center gap-1 text-[0.66rem] font-semibold tracking-wide text-ink-3 uppercase"><Target size={11} />Target</dt><dd className="num text-[0.9rem] font-semibold">{stage === "masak" ? time(dueAt) : `${target}′`}</dd></div>
           <div className={cx("px-1.5 py-1.5", TONE[tone].soft)}><dt className="flex items-center justify-center gap-1 text-[0.66rem] font-semibold tracking-wide text-ink-3 uppercase"><Timer size={11} />{stage === "masak" ? "Dimasak" : "Menunggu"}</dt><dd className={cx("num text-[0.9rem] font-bold", TONE[tone].text)}>{since}′</dd></div>
         </dl>

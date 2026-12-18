@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { LangToggle } from "../ui/lang";
 import { Bell, Box, Map as MapIcon, Sparkles, Send, Clock, CheckCircle2, ChefHat, UtensilsCrossed, Receipt, X, MapPin, Armchair, ShoppingBag } from "lucide-react";
 import { useWs, act } from "../store/ws";
 import type { Bill, Table, WorkspaceState } from "../domain/types";
@@ -47,6 +48,7 @@ function GuestApp({ ws }: { ws: WorkspaceState }) {
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-3 px-4">
           <span className="grid size-9 place-items-center rounded-md bg-forest font-display text-[1.05rem] font-semibold text-white">{ws.settings.logoText || ws.settings.name[0]}</span>
           <div className="min-w-0 flex-1"><p className="truncate font-display text-[1.05rem] font-semibold leading-tight">{ws.settings.name}</p><p className="truncate text-[0.75rem] text-ink-3">{bill && bill.status !== "paid" && bill.status !== "void" ? `${bill.type === "takeaway" ? "Bawa pulang" : tableLabel(ws, bill.tableId)} · ${bill.no}` : ws.settings.tagline}</p></div>
+          <LangToggle />
           {bill && (
             <div className="relative">
               <button data-bell type="button" onClick={() => setBell(!bell)} aria-label={`Kabar pesanan${unread ? `, ${unread} baru` : ""}`} className="relative grid size-10 place-items-center rounded-md text-ink-2 hover:bg-paper-2">

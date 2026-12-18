@@ -2,6 +2,7 @@ import { LuxLoader } from "../ui/LuxLoader";
 import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ThemeToggle } from "../ui/theme";
+import { LangToggle } from "../ui/lang";
 import { Bell, LogOut, MoreHorizontal, CloudOff, Cloud, HardDrive, X, ChevronRight, PanelLeftClose, Crown, Sparkles, Box, Square, Sun, Moon, TreePine } from "lucide-react";
 import { create } from "zustand";
 import { useMood } from "../world/mood";
@@ -291,7 +292,7 @@ export function Shell() {
           <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-[#fffaf3] pb-safe anim-sheet">
             <div className="sticky top-0 flex items-center justify-between border-b border-line bg-[#fffaf3] px-5 py-3">
               <div className="flex items-center gap-3"><Avatar name={me.name} /><div><p className="text-[0.9rem] font-semibold">{me.name}</p><p className="text-[0.75rem] text-ink-3">{ROLE_LABEL[me.role]} · {ws.settings.name}</p></div></div>
-              <button type="button" onClick={() => setMore(false)} aria-label="Tutup" className="grid size-10 place-items-center rounded-full hover:bg-paper-2"><X size={20} /></button>
+              <div className="flex items-center gap-1"><LangToggle /><button type="button" onClick={() => setMore(false)} aria-label="Tutup" className="grid size-10 place-items-center rounded-full hover:bg-paper-2"><X size={20} /></button></div>
             </div>
             <ul className="grid grid-cols-1 gap-1 p-2">
               {items.map((i) => (
@@ -349,6 +350,7 @@ function MoodButtons() {
   const { xmas, set } = useMood();
   return (
     <>
+      <span className="hidden sm:contents"><LangToggle /></span>
       <ThemeToggle />
       <button type="button" onClick={() => set({ xmas: !xmas })} aria-pressed={xmas} title={xmas ? "Dekorasi Natal: nyala" : "Dekorasi Natal: mati"} aria-label={xmas ? "Matikan dekorasi Natal" : "Nyalakan dekorasi Natal"} className={cx("grid size-9 place-items-center rounded-full transition-colors", xmas ? "bg-[#1f5a3c] text-[#ffe2a8]" : "text-ink-2 hover:bg-[#f4e6d6]")}><TreePine size={17} /></button>
     </>

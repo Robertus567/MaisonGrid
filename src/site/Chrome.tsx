@@ -1,4 +1,5 @@
 import { ThemeToggle } from "../ui/theme";
+import { LangToggle } from "../ui/lang";
 import { useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { Menu, X, ArrowRight, Volume2, VolumeX } from "lucide-react";
@@ -22,6 +23,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
             {NAV.map(([to, l]) => <NavLink key={to} to={to} end className={({ isActive }) => cx("relative rounded-full px-4 py-2 text-[0.9375rem] font-medium tracking-[0.01em] transition-all duration-300", isActive ? "bg-forest text-[#fff7ec] shadow-[0_6px_16px_-8px_rgba(122,31,58,.7)]" : "text-ink-2 hover:bg-[#f4e6d6] hover:text-[#4a0f24]")}>{l}</NavLink>)}
           </nav>
           <div className="flex items-center justify-self-end gap-1 sm:gap-2">
+            <span className="hidden sm:contents"><LangToggle /></span>
             <ThemeToggle />
             <SoundToggle className="hidden sm:grid" />
             <Link to="/app/masuk" className="hidden h-10 items-center rounded-full px-4 text-[0.9375rem] font-semibold text-ink-2 transition-colors hover:bg-[#f4e6d6] hover:text-ink sm:inline-flex">Masuk</Link>
@@ -29,7 +31,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
             <button type="button" className="grid size-10 place-items-center rounded-full md:hidden" aria-label={open ? "Tutup menu" : "Buka menu"} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X size={20} /> : <Menu size={20} />}</button>
           </div>
         </div>
-        {open && <nav aria-label="Navigasi utama" className="anim-rise grid border-t border-line px-5 py-2 md:hidden">{NAV.map(([to, l]) => <NavLink key={to} to={to} end onClick={() => setOpen(false)} className={({ isActive }) => cx("py-3 text-[1rem] font-medium", isActive && "text-forest")}>{l}</NavLink>)}<Link to="/app/masuk" className="py-3 font-medium">Masuk</Link></nav>}
+        {open && <nav aria-label="Navigasi utama" className="anim-rise grid border-t border-line px-5 py-2 md:hidden">{NAV.map(([to, l]) => <NavLink key={to} to={to} end onClick={() => setOpen(false)} className={({ isActive }) => cx("py-3 text-[1rem] font-medium", isActive && "text-forest")}>{l}</NavLink>)}<Link to="/app/masuk" className="py-3 font-medium">Masuk</Link><div className="flex items-center justify-between py-3"><span className="font-medium">Bahasa</span><LangToggle /></div></nav>}
       </header>
       <main id="isi">{children}</main>
       <footer className="mt-24 bg-night text-[#f3e6d6]">

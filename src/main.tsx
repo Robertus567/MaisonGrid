@@ -6,6 +6,8 @@ import "./styles/index.css";
 import { AppGate, Shell, Guard, Loading, PageSkeleton, Centered, AppIndex } from "./app/Shell";
 import { Toaster, LinkButton } from "./ui/kit";
 import { installTapSound } from "./lib/sfx";
+import { startLang } from "./ui/lang";
+startLang();
 
 installTapSound();
 

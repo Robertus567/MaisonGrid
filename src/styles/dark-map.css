@@ -8,6 +8,7 @@ html.dark .hover\:bg-\[\#f1e2d2\]:hover:not(.site-root *) { background-color: co
 html.dark .bg-\[\#f1e4d4\]:not(.site-root *) { background-color: color-mix(in oklab, #f1e4d4 13%, #1f171b); }
 html.dark .bg-\[\#f1e7da\]:not(.site-root *) { background-color: color-mix(in oklab, #f1e7da 13%, #1f171b); }
 html.dark .bg-\[\#f4e6d6\]:not(.site-root *) { background-color: color-mix(in oklab, #f4e6d6 13%, #1f171b); }
+html.dark .bg-\[\#f4e6d6\]\/70:not(.site-root *) { background-color: color-mix(in oklab, color-mix(in oklab, #f4e6d6 13%, #1f171b) 70%, transparent); }
 html.dark .hover\:bg-\[\#f4e6d6\]:hover:not(.site-root *) { background-color: color-mix(in oklab, #f4e6d6 13%, #1f171b); }
 html.dark .bg-\[\#f5ead2\]:not(.site-root *) { background-color: color-mix(in oklab, #f5ead2 13%, #1f171b); }
 html.dark .bg-\[\#f6e1e5\]:not(.site-root *) { background-color: color-mix(in oklab, #f6e1e5 13%, #1f171b); }
