@@ -10,6 +10,7 @@
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource-variable/playfair-display";
 @import "@fontsource-variable/outfit";
+@import "./dark-map.css";
 
 /*
   MaisonGrid — bahasa visual "rumah makan yang tertata":
@@ -66,6 +67,55 @@
   --shadow-2: 0 1px 0 rgba(27, 30, 26, 0.04), 0 12px 32px -16px rgba(27, 30, 26, 0.28);
   --shadow-3: 0 24px 64px -24px rgba(60, 14, 30, 0.42);
 }
+
+/* ---------- Mode gelap (tombol bulan/matahari di navbar) ---------- */
+html.dark {
+  color-scheme: dark;
+  --color-paper: #140f12;
+  --color-paper-2: #1c1519;
+  --color-paper-3: #271d22;
+  --color-card: #1f171b;
+  --color-ink: #f5ece6;
+  --color-ink-2: #d6c7c1;
+  --color-ink-3: #a99892;
+  --color-line: #33282d;
+  --color-line-2: #4a3b41;
+  --color-forest-soft: #3a1a27;
+  --color-brass-soft: #33281a;
+  --color-chili-soft: #3e1a22;
+  --color-sky-soft: #172636;
+  --color-ok-soft: #17301f;
+  --color-warn-soft: #35290f;
+  --color-bad-soft: #3c1c17;
+  --shadow-1: 0 1px 0 rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 1px 0 rgba(0, 0, 0, 0.3), 0 12px 32px -16px rgba(0, 0, 0, 0.7);
+  --shadow-3: 0 24px 64px -24px rgba(0, 0, 0, 0.8);
+}
+html.dark body {
+  background-image:
+    radial-gradient(900px 520px at -5% -8%, rgba(122, 31, 58, .28), transparent 62%),
+    radial-gradient(760px 460px at 105% -4%, rgba(148, 105, 42, .18), transparent 60%),
+    radial-gradient(900px 640px at 60% 115%, rgba(74, 15, 36, .35), transparent 62%);
+}
+/* teks berwarna brand dibuat lebih terang agar terbaca di latar gelap (latar tombolnya tetap) */
+html.dark :not(.site-root *).text-forest, html.dark :not(.site-root *).hover\:text-forest:hover { color: #f2a3b8; }
+html.dark :not(.site-root *).text-brass { color: #e2bf7a; }
+html.dark :not(.site-root *).text-chili { color: #f58a9c; }
+html.dark :not(.site-root *).text-sky { color: #8fbbe8; }
+html.dark :not(.site-root *).text-ok { color: #82d39a; }
+html.dark :not(.site-root *).text-warn { color: #ebc06a; }
+html.dark :not(.site-root *).text-bad { color: #f4917f; }
+html.dark :not(.site-root *).hover\:text-white:hover { color: #fff; }
+html.dark :not(.site-root *).border-forest { border-color: #a6354f; }
+/* website restoran punya temanya sendiri: tetap terang */
+html.dark .site-root {
+  color-scheme: light;
+  --color-paper: #f8f2ea; --color-paper-2: #f1e7da; --color-paper-3: #e8dac8; --color-card: #fffcf7;
+  --color-ink: #1d1418; --color-ink-2: #4e3f42; --color-ink-3: #76676a; --color-line: #ece0d1; --color-line-2: #d9c6b0;
+  --color-forest-soft: #f6e5e7; --color-brass-soft: #f7ecd5; --color-chili-soft: #fbe3e6; --color-sky-soft: #e1ebf4;
+  --color-ok-soft: #e1eee2; --color-warn-soft: #f8ecd3; --color-bad-soft: #f8e1db;
+}
+html.theme-anim, html.theme-anim * { transition: background-color .35s var(--ease-soft), border-color .35s var(--ease-soft), color .25s var(--ease-soft) !important; }
 
 @layer base {
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }

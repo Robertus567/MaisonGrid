@@ -1,0 +1,104 @@
+/* Dibuat otomatis: warna terang tertulis langsung → padanan gelap saat html.dark. Area .site-root (website restoran) tetap terang. */
+html.dark .bg-\[\#dff0e4\]:not(.site-root *) { background-color: color-mix(in oklab, #dff0e4 13%, #1f171b); }
+html.dark .bg-\[\#e2f3eb\]:not(.site-root *) { background-color: color-mix(in oklab, #e2f3eb 13%, #1f171b); }
+html.dark .bg-\[\#e6d3bb\]:not(.site-root *) { background-color: color-mix(in oklab, #e6d3bb 13%, #1f171b); }
+html.dark .bg-\[\#eef2fb\]:not(.site-root *) { background-color: color-mix(in oklab, #eef2fb 13%, #1f171b); }
+html.dark .bg-\[\#eef3fc\]:not(.site-root *) { background-color: color-mix(in oklab, #eef3fc 13%, #1f171b); }
+html.dark .hover\:bg-\[\#f1e2d2\]:hover:not(.site-root *) { background-color: color-mix(in oklab, #f1e2d2 13%, #1f171b); }
+html.dark .bg-\[\#f1e4d4\]:not(.site-root *) { background-color: color-mix(in oklab, #f1e4d4 13%, #1f171b); }
+html.dark .bg-\[\#f1e7da\]:not(.site-root *) { background-color: color-mix(in oklab, #f1e7da 13%, #1f171b); }
+html.dark .bg-\[\#f4e6d6\]:not(.site-root *) { background-color: color-mix(in oklab, #f4e6d6 13%, #1f171b); }
+html.dark .hover\:bg-\[\#f4e6d6\]:hover:not(.site-root *) { background-color: color-mix(in oklab, #f4e6d6 13%, #1f171b); }
+html.dark .bg-\[\#f5ead2\]:not(.site-root *) { background-color: color-mix(in oklab, #f5ead2 13%, #1f171b); }
+html.dark .bg-\[\#f6e1e5\]:not(.site-root *) { background-color: color-mix(in oklab, #f6e1e5 13%, #1f171b); }
+html.dark .bg-\[\#f6e5e7\]:not(.site-root *) { background-color: color-mix(in oklab, #f6e5e7 13%, #1f171b); }
+html.dark .hover\:bg-\[\#f6eadc\]:hover:not(.site-root *) { background-color: color-mix(in oklab, #f6eadc 13%, #1f171b); }
+html.dark .bg-\[\#f8f2ea\]\/80:not(.site-root *) { background-color: color-mix(in oklab, color-mix(in oklab, #f8f2ea 13%, #1f171b) 80%, transparent); }
+html.dark .bg-\[\#fbe3e9\]:not(.site-root *) { background-color: color-mix(in oklab, #fbe3e9 13%, #1f171b); }
+html.dark .bg-\[\#fbefd6\]:not(.site-root *) { background-color: color-mix(in oklab, #fbefd6 13%, #1f171b); }
+html.dark .bg-\[\#fbf1dd\]:not(.site-root *) { background-color: color-mix(in oklab, #fbf1dd 13%, #1f171b); }
+html.dark .bg-\[\#fde6da\]:not(.site-root *) { background-color: color-mix(in oklab, #fde6da 13%, #1f171b); }
+html.dark .bg-\[\#fff7ec\]:not(.site-root *) { background-color: color-mix(in oklab, #fff7ec 13%, #1f171b); }
+html.dark .bg-\[\#fffaf2\]:not(.site-root *) { background-color: color-mix(in oklab, #fffaf2 13%, #1f171b); }
+html.dark .bg-\[\#fffaf2\]\/80:not(.site-root *) { background-color: color-mix(in oklab, color-mix(in oklab, #fffaf2 13%, #1f171b) 80%, transparent); }
+html.dark .bg-\[\#fffaf2\]\/95:not(.site-root *) { background-color: color-mix(in oklab, color-mix(in oklab, #fffaf2 13%, #1f171b) 95%, transparent); }
+html.dark .bg-\[\#fffaf3\]:not(.site-root *) { background-color: color-mix(in oklab, #fffaf3 13%, #1f171b); }
+html.dark .bg-\[\#fffaf3\]\/92:not(.site-root *) { background-color: color-mix(in oklab, color-mix(in oklab, #fffaf3 13%, #1f171b) 92%, transparent); }
+html.dark .bg-\[\#fffaf3\]\/95:not(.site-root *) { background-color: color-mix(in oklab, color-mix(in oklab, #fffaf3 13%, #1f171b) 95%, transparent); }
+html.dark .bg-\[\#fffaf3\]\/96:not(.site-root *) { background-color: color-mix(in oklab, color-mix(in oklab, #fffaf3 13%, #1f171b) 96%, transparent); }
+html.dark .bg-\[\#fffcf7\]\/95:not(.site-root *) { background-color: color-mix(in oklab, color-mix(in oklab, #fffcf7 13%, #1f171b) 95%, transparent); }
+html.dark .border-\[\#9fc2ae\]:not(.site-root *) { border-color: color-mix(in oklab, #9fc2ae 20%, #33282d); }
+html.dark .border-\[\#b9c8ea\]:not(.site-root *) { border-color: color-mix(in oklab, #b9c8ea 20%, #33282d); }
+html.dark .border-\[\#bcd6c4\]:not(.site-root *) { border-color: color-mix(in oklab, #bcd6c4 20%, #33282d); }
+html.dark .border-\[\#c8dbcf\]:not(.site-root *) { border-color: color-mix(in oklab, #c8dbcf 20%, #33282d); }
+html.dark .border-\[\#c9d6f0\]:not(.site-root *) { border-color: color-mix(in oklab, #c9d6f0 20%, #33282d); }
+html.dark .border-\[\#c9d8e8\]:not(.site-root *) { border-color: color-mix(in oklab, #c9d8e8 20%, #33282d); }
+html.dark .border-\[\#c9dfcc\]:not(.site-root *) { border-color: color-mix(in oklab, #c9dfcc 20%, #33282d); }
+html.dark .border-\[\#cfe7dd\]:not(.site-root *) { border-color: color-mix(in oklab, #cfe7dd 20%, #33282d); }
+html.dark .border-\[\#d4a857\]\/20:not(.site-root *) { border-color: color-mix(in oklab, #d4a857 20%, #33282d); }
+html.dark .border-\[\#d4a857\]\/25:not(.site-root *) { border-color: color-mix(in oklab, #d4a857 20%, #33282d); }
+html.dark .border-\[\#d4a857\]\/35:not(.site-root *) { border-color: color-mix(in oklab, #d4a857 20%, #33282d); }
+html.dark .border-\[\#d4a857\]\/40:not(.site-root *) { border-color: color-mix(in oklab, #d4a857 20%, #33282d); }
+html.dark .border-\[\#d4a857\]\/50:not(.site-root *) { border-color: color-mix(in oklab, #d4a857 20%, #33282d); }
+html.dark .hover\:border-\[\#d4a857\]\/60:hover:not(.site-root *) { border-color: color-mix(in oklab, #d4a857 20%, #33282d); }
+html.dark .border-\[\#d9b46c\]\/25:not(.site-root *) { border-color: color-mix(in oklab, #d9b46c 20%, #33282d); }
+html.dark .border-\[\#d9b46c\]\/40:not(.site-root *) { border-color: color-mix(in oklab, #d9b46c 20%, #33282d); }
+html.dark .border-\[\#d9b46c\]\/50:not(.site-root *) { border-color: color-mix(in oklab, #d9b46c 20%, #33282d); }
+html.dark .hover\:border-\[\#d9b46c\]:hover:not(.site-root *) { border-color: color-mix(in oklab, #d9b46c 20%, #33282d); }
+html.dark .hover\:border-\[\#d9b89a\]:hover:not(.site-root *) { border-color: color-mix(in oklab, #d9b89a 20%, #33282d); }
+html.dark .border-\[\#d9c6b0\]:not(.site-root *) { border-color: color-mix(in oklab, #d9c6b0 20%, #33282d); }
+html.dark .border-\[\#d9e0f3\]:not(.site-root *) { border-color: color-mix(in oklab, #d9e0f3 20%, #33282d); }
+html.dark .border-\[\#dcc6aa\]:not(.site-root *) { border-color: color-mix(in oklab, #dcc6aa 20%, #33282d); }
+html.dark .border-\[\#e2c58d\]:not(.site-root *) { border-color: color-mix(in oklab, #e2c58d 20%, #33282d); }
+html.dark .border-\[\#e5d8f1\]:not(.site-root *) { border-color: color-mix(in oklab, #e5d8f1 20%, #33282d); }
+html.dark .border-\[\#e6c3bb\]:not(.site-root *) { border-color: color-mix(in oklab, #e6c3bb 20%, #33282d); }
+html.dark .border-\[\#e6d3bb\]:not(.site-root *) { border-color: color-mix(in oklab, #e6d3bb 20%, #33282d); }
+html.dark .border-\[\#e8d6b2\]:not(.site-root *) { border-color: color-mix(in oklab, #e8d6b2 20%, #33282d); }
+html.dark .border-\[\#e9d9c4\]\/70:not(.site-root *) { border-color: color-mix(in oklab, #e9d9c4 20%, #33282d); }
+html.dark .border-\[\#ead9c4\]:not(.site-root *) { border-color: color-mix(in oklab, #ead9c4 20%, #33282d); }
+html.dark .border-\[\#ead9c4\]\/80:not(.site-root *) { border-color: color-mix(in oklab, #ead9c4 20%, #33282d); }
+html.dark .border-\[\#eadbc8\]:not(.site-root *) { border-color: color-mix(in oklab, #eadbc8 20%, #33282d); }
+html.dark .border-\[\#ecc9c1\]:not(.site-root *) { border-color: color-mix(in oklab, #ecc9c1 20%, #33282d); }
+html.dark .border-\[\#ecd6c4\]:not(.site-root *) { border-color: color-mix(in oklab, #ecd6c4 20%, #33282d); }
+html.dark .border-\[\#ecd8ae\]:not(.site-root *) { border-color: color-mix(in oklab, #ecd8ae 20%, #33282d); }
+html.dark .border-\[\#efdcb6\]:not(.site-root *) { border-color: color-mix(in oklab, #efdcb6 20%, #33282d); }
+html.dark .border-\[\#f1d4da\]:not(.site-root *) { border-color: color-mix(in oklab, #f1d4da 20%, #33282d); }
+html.dark .border-\[\#f5d9c9\]:not(.site-root *) { border-color: color-mix(in oklab, #f5d9c9 20%, #33282d); }
+html.dark .from-\[\#f5fcf9\]:not(.site-root *) { --tw-gradient-from: color-mix(in oklab, #f5fcf9 14%, #1f171b); }
+html.dark .from-\[\#f7f9ff\]:not(.site-root *) { --tw-gradient-from: color-mix(in oklab, #f7f9ff 14%, #1f171b); }
+html.dark .from-\[\#fbf8ff\]:not(.site-root *) { --tw-gradient-from: color-mix(in oklab, #fbf8ff 14%, #1f171b); }
+html.dark .from-\[\#fcf9ff\]:not(.site-root *) { --tw-gradient-from: color-mix(in oklab, #fcf9ff 14%, #1f171b); }
+html.dark .from-\[\#fff8f3\]:not(.site-root *) { --tw-gradient-from: color-mix(in oklab, #fff8f3 14%, #1f171b); }
+html.dark .from-\[\#fff8f6\]:not(.site-root *) { --tw-gradient-from: color-mix(in oklab, #fff8f6 14%, #1f171b); }
+html.dark .from-\[\#fff9ec\]:not(.site-root *) { --tw-gradient-from: color-mix(in oklab, #fff9ec 14%, #1f171b); }
+html.dark .from-\[\#fffaf0\]:not(.site-root *) { --tw-gradient-from: color-mix(in oklab, #fffaf0 14%, #1f171b); }
+html.dark .text-\[\#4a0f24\]:not(.site-root *) { color: color-mix(in oklab, #4a0f24 25%, #f6dfe5); }
+html.dark .hover\:text-\[\#4a0f24\]:hover:not(.site-root *) { color: color-mix(in oklab, #4a0f24 25%, #f6dfe5); }
+html.dark .text-\[\#7a1f3a\]:not(.site-root *) { color: color-mix(in oklab, #7a1f3a 25%, #f6dfe5); }
+html.dark .hover\:text-\[\#7a1f3a\]:hover:not(.site-root *) { color: color-mix(in oklab, #7a1f3a 25%, #f6dfe5); }
+html.dark .text-\[\#8a2440\]:not(.site-root *) { color: color-mix(in oklab, #8a2440 25%, #f6dfe5); }
+html.dark .to-\[\#e2f3eb\]:not(.site-root *) { --tw-gradient-to: color-mix(in oklab, #e2f3eb 14%, #1f171b); }
+html.dark .to-\[\#e9eefb\]:not(.site-root *) { --tw-gradient-to: color-mix(in oklab, #e9eefb 14%, #1f171b); }
+html.dark .to-\[\#eee5f8\]:not(.site-root *) { --tw-gradient-to: color-mix(in oklab, #eee5f8 14%, #1f171b); }
+html.dark .to-\[\#efe6f8\]:not(.site-root *) { --tw-gradient-to: color-mix(in oklab, #efe6f8 14%, #1f171b); }
+html.dark .to-\[\#f8ead0\]:not(.site-root *) { --tw-gradient-to: color-mix(in oklab, #f8ead0 14%, #1f171b); }
+html.dark .to-\[\#fbe6e9\]:not(.site-root *) { --tw-gradient-to: color-mix(in oklab, #fbe6e9 14%, #1f171b); }
+html.dark .to-\[\#fbefd6\]:not(.site-root *) { --tw-gradient-to: color-mix(in oklab, #fbefd6 14%, #1f171b); }
+html.dark .to-\[\#fde9dc\]:not(.site-root *) { --tw-gradient-to: color-mix(in oklab, #fde9dc 14%, #1f171b); }
+html.dark .bg-\[linear-gradient\(180deg\,\#fffaf3\,\#f7ede1\)\]:not(.site-root *) { background-image: linear-gradient(180deg,color-mix(in oklab, #fffaf3 12%, #1f171b),color-mix(in oklab, #f7ede1 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(150deg\,\#fbeef0\,\#fbf3e3\)\]:not(.site-root *) { background-image: linear-gradient(150deg,color-mix(in oklab, #fbeef0 12%, #1f171b),color-mix(in oklab, #fbf3e3 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(180deg\,\#fffaf3\,\#fbf2e6\)\]:not(.site-root *) { background-image: linear-gradient(180deg,color-mix(in oklab, #fffaf3 12%, #1f171b),color-mix(in oklab, #fbf2e6 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(135deg\,\#f6e7bf\,\#e9cf96\)\]:not(.site-root *) { background-image: linear-gradient(135deg,color-mix(in oklab, #f6e7bf 12%, #1f171b),color-mix(in oklab, #e9cf96 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(160deg\,\#fff9ec\,\#fbefd6\)\]:not(.site-root *) { background-image: linear-gradient(160deg,color-mix(in oklab, #fff9ec 12%, #1f171b),color-mix(in oklab, #fbefd6 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(160deg\,\#f7f9ff\,\#e9eefb\)\]:not(.site-root *) { background-image: linear-gradient(160deg,color-mix(in oklab, #f7f9ff 12%, #1f171b),color-mix(in oklab, #e9eefb 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(160deg\,\#fff7f8\,\#fbe7eb\)\]:not(.site-root *) { background-image: linear-gradient(160deg,color-mix(in oklab, #fff7f8 12%, #1f171b),color-mix(in oklab, #fbe7eb 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(160deg\,\#fff8f3\,\#fde9dc\)\]:not(.site-root *) { background-image: linear-gradient(160deg,color-mix(in oklab, #fff8f3 12%, #1f171b),color-mix(in oklab, #fde9dc 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(160deg\,\#f5fcf9\,\#e2f3eb\)\]:not(.site-root *) { background-image: linear-gradient(160deg,color-mix(in oklab, #f5fcf9 12%, #1f171b),color-mix(in oklab, #e2f3eb 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(160deg\,\#fbf8ff\,\#efe6f8\)\]:not(.site-root *) { background-image: linear-gradient(160deg,color-mix(in oklab, #fbf8ff 12%, #1f171b),color-mix(in oklab, #efe6f8 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(150deg\,\#fff8f6\,\#fbe6e9\)\]:not(.site-root *) { background-image: linear-gradient(150deg,color-mix(in oklab, #fff8f6 12%, #1f171b),color-mix(in oklab, #fbe6e9 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(150deg\,\#fffaf0\,\#fbeed4\)\]:not(.site-root *) { background-image: linear-gradient(150deg,color-mix(in oklab, #fffaf0 12%, #1f171b),color-mix(in oklab, #fbeed4 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(150deg\,\#f6fcf9\,\#e1f2ea\)\]:not(.site-root *) { background-image: linear-gradient(150deg,color-mix(in oklab, #f6fcf9 12%, #1f171b),color-mix(in oklab, #e1f2ea 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(150deg\,\#f8faff\,\#e8edfb\)\]:not(.site-root *) { background-image: linear-gradient(150deg,color-mix(in oklab, #f8faff 12%, #1f171b),color-mix(in oklab, #e8edfb 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(150deg\,\#fcf9ff\,\#eee5f8\)\]:not(.site-root *) { background-image: linear-gradient(150deg,color-mix(in oklab, #fcf9ff 12%, #1f171b),color-mix(in oklab, #eee5f8 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(150deg\,\#fff9f4\,\#fde8da\)\]:not(.site-root *) { background-image: linear-gradient(150deg,color-mix(in oklab, #fff9f4 12%, #1f171b),color-mix(in oklab, #fde8da 12%, #1f171b)); }
+html.dark .bg-\[linear-gradient\(160deg\,\#fffaf3\,\#f8ece0\)\]:not(.site-root *) { background-image: linear-gradient(160deg,color-mix(in oklab, #fffaf3 12%, #1f171b),color-mix(in oklab, #f8ece0 12%, #1f171b)); }

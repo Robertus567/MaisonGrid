@@ -1,6 +1,7 @@
 import { LuxLoader } from "../ui/LuxLoader";
 import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { ThemeToggle } from "../ui/theme";
 import { Bell, LogOut, MoreHorizontal, CloudOff, Cloud, HardDrive, X, ChevronRight, PanelLeftClose, Crown, Sparkles, Box, Square, Sun, Moon, TreePine } from "lucide-react";
 import { create } from "zustand";
 import { useMood } from "../world/mood";
@@ -345,10 +346,10 @@ function ViewSwitch({ is3d, on3d, on2d }: { is3d: boolean; on3d: () => void; on2
 }
 
 function MoodButtons() {
-  const { night, xmas, set } = useMood();
+  const { xmas, set } = useMood();
   return (
     <>
-      <button type="button" onClick={() => set({ night: !night })} aria-pressed={night} title={night ? "Suasana malam (klik untuk siang)" : "Suasana siang (klik untuk malam)"} aria-label={night ? "Ganti ke suasana siang" : "Ganti ke suasana malam"} className={cx("grid size-9 place-items-center rounded-full transition-colors", night ? "bg-[#2a1a3a] text-[#f3d48a]" : "text-ink-2 hover:bg-[#f4e6d6]")}>{night ? <Moon size={17} /> : <Sun size={17} />}</button>
+      <ThemeToggle />
       <button type="button" onClick={() => set({ xmas: !xmas })} aria-pressed={xmas} title={xmas ? "Dekorasi Natal: nyala" : "Dekorasi Natal: mati"} aria-label={xmas ? "Matikan dekorasi Natal" : "Nyalakan dekorasi Natal"} className={cx("grid size-9 place-items-center rounded-full transition-colors", xmas ? "bg-[#1f5a3c] text-[#ffe2a8]" : "text-ink-2 hover:bg-[#f4e6d6]")}><TreePine size={17} /></button>
     </>
   );

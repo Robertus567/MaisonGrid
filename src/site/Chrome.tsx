@@ -1,3 +1,4 @@
+import { ThemeToggle } from "../ui/theme";
 import { useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { Menu, X, ArrowRight, Volume2, VolumeX } from "lucide-react";
@@ -20,10 +21,11 @@ export function SiteChrome({ children }: { children: ReactNode }) {
           <nav aria-label="Navigasi utama" className="hidden items-center gap-1 rounded-full border border-[#e6d3bb] bg-[#fffaf2]/80 p-1 shadow-[0_6px_20px_-14px_rgba(74,15,36,.4)] md:flex">
             {NAV.map(([to, l]) => <NavLink key={to} to={to} end className={({ isActive }) => cx("relative rounded-full px-4 py-2 text-[0.9375rem] font-medium tracking-[0.01em] transition-all duration-300", isActive ? "bg-forest text-[#fff7ec] shadow-[0_6px_16px_-8px_rgba(122,31,58,.7)]" : "text-ink-2 hover:bg-[#f4e6d6] hover:text-[#4a0f24]")}>{l}</NavLink>)}
           </nav>
-          <div className="flex items-center justify-self-end gap-2">
-            <SoundToggle />
+          <div className="flex items-center justify-self-end gap-1 sm:gap-2">
+            <ThemeToggle />
+            <SoundToggle className="hidden sm:grid" />
             <Link to="/app/masuk" className="hidden h-10 items-center rounded-full px-4 text-[0.9375rem] font-semibold text-ink-2 transition-colors hover:bg-[#f4e6d6] hover:text-ink sm:inline-flex">Masuk</Link>
-            <Link to="/coba" className="btn-shine ring-gold inline-flex h-10 items-center gap-1.5 rounded-full bg-forest px-4 text-[0.9375rem] font-semibold text-[#fff7ec] hover:brightness-110">Coba demo<ArrowRight size={16} /></Link>
+            <Link to="/coba" className="btn-shine ring-gold inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-forest px-3 text-[0.9375rem] font-semibold text-[#fff7ec] hover:brightness-110 sm:px-4">Coba demo<ArrowRight size={16} className="hidden sm:block" /></Link>
             <button type="button" className="grid size-10 place-items-center rounded-full md:hidden" aria-label={open ? "Tutup menu" : "Buka menu"} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X size={20} /> : <Menu size={20} />}</button>
           </div>
         </div>
