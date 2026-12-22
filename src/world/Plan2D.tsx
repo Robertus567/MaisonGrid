@@ -6,7 +6,7 @@ import { planFor, spotAllowed, W, H as H0, TABLE_TONE, TABLE_DOT, type PlacedTab
 const FLOOR2D: Record<string, string> = { kitchen: "#e6dfd5", storage: "#e2d3bd", office: "#ead6cf", lift: "#d8cfc4", "wc-m": "#dbe3e6", "wc-f": "#efdbe0", lounge: "#e9d2c2", hall: "#eadfce", dining: "#e9cfa8" };
 
 /** Denah 2D (SVG) dari data yang sama dengan 3D. Ringan, tajam, dan bisa dipakai dengan papan ketik. */
-export function Plan2D({ ws, floorId, viewer, onSpot, onTable, badges = {}, pickTable }: { ws: WorkspaceState; floorId: string; viewer: string; onSpot?: (s: Spot) => void; onTable?: (t: PlacedTable) => void; badges?: Partial<Record<string, number>>; pickTable?: string | null }) {
+export function Plan2D({ ws, floorId, viewer, onSpot, onTable, badges = {}, pickTable, openTable }: { ws: WorkspaceState; floorId: string; viewer: string; onSpot?: (s: Spot) => void; onTable?: (t: PlacedTable) => void; badges?: Partial<Record<string, number>>; pickTable?: string | null; openTable?: (t: import("../domain/types").Table) => boolean }) {
   const floor = ws.floors.find((f) => f.id === floorId) || ws.floors[0];
   const plan = useMemo(() => planFor(floor, ws.tables.filter((t) => t.floorId === floor.id)), [floor, ws.tables]);
   const guest = viewer === "guest";
@@ -32,11 +32,12 @@ export function Plan2D({ ws, floorId, viewer, onSpot, onTable, badges = {}, pick
       {plan.tables.map((pt) => {
         const st = tableState(ws, pt.table);
         const chosen = pickTable === pt.table.id;
-        const canPick = !!onTable && (!guest || st === "free" || chosen);
+        const open = openTable ? openTable(pt.table) : st === "free";
+        const canPick = !!onTable && (!guest || open || chosen);
         const s = pt.r * 2.1;
-        const fill = chosen ? "#c4974b" : guest ? (st === "free" ? "#cfe0c9" : "#d6d0c4") : TABLE_TONE[st];
+        const fill = chosen ? "#c4974b" : guest ? (open ? "#cfe0c9" : st === "reserved" ? "#e4d6ef" : "#d6d0c4") : TABLE_TONE[st];
         return (
-          <g key={pt.table.id} transform={`translate(${pt.x} ${pt.z})`} role={canPick ? "button" : undefined} tabIndex={canPick ? 0 : -1} aria-label={`Meja ${pt.table.code}, ${pt.seats} kursi, ${guest ? (st === "free" ? "kosong" : "terisi") : TABLE_STATE_LABEL[st]}`}
+          <g key={pt.table.id} transform={`translate(${pt.x} ${pt.z})`} role={canPick ? "button" : undefined} tabIndex={canPick ? 0 : -1} aria-label={`Meja ${pt.table.code}, ${pt.seats} kursi, ${guest ? (open ? "bisa dipilih" : st === "reserved" ? "dipesan" : "terisi") : TABLE_STATE_LABEL[st]}`}
             onClick={() => canPick && onTable?.(pt)} onKeyDown={key(() => canPick && onTable?.(pt))} className={canPick ? "cursor-pointer outline-none [&:focus-visible>rect]:stroke-brass [&:focus-visible>rect]:stroke-[0.12]" : ""}>
             <rect x={-s / 2} y={-s / 2} width={s} height={s} rx={0.18} fill={fill} stroke={guest ? "#9a9387" : TABLE_DOT[st]} strokeWidth={0.06} strokeDasharray={st === "dirty" && !guest ? "0.15 0.1" : undefined} />
             <text y={0.16} textAnchor="middle" fontSize={Math.min(0.48, s * 0.42)} fontWeight={700} fill="#1b1e1a" fontFamily="Jost Variable, sans-serif">{pt.table.code}</text>

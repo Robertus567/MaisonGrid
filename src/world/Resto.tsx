@@ -27,6 +27,8 @@ export interface RestoProps {
   xmas?: boolean;
   /** mode jalan: dinding setinggi plafon, jendela tinggi, plafon tampil */
   tall?: boolean;
+  openTable?: (t: import("../domain/types").Table) => boolean;
+  pickAny?: boolean;
 }
 
 const RING = { free: "#d6b56f", reserved: "#b48ae6", occupied: "#e0587a", requested: "#ffb43a", paid: "#7b9be8", dirty: "#9a8d84" } as const;
@@ -196,7 +198,7 @@ function SideWindows({ z0, z1, tall, x }: { z0: number; z1: number; tall: boolea
   );
 }
 
-export const Resto = memo(function Resto({ ws, plan, viewer, onTable, quality, pickTable, liftOpen, night = false, xmas = false, tall = false }: RestoProps) {
+export const Resto = memo(function Resto({ ws, plan, viewer, onTable, quality, pickTable, liftOpen, night = false, xmas = false, tall = false, openTable, pickAny }: RestoProps) {
   const guest = viewer === "guest";
   const locked = useMemo(() => lockedFor(plan, viewer), [plan, viewer]);
   const ground = plan.level === 1;
@@ -261,8 +263,9 @@ export const Resto = memo(function Resto({ ws, plan, viewer, onTable, quality, p
         const bill = openBillOfTable(ws, pt.table.id);
         const served = bill ? ws.orders.filter((o) => o.billId === bill.id).flatMap((o) => o.items).filter((i) => i.status === "served").length : pt.table.needsCleaning ? pt.seats : 0;
         const chosen = pickTable === pt.table.id;
-        const canPick = !guest || st === "free" || chosen;
-        const ring = chosen ? "#f2cf7a" : guest ? (st === "free" ? "#7fd0a4" : "#6b5d62") : RING[st];
+        const open = openTable ? openTable(pt.table) : st === "free";
+        const canPick = !guest || pickAny || open || chosen;
+        const ring = chosen ? "#f2cf7a" : guest ? (open ? "#7fd0a4" : st === "reserved" ? "#b48ae6" : "#6b5d62") : RING[st];
         return (
           <group key={pt.table.id} position={[pt.x, 0, pt.z]} onClick={onTable && canPick ? (e) => { e.stopPropagation(); onTable(pt); } : undefined}
             onPointerOver={onTable && canPick ? (e) => { e.stopPropagation(); document.body.style.cursor = "pointer"; } : undefined} onPointerOut={() => (document.body.style.cursor = "")}>

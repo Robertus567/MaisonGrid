@@ -18,17 +18,18 @@ export const KIND_GROUP: Record<NoticeKind, "pesanan" | "dapur" | "stok" | "uang
 const ICON: Record<string, LucideIcon> = { pesanan: ClipboardList, dapur: ChefHat, stok: Package, uang: CircleDollarSign, lain: Users };
 const KIND_ICON: Partial<Record<NoticeKind, LucideIcon>> = { "table-dirty": Armchair, site: Globe, "item-late": AlertTriangle };
 
-export function useMyNotices(viewer: { role?: any; billId?: string; reader: string }) {
+export type Viewer = { role?: any; billId?: string; billIds?: string[]; customerId?: string; reader: string };
+export function useMyNotices(viewer: Viewer) {
   const notices = useWs((s) => s.ws?.notices) || [];
   return useMemo(() => {
     const list = notices.filter((n) => noticeFor(n, viewer));
     const unread = list.filter((n) => !n.readBy.includes(viewer.reader)).length;
     return { list, unread };
-  }, [notices, viewer.role, viewer.billId, viewer.reader]);
+  }, [notices, viewer.role, viewer.billId, viewer.customerId, (viewer.billIds || []).join(), viewer.reader]);
 }
 
 /** Munculkan toast untuk kabar baru yang relevan, tanpa membanjiri: maksimal 2 sekaligus. */
-export function useNoticeToasts(viewer: { role?: any; billId?: string; reader: string }, base = "/app") {
+export function useNoticeToasts(viewer: Viewer, base = "/app") {
   const { list } = useMyNotices(viewer);
   const seen = useRef<Set<string> | null>(null);
   useEffect(() => {
@@ -84,7 +85,7 @@ export function NoticeList({ list, reader, onPick, compact }: { list: Notice[]; 
   );
 }
 
-export function NoticePanel({ open, onClose, viewer, asGuest }: { open: boolean; onClose: () => void; viewer: { role?: any; billId?: string; reader: string }; asGuest?: boolean }) {
+export function NoticePanel({ open, onClose, viewer, asGuest }: { open: boolean; onClose: () => void; viewer: Viewer; asGuest?: boolean }) {
   const { list, unread } = useMyNotices(viewer);
   const nav = useNavigate();
   const ref = useRef<HTMLDivElement>(null);

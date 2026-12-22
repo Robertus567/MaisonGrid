@@ -270,8 +270,10 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
     }
 
     case "bill/leave": {
-      need(a.actor, ["owner", "deputy", "cashier", "waiter"], "menandai tamu pulang");
       const b = bill(a.billId);
+      // tamu yang sudah melunasi semua pesanan dari HP boleh menutup kunjungannya sendiri
+      if (guestA) { if (!ownsBill(b)) fail("Ini bukan tagihanmu."); }
+      else need(a.actor, ["owner", "deputy", "cashier", "waiter"], "menandai tamu pulang");
       if (b.leftAt) break;
       if (b.status === "open" || b.status === "requested") {
         const t = billTotals(s, b);
@@ -478,6 +480,13 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       it.status = "served";
       it.at.served = a.at;
       it.waiterId = by;
+      {
+        const b = bill(o.billId);
+        const left = s.orders.filter((x) => x.billId === b.id && x.status !== "rejected").flatMap((x) => x.items).filter((x) => x.status !== "served" && x.status !== "void").length;
+        const t = billTotals(s, b);
+        const tail = left ? `${left} item lagi sedang disiapkan.` : t.paid > 0 && t.due === 0 ? "Semua pesanan sudah diantar dan lunas. Ketuk “Selesai makan” saat pulang." : "Semua pesanan sudah diantar. Minta tagihan bila sudah selesai.";
+        notify("item-served", "good", ["guest"], `${it.name} sudah diantar`, `Selamat menikmati. ${tail}`, { billId: b.id, link: "/tamu/pesanan" });
+      }
       break;
     }
     case "item/void": {
@@ -781,6 +790,21 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
             it.waitFlag = true;
             notify("item-ready", "warn", ["waiter"], `${it.name} menunggu diantar`, `Sudah ${Math.round((a.at - it.at.ready) / 60000)} menit di konter saji untuk ${billPlace(s, b)}. Makanan bisa dingin.`, { link: "/app/meja" });
           }
+        }
+      }
+      // pengingat booking: 1 jam sebelum tamu datang, dan saat tamu terlambat 15 menit
+      for (const bk of s.bookings || []) {
+        if (bk.status !== "booked") continue;
+        const r = bk.reminded || [];
+        if (!r.includes("soon") && a.at >= bk.at - 60 * 60000 && a.at < bk.at) {
+          bk.reminded = [...r, "soon"];
+          const t = s.tables.find((x) => x.id === bk.tableId);
+          const busy = t && openBillOfTable(s, t.id);
+          notify("booking", busy ? "warn" : "info", ["owner", "deputy", "cashier", "waiter"], `Booking ${bk.no} datang ${hhmm(bk.at)}`, `${bk.name} (${bk.party} orang) di ${tableLabel(s, bk.tableId)}.${busy ? " Meja ini masih dipakai tamu lain, siapkan meja pengganti atau minta tamu sekarang segera selesai." : " Siapkan mejanya."}`, { link: "/app/meja" });
+          notify("booking", "info", ["guest"], `Pengingat booking ${bk.no}`, `Mejamu siap pukul ${hhmm(bk.at)} di ${tableLabel(s, bk.tableId)}. Ketuk “Saya sudah sampai” saat tiba.`, { customerId: bk.customerId, link: "/tamu/booking" });
+        } else if (!r.includes("late") && a.at >= bk.at + 15 * 60000) {
+          bk.reminded = [...r, "late"];
+          notify("booking", "warn", ["owner", "deputy", "cashier", "waiter"], `Tamu booking ${bk.no} belum datang`, `${bk.name} terlambat 15 menit. Hubungi ${bk.phone}. Meja ditahan sampai ${hhmm(bk.at + BOOK_GRACE_MIN * 60000)}.`, { link: "/app/meja" });
         }
       }
       break;

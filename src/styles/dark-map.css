@@ -3,6 +3,7 @@ html.dark .bg-\[\#dff0e4\]:not(.site-root *) { background-color: color-mix(in ok
 html.dark .bg-\[\#e1f1e7\]:not(.site-root *) { background-color: color-mix(in oklab, #e1f1e7 13%, #1f171b); }
 html.dark .bg-\[\#e2f3eb\]:not(.site-root *) { background-color: color-mix(in oklab, #e2f3eb 13%, #1f171b); }
 html.dark .bg-\[\#e6d3bb\]:not(.site-root *) { background-color: color-mix(in oklab, #e6d3bb 13%, #1f171b); }
+html.dark .bg-\[\#ece1f6\]:not(.site-root *) { background-color: color-mix(in oklab, #ece1f6 13%, #1f171b); }
 html.dark .bg-\[\#eef2fb\]:not(.site-root *) { background-color: color-mix(in oklab, #eef2fb 13%, #1f171b); }
 html.dark .bg-\[\#eef3fc\]:not(.site-root *) { background-color: color-mix(in oklab, #eef3fc 13%, #1f171b); }
 html.dark .hover\:bg-\[\#f1e2d2\]:hover:not(.site-root *) { background-color: color-mix(in oklab, #f1e2d2 13%, #1f171b); }

@@ -49,6 +49,10 @@ export interface WorldProps {
   autoRotate?: boolean;
   /** tamu boleh mengetuk meja terisi juga (widget website: hanya melihat info) */
   pickAny?: boolean;
+  /** kamera mendekat ke meja ini (widget website: kartu booking tampil di samping meja) */
+  tableFocus?: string | null;
+  /** meja yang boleh dipilih tamu (bawaan: yang kosong sekarang) */
+  openTable?: (t: import("../domain/types").Table) => boolean;
   labels?: boolean;
   liftOpen?: boolean;
   /** jeda kendali mode jalan (panel fitur terbuka) */
@@ -127,7 +131,7 @@ function Stage(p: WorldProps) {
           <hemisphereLight args={["#ffe9d2", "#3a1822", tall ? 0.55 : 0.75]} />
           <ambientLight color="#ffd9b0" intensity={tall ? 0.18 : 0.25} />
           <directionalLight position={[8, 18, 14]} color="#fff0dc" intensity={tall ? 0.5 : 1.15} castShadow={hi} shadow-mapSize={[1536, 1536]} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={plan.H + 2} shadow-camera-bottom={-10} shadow-bias={-0.0004} />
-          <Resto ws={p.ws} plan={plan} viewer={p.viewer} onTable={p.onTable} quality={p.quality} pickTable={p.pickTable} liftOpen={p.liftOpen} night={night} xmas={xmas} tall={tall} />
+          <Resto ws={p.ws} plan={plan} viewer={p.viewer} onTable={p.onTable} quality={p.quality} pickTable={p.pickTable} openTable={p.openTable} pickAny={p.pickAny} liftOpen={p.liftOpen} night={night} xmas={xmas} tall={tall} />
           {!tall && <Plinth plan={plan} night={night} />}
           {tall && <ParisBackdrop night={night} xmas={xmas} depth={plan.H + BACK_H} />}
           {tall && xmas && <Snow count={hi ? 900 : 400} area={[60, 16, 18]} center={[0, 0, plan.H + 9]} />}
@@ -237,7 +241,7 @@ function Rig(p: WorldProps & { plan: FloorPlan }) {
   const scene = p.scene ?? "inside";
   const walk = p.walk ?? "off";
   const mk = useMemo(() => marketLayout(p.ws.ingredients), [p.ws.ingredients]);
-  const focusKey = p.focus ? p.focus.id : "";
+  const focusKey = p.focus ? p.focus.id : p.tableFocus ? "t:" + p.tableFocus : "";
   const mfKey = p.marketFocus ? JSON.stringify(p.marketFocus) : "";
 
   const goal = () => {
@@ -251,6 +255,8 @@ function Rig(p: WorldProps & { plan: FloorPlan }) {
       return pose(mk.entrance);
     }
     if (p.focus) return pose(p.focus.cam);
+    const ft = p.tableFocus ? p.plan.tables.find((t) => t.table.id === p.tableFocus) : null;
+    if (ft) return pose([ft.x + 0.4, 4.9, ft.z + 6.2, ft.x, 0.6, ft.z]);
     return fitPose(focusBox(p.plan, p.viewer), size.width / Math.max(1, size.height), cam.fov);
   };
 
@@ -282,6 +288,8 @@ function Rig(p: WorldProps & { plan: FloorPlan }) {
   const wantFov = walk === "tps" ? 58 : walk === "fps" ? 66 : p.focus ? 50 : scene === "market" ? 52 : 40;
   useEffect(() => {
     if (p.focus && size.width >= 768) cam.setViewOffset(size.width, size.height, -size.width * 0.13, size.height * 0.03, size.width, size.height);
+    // fokus meja: meja digeser ke kiri (layar lebar) atau ke atas (HP) agar kartu booking punya tempat di sampingnya
+    else if (p.tableFocus) cam.setViewOffset(size.width, size.height, size.width >= 640 ? size.width * 0.2 : 0, size.width >= 640 ? 0 : size.height * 0.24, size.width, size.height);
     else cam.clearViewOffset();
     cam.updateProjectionMatrix();
     return () => { cam.clearViewOffset(); cam.updateProjectionMatrix(); };
@@ -311,7 +319,7 @@ function Rig(p: WorldProps & { plan: FloorPlan }) {
   });
 
   if (walk !== "off" || scene === "trip") return null;
-  const focus = !!p.focus || (scene === "market");
+  const focus = !!p.focus || !!p.tableFocus || (scene === "market");
   return <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.1} autoRotate={p.autoRotate && !busy} autoRotateSpeed={0.35} enabled={!busy} enablePan={!focus}
     minDistance={focus ? 1.2 : 6} maxDistance={focus ? (scene === "market" ? 14 : 9) : 70} maxPolarAngle={focus ? Math.PI * 0.52 : Math.PI * 0.45} minPolarAngle={focus ? 0.35 : 0.15} />;
 }
@@ -449,6 +457,13 @@ function useAnchors(p: WorldProps): Anchor[] {
     });
   }
   if (scene !== "inside" || p.focus) return [];
+  if (p.tableFocus) {
+    // hanya penanda meja yang dipilih, label lain disembunyikan agar tidak bertabrakan dengan kartu booking
+    const pt = plan.tables.find((t) => t.table.id === p.tableFocus);
+    return pt ? [{ id: "tf" + pt.table.id, x: pt.x, y: 1.5, z: pt.z, z2: 5, node: (
+      <span className="pointer-events-none flex items-center gap-1.5 rounded-full border border-[#c09248] bg-brass px-2.5 py-1 text-[12px] font-bold whitespace-nowrap text-[#2a180c] shadow-[0_8px_20px_-8px_rgba(0,0,0,.6)]">
+        <span className="size-2 rounded-full bg-[#2a180c]" />{pt.table.code}</span>) }] : [];
+  }
   const out: Anchor[] = [];
   // ruang berpintu tertutup untuk peran ini: papan nama kecil saja (tidak bisa diklik)
   const locked = lockedFor(plan, p.viewer);
@@ -456,12 +471,13 @@ function useAnchors(p: WorldProps): Anchor[] {
   plan.tables.forEach((pt) => {
     const st = tableState(p.ws, pt.table);
     const chosen = p.pickTable === pt.table.id;
-    const canPick = !!p.onTable && (!guest || p.pickAny || st === "free" || chosen);
-    const dot = chosen ? "#d4a857" : guest ? (st === "free" ? "#2f8a5a" : "#9a9387") : TABLE_DOT[st];
+    const open = p.openTable ? p.openTable(pt.table) : st === "free";
+    const canPick = !!p.onTable && (!guest || p.pickAny || open || chosen);
+    const dot = chosen ? "#d4a857" : guest ? (open ? "#2f8a5a" : st === "reserved" ? "#8b5cc8" : "#9a9387") : TABLE_DOT[st];
     const bill = !guest ? openBillOfTable(p.ws, pt.table.id) : null;
     out.push({ id: "t" + pt.table.id, x: pt.x, y: 1.45, z: pt.z, z2: 2, node: (
       <button type="button" onClick={() => canPick && p.onTable?.(pt)} disabled={!canPick}
-        aria-label={`Meja ${pt.table.code}, ${pt.seats} kursi, ${guest ? (st === "free" ? "kosong" : "terisi") : TABLE_STATE_LABEL[st]}`}
+        aria-label={`Meja ${pt.table.code}, ${pt.seats} kursi, ${guest ? (open ? "bisa dipilih" : st === "reserved" ? "dipesan" : "terisi") : TABLE_STATE_LABEL[st]}`}
         className={"flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-sm transition-transform hover:scale-110 disabled:cursor-default disabled:hover:scale-100 " + (chosen ? "border-[#c09248] bg-brass text-[#2a180c]" : "border-white/15 bg-[#22111a]/85 text-[#fbf1e2]")}>
         <span className="size-2 rounded-full" style={{ background: chosen ? "#2a180c" : dot }} />{pt.table.code}{bill?.guestName ? <span className="font-normal text-[#fbf1e2]/65">· {bill.guestName.split(" ")[0]}</span> : null}
       </button>) });

@@ -24,12 +24,12 @@ export function availText(a: Availability | undefined) {
 }
 
 /** Pemilih menu + keranjang. Dipakai pelayan, kasir, dan tamu. */
-export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest, page }: { page?: boolean; ws: WorkspaceState; onSubmit: (lines: CartLine[], note: string) => boolean | void; submitLabel: string; guest?: boolean; busy?: boolean; addRequest?: { menuId: string; key: number } | null }) {
+export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest, page, initialCart, initialNote }: { initialCart?: CartLine[]; initialNote?: string; page?: boolean; ws: WorkspaceState; onSubmit: (lines: CartLine[], note: string) => boolean | void; submitLabel: string; guest?: boolean; busy?: boolean; addRequest?: { menuId: string; key: number } | null }) {
   const avail = useMemo(() => availabilityAll(ws), [ws]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<MenuCategory | "all">("all");
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const [note, setNote] = useState("");
+  const [cart, setCart] = useState<CartLine[]>(initialCart || []);
+  const [note, setNote] = useState(initialNote || "");
   const [open, setOpen] = useState(false);
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const menu = ws.menu.filter((m) => m.active);
@@ -200,6 +200,11 @@ export function BillLines({ ws, bill, guest, discount = 0 }: { ws: WorkspaceStat
         {!!t.service && <div className="flex justify-between"><dt className="text-ink-2">Layanan {ws.settings.servicePct}%</dt><dd className="num">{money(t.service)}</dd></div>}
         {!!t.tax && <div className="flex justify-between"><dt className="text-ink-2">Pajak restoran {ws.settings.taxPct}%</dt><dd className="num">{money(t.tax)}</dd></div>}
         <div className="mt-1 flex items-baseline justify-between border-t border-line pt-2"><dt className="font-semibold">Total</dt><dd className="font-display text-[1.4rem] font-semibold num">{money(t.total)}</dd></div>
+        {t.paid > 0 && bill.status !== "paid" && <>
+          <div className="flex justify-between text-ok"><dt>Sudah dibayar dari HP ({[...new Set((bill.prepayments || []).map((p) => p.method === "qris" ? "QRIS" : "Debit"))].join(", ")})</dt><dd className="num">−{money(Math.min(t.paid, t.total))}</dd></div>
+          {t.refund > 0 ? <div className="flex justify-between font-semibold text-sky"><dt>Dikembalikan ke tamu</dt><dd className="num">{money(t.refund)}</dd></div>
+            : <div className="flex justify-between font-semibold"><dt>{t.due > 0 ? "Sisa dibayar di kasir" : "Sisa"}</dt><dd className="num">{money(t.due)}</dd></div>}
+        </>}
       </dl>
     </div>
   );

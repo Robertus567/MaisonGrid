@@ -54,7 +54,7 @@ export default function PublicSite() {
     try { c = JSON.parse(localStorage.getItem(`mg:sv:${id}`) || "{}"); } catch { /* kosong */ }
     const T = THEMES[(c.theme || "maison") as keyof typeof THEMES] || THEMES.maison;
     const dark = c.theme === "arang";
-    return <LuxLoader title={c.name || "Selamat datang"} sub="Menyiapkan meja untuk Anda…" accent={T.vars.accent} bg={dark ? "#0f0f0e" : "#1a0910"} gold={T.vars.brass === T.vars.accent ? "#ecc172" : "#e2bf78"}
+    return <LuxLoader title={c.name || "Selamat datang"} steps={["Menyiapkan meja Anda", "Menata menu hari ini", "Menyalakan lampu ruang makan"]} accent={T.vars.accent} tone={dark ? "dark" : "light"} bg={T.vars.bg} gold={dark ? "#ecc172" : T.vars.brass}
       mark={c.name ? (c.logo ? <img src={c.logo} alt="" className="size-full object-cover" /> : <span className="grid size-full place-items-center font-display text-[2.4rem] text-[#fbf1e2]" style={{ background: T.vars.grad }}>{c.name.charAt(0).toUpperCase()}</span>) : undefined} />;
   }
   if (st.kind === "error" || !pg) {

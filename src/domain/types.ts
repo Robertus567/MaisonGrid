@@ -182,6 +182,8 @@ export interface Booking {
   billId?: string;
   cancelReason?: string;
   refunded?: number;
+  /** pengingat yang sudah dikirim: "soon" = 1 jam sebelum, "late" = tamu terlambat */
+  reminded?: ("soon" | "late")[];
 }
 
 /** Profil pelanggan yang boleh dilihat perangkat (tanpa kata sandi). */

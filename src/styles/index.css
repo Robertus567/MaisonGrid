@@ -200,6 +200,12 @@ h1, h2, h3, .font-display { font-family: var(--font-display); font-optical-sizin
   --grad-soft: linear-gradient(135deg, #fbeef0 0%, #fbf3e3 55%, #f3ece4 100%);
   --grad-text: linear-gradient(100deg, #6b1832 0%, #a6354f 45%, #b8873a 100%);
 }
+html.dark {
+  --grad-soft: linear-gradient(135deg, #3a1a27 0%, #33231d 55%, #2a2024 100%);
+  --grad-text: linear-gradient(100deg, #f0a9bb 0%, #e98aa1 45%, #e3c07c 100%);
+}
+/* website restoran selalu terang */
+html.dark .site-root { --grad-soft: linear-gradient(135deg, #fbeef0 0%, #fbf3e3 55%, #f3ece4 100%); --grad-text: linear-gradient(100deg, #6b1832 0%, #a6354f 45%, #b8873a 100%); }
 @layer utilities {
   .bg-forest, .bg-luxe { background-image: var(--grad-luxe); }
   .bg-forest-ink, .bg-night { background-image: var(--grad-night); }
@@ -241,12 +247,22 @@ textarea:focus-visible, select:focus-visible { outline: none; }
 
 /* ===== Layar muat mewah ===== */
 .lux-ring { background: conic-gradient(from 0deg, transparent 0 55%, color-mix(in srgb, var(--lux-gold) 70%, transparent) 80%, var(--lux-gold) 92%, transparent 100%); -webkit-mask: radial-gradient(circle, transparent 63px, #000 64px); mask: radial-gradient(circle, transparent 63px, #000 64px); animation: lux-spin 1.6s linear infinite; }
-.lux-sweep { background: linear-gradient(90deg, transparent, var(--lux-gold), transparent); animation: lux-sweep 1.5s ease-in-out infinite; }
+.lux-sweep { background: linear-gradient(90deg, transparent, rgba(255,255,255,.85), transparent); animation: lux-glint 1.3s ease-in-out infinite; }
+.lux-ring-rev { animation: lux-spin 9s linear infinite reverse; }
+.lux-orbit { animation: lux-spin 3.2s cubic-bezier(.45,.05,.55,.95) infinite; }
+.lux-shine { background: linear-gradient(115deg, transparent 30%, rgba(255,240,210,.45) 48%, transparent 62%); background-size: 260% 100%; animation: lux-shine 2.6s ease-in-out infinite; }
+.lux-blob { filter: blur(30px); animation: lux-drift 9s ease-in-out infinite alternate; }
+.lux-blob-2 { animation-duration: 11s; animation-direction: alternate-reverse; }
+.lux-step { animation: lux-step .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes lux-glint { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+@keyframes lux-shine { 0% { background-position: 130% 0; } 60%, 100% { background-position: -40% 0; } }
+@keyframes lux-drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(6vmax, 4vmax, 0) scale(1.12); } }
+@keyframes lux-step { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
 .lux-rise { animation: lux-rise .7s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes lux-spin { to { transform: rotate(360deg); } }
 @keyframes lux-sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(330%); } }
 @keyframes lux-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .lux-ring, .lux-sweep { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lux-ring, .lux-sweep, .lux-ring-rev, .lux-orbit, .lux-shine, .lux-blob { animation: none; } }
 
 /* Website restoran: ketebalan judul mengikuti pilihan pemilik */
 .site-root h1, .site-root h2, .site-root h3 { font-weight: var(--s-hw, 500); }

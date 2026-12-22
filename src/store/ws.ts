@@ -405,6 +405,7 @@ export async function customerAuth(wsId: string, op: "c-login" | "c-register", d
     ls.set(K.ctoken(wsId), res.body.token);
     ls.set(K.cust(wsId), JSON.stringify(res.body.customer));
     if (useWs.getState().ws?.id === wsId) useWs.setState({ customer: res.body.customer });
+    window.dispatchEvent(new Event("mg:customer"));
     return { ok: true as const, customer: res.body.customer as CustomerProfile };
   } catch {
     return { ok: false as const, error: "Server belum terjangkau. Periksa koneksi internet." };
@@ -415,6 +416,7 @@ export function customerLogout(wsId: string) {
   if (token) api("/api/auth", { method: "POST", json: { op: "c-logout", id: wsId, token } }).catch(() => {});
   ls.del(K.ctoken(wsId)); ls.del(K.cust(wsId)); ls.del(K.guest(wsId));
   if (useWs.getState().ws?.id === wsId) useWs.setState({ customer: null, guestBill: null });
+  window.dispatchEvent(new Event("mg:customer"));
 }
 /** Direktori rumah makan terdaftar (+ yang pernah dibuka perangkat ini). */
 export interface DirEntry { id: string; name: string; city: string; tagline: string; slug: string; logoText: string; logo: string; theme: string; published: boolean; demo: boolean; tables: number; floors: number }

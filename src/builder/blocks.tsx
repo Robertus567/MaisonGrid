@@ -5,6 +5,7 @@ import type { Block, ContactItem, ContactPlatform, Cta, LinkTarget, SiteFont, Si
 import type { PublicView, PublicMenu } from "../domain/public";
 import { FoodArt } from "../ui/FoodArt";
 import { cx, money } from "../lib/format";
+import { SiteAccount } from "../guest/SiteAccount";
 
 /* ===== Tema: sedikit pilihan yang sudah serasi, supaya pemilik tidak perlu jadi desainer ===== */
 export const THEMES: Record<SiteTheme, { name: string; desc: string; vars: Record<string, string>; serif: boolean }> = {
@@ -29,7 +30,11 @@ export const fontStyle = (site: { font?: SiteFont; headScale?: "s" | "m" | "l"; 
   const f = FONTS[site.font || "klasik"] || FONTS.klasik;
   return { ["--font-display" as any]: f.display, ["--font-sans" as any]: f.body, ["--s-hs" as any]: HEAD_SCALE[site.headScale || "m"], ["--s-hw" as any]: HEAD_WEIGHT[site.headWeight || "regular"] };
 };
-export const themeStyle = (t: SiteTheme): CSSProperties => Object.fromEntries(Object.entries((THEMES[t] || THEMES.maison).vars).map(([k, v]) => [`--s-${k}`, v])) as CSSProperties;
+export const themeStyle = (t: SiteTheme): CSSProperties => ({
+  ...Object.fromEntries(Object.entries((THEMES[t] || THEMES.maison).vars).map(([k, v]) => [`--s-${k}`, v])),
+  // emas untuk teks kecil: dicampur sedikit dengan warna tinta supaya tetap terbaca (kontras ≥ 4.5:1) di semua tema
+  ["--s-brassInk" as any]: "color-mix(in oklab, var(--s-brass) 68%, var(--s-ink))",
+}) as CSSProperties;
 
 /* ===== Tautan ===== */
 export interface EditCtx { on: (blockId: string, path: string, value: string) => void; live?: (blockId: string, path: string, value: string) => void; begin?: () => void; focus?: (blockId: string, path: string) => void }
@@ -103,7 +108,7 @@ const Wrap = ({ id, children, tone, className }: { id: string; children: ReactNo
 const Ornament = ({ className }: { className?: string }) => (
   <span aria-hidden className={cx("flex items-center gap-2 text-[var(--s-brass)]", className)}><span className="h-px w-8 bg-current opacity-60" /><span className="size-1.5 rotate-45 bg-current" /><span className="h-px w-8 bg-current opacity-60" /></span>
 );
-const eyebrowCls = "text-[0.75rem] font-semibold tracking-[0.2em] text-[var(--s-brass)] uppercase";
+const eyebrowCls = "text-[0.75rem] font-semibold tracking-[0.2em] text-[var(--s-brassInk)] uppercase";
 const h2Cls = (serif: boolean) => cx("text-[length:calc(1.9rem*var(--s-hs,1))] leading-[1.12] tracking-[-0.01em] @3xl:text-[length:calc(2.65rem*var(--s-hs,1))]", serif ? "font-display" : "font-sans font-semibold");
 function Head({ b, c, serif, center, eyebrowKey = "eyebrow", titleKey = "title", textKey, ph }: { b: Block; c: LinkCtx; serif: boolean; center?: boolean; eyebrowKey?: string; titleKey?: string; textKey?: string; ph?: string }) {
   const p = b.props;
@@ -209,7 +214,7 @@ export function BlockView({ b, c, theme, page }: { b: Block; c: LinkCtx; theme: 
               {list.map((m, i) => (
                 <article key={m.id} className="group relative overflow-hidden rounded-[22px] border border-[var(--s-line)] bg-[var(--s-bg)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_30px_60px_-30px_rgba(0,0,0,.4)]">
                   <div className="relative grid aspect-[4/3] place-items-center overflow-hidden bg-[var(--s-soft)]">
-                    <span aria-hidden className={cx("absolute top-4 left-5 text-[3.5rem] leading-none text-[var(--s-brass)]/30", disp)}>{String(i + 1).padStart(2, "0")}</span>
+                    <span aria-hidden className={cx("absolute top-4 left-5 text-[3.5rem] leading-none text-[var(--s-brass)]/60", disp)}>{String(i + 1).padStart(2, "0")}</span>
                     <FoodArt art={m.art} photo={m.photo} size={200} className={cx("transition-transform duration-700 group-hover:scale-110 group-hover:rotate-2", m.portions <= 0 && "grayscale")} />
                     {m.portions <= 0 && <span className="absolute top-4 right-4 rounded-full bg-[var(--s-ink)] px-3 py-1 text-[0.75rem] font-semibold text-[var(--s-bg)]">Habis hari ini</span>}
                     {m.spicy > 0 && <span className="absolute right-4 bottom-4 inline-flex items-center gap-0.5 rounded-full bg-[var(--s-surface)] px-2 py-1 text-[#c0392b]" aria-label={`Pedas ${m.spicy}`}>{Array.from({ length: m.spicy }).map((_, k) => <Flame key={k} size={12} />)}</span>}
@@ -251,7 +256,12 @@ export function BlockView({ b, c, theme, page }: { b: Block; c: LinkCtx; theme: 
           <div className="grid gap-12 @3xl:grid-cols-[1fr_1.2fr] @3xl:gap-20">
             <div>
               <Head b={b} c={c} serif={serif} />
-              <div aria-hidden className={cx("mt-10 hidden text-[9rem] leading-none text-[var(--s-brass)]/20 @3xl:block", disp)}>&ldquo;</div>
+              <div aria-hidden className="mt-8 hidden items-center gap-4 @3xl:flex">
+                <span className="grid size-[88px] place-items-center rounded-full border border-[var(--s-brass)] bg-[var(--s-soft)] text-[var(--s-accent)] shadow-[0_18px_40px_-24px_rgba(0,0,0,.45)]">
+                  <svg viewBox="0 0 32 32" className="size-9" fill="currentColor"><path d="M13.5 8C8.6 9.7 5.5 13.6 5.5 18.6c0 3.3 2 5.4 4.7 5.4 2.4 0 4.2-1.8 4.2-4.1 0-2.2-1.6-3.9-3.8-3.9-.4 0-.8 0-1 .1.4-2.7 2.5-5 5.2-6.3L13.5 8Zm13 0c-4.9 1.7-8 5.6-8 10.6 0 3.3 2 5.4 4.7 5.4 2.4 0 4.2-1.8 4.2-4.1 0-2.2-1.6-3.9-3.8-3.9-.4 0-.8 0-1 .1.4-2.7 2.5-5 5.2-6.3L26.5 8Z" /></svg>
+                </span>
+                <span className="h-px flex-1 bg-gradient-to-r from-[var(--s-brass)] to-transparent" />
+              </div>
             </div>
             <div>
               <Ed c={c} b={b} k="text" as="p" multiline className="block text-[1.125rem] leading-[1.8] text-[var(--s-muted)] first-letter:float-left first-letter:mr-2 first-letter:text-[3.4rem] first-letter:leading-[0.9] first-letter:text-[var(--s-accent)]" ph="Cerita usaha" />
@@ -281,7 +291,7 @@ export function BlockView({ b, c, theme, page }: { b: Block; c: LinkCtx; theme: 
             <ul className="grid gap-2 @xl:grid-cols-2">
               {rows.map((h, i) => (
                 <li key={h.day + i} className={cx("flex items-center justify-between gap-3 rounded-2xl border px-5 py-4", i === idx && p.mode !== "manual" ? "border-[var(--s-brass)] bg-[var(--s-surface)] shadow-[0_16px_40px_-24px_rgba(0,0,0,.4)]" : "border-[var(--s-line)] bg-[var(--s-surface)]/70")}>
-                  <span className="font-semibold">{h.day}{i === idx && p.mode !== "manual" && <span className="ml-2 text-[0.6875rem] font-semibold tracking-[0.12em] text-[var(--s-brass)] uppercase">hari ini</span>}</span>
+                  <span className="font-semibold">{h.day}{i === idx && p.mode !== "manual" && <span className="ml-2 text-[0.6875rem] font-semibold tracking-[0.12em] text-[var(--s-brassInk)] uppercase">hari ini</span>}</span>
                   <span className={cx("num text-[0.9375rem]", h.closed && "text-[var(--s-muted)]")}>{h.closed ? "Tutup" : `${h.open} – ${h.close}`}</span>
                 </li>
               ))}
@@ -316,7 +326,7 @@ export function BlockView({ b, c, theme, page }: { b: Block; c: LinkCtx; theme: 
                 <li key={i}>
                   <Go to={contactTarget(it)} c={c} label={`${PLATFORMS[it.platform]?.label}: ${textOf(it)}`} className="group flex h-full w-full items-center gap-4 rounded-[22px] border border-[var(--s-line)] bg-[var(--s-surface)] p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--s-brass)] hover:shadow-[0_18px_40px_-26px_rgba(0,0,0,.45)]">
                     <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[var(--s-soft)] text-[var(--s-accent)] transition-transform group-hover:scale-105"><PlatformIcon p={it.platform} size={20} /></span>
-                    <span className="min-w-0 flex-1"><span className="block text-[0.68rem] font-semibold tracking-[0.16em] text-[var(--s-brass)] uppercase">{PLATFORMS[it.platform]?.label}</span><span className="block truncate text-[1rem] font-medium">{textOf(it)}</span></span>
+                    <span className="min-w-0 flex-1"><span className="block text-[0.68rem] font-semibold tracking-[0.16em] text-[var(--s-brassInk)] uppercase">{PLATFORMS[it.platform]?.label}</span><span className="block truncate text-[1rem] font-medium">{textOf(it)}</span></span>
                     <ArrowRight size={16} className="shrink-0 text-[var(--s-muted)] transition-transform group-hover:translate-x-1" />
                   </Go>
                 </li>
@@ -491,6 +501,7 @@ export function SitePageView({ view, page, c, mobileNav, setMobileNav, wrap, wra
           <span className="flex min-w-0 items-center gap-3"><SiteLogo view={view} /><span className={cx("truncate text-[1.2rem]", serif ? "font-display font-semibold" : "font-semibold")}>{view.settings.name}</span></span>
           <nav aria-label="Menu website" className="hidden items-center gap-8 @3xl:flex">{nav.map(link)}</nav>
           <span className="flex items-center justify-end gap-2"><span className="hidden @lg:block"><CtaButton cta={view.site.navCta} c={c} className="h-10 px-5 text-[0.875rem]" /></span>
+            <SiteAccount wsId={view.id} restoName={view.settings.name} preview={!!c.edit} />
             <button type="button" className="grid size-10 place-items-center rounded-full border border-[var(--s-line)] @3xl:hidden" aria-label="Buka menu halaman" aria-expanded={mobileNav} onClick={() => setMobileNav(!mobileNav)}><span className="grid gap-1.5"><span className="h-0.5 w-4 bg-current" /><span className="h-0.5 w-4 bg-current" /></span></button></span>
         </div>
         {mobileNav && <nav className="grid gap-4 border-t border-[var(--s-line)] px-5 py-5 @3xl:hidden">{nav.map(link)}<CtaButton cta={view.site.navCta} c={c} className="w-full" /></nav>}

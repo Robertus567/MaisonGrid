@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
-import { HandPlatter, CheckCircle2, Users, Sparkles, Receipt, Clock } from "lucide-react";
+import { HandPlatter, CheckCircle2, Users, Sparkles, Receipt, Clock, CalendarCheck2, Phone, DoorOpen, UserX } from "lucide-react";
 import { useWs, act } from "../../store/ws";
-import { billPlace, billStage, BILL_STAGE_LABEL, openBillOfTable, readyToServe, tableState, TABLE_STATE_LABEL, type TableState } from "../../domain/logic";
-import { Button, Empty, PageHead, Segmented } from "../../ui/kit";
-import { cx, minutesSince } from "../../lib/format";
+import { billPlace, billStage, BILL_STAGE_LABEL, openBillOfTable, readyToServe, tableState, TABLE_STATE_LABEL, tableLabel, heldBooking, BOOK_BEFORE_MIN, BOOK_GRACE_MIN, type TableState } from "../../domain/logic";
+import { hhmm, dayDate, PAY_LABEL } from "../../domain/reducer";
+import type { Booking } from "../../domain/types";
+import { Badge, Button, Empty, PageHead, ReasonDialog, Segmented } from "../../ui/kit";
+import { cx, minutesSince, money, uid } from "../../lib/format";
 import { useNow } from "../useNow";
 import { TableSheet } from "../parts/TableSheet";
 import { countItems } from "../parts/order";
@@ -57,6 +59,8 @@ export default function Tables() {
         {!!pending.length && <p className="mt-2 text-[0.875rem] text-warn">{pending.length} pesanan tamu menunggu dicek di halaman <a href="/app/pesanan" className="font-semibold underline">Pesanan</a>.</p>}
       </section>
 
+      <Bookings />
+
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         {ws.floors.length > 1 ? (
           <Segmented label="Pilih lantai" value={floor} onChange={setFloor} options={floorStats.map(({ f, used, total }) => ({ value: f.id, label: <>{f.name}<span className="text-ink-3 font-medium num"> {used}/{total}</span></> }))} />
@@ -87,7 +91,8 @@ export default function Tables() {
                         {hasReady ? <HandPlatter size={12} /> : stage === "requested" ? <Receipt size={12} /> : null}{hasReady ? "Antar sekarang" : BILL_STAGE_LABEL[stage!]}
                       </span>
                       <span className="mt-0.5 block text-[0.75rem] text-ink-3 num">{countItems(ws, bill.id)} item · {minutesSince(bill.openedAt, now)}′</span>
-                    </>) : st === "dirty" ? (
+                    </>) : st === "reserved" ? <ReservedNote tableId={t.id} now={now} />
+                    : st === "dirty" ? (
                       <span className="flex items-center gap-1 text-[0.8125rem] font-semibold text-ink-2"><Sparkles size={13} />Perlu dibersihkan</span>
                     ) : <span className="text-[0.8125rem] text-ink-3">Kosong</span>}
                   </span>
@@ -99,5 +104,59 @@ export default function Tables() {
       ) : <Empty title="Belum ada meja di lantai ini" desc="Pemilik bisa menambah meja di Pengaturan → Lantai & meja." />}
       <TableSheet ws={ws} table={table} onClose={() => setOpenId(null)} />
     </div>
+  );
+}
+
+function ReservedNote({ tableId, now }: { tableId: string; now: number }) {
+  const ws = useWs((s) => s.ws)!;
+  const hb = heldBooking(ws, tableId, now);
+  return (
+    <span className="block text-[0.8125rem]">
+      <span className="flex items-center gap-1 font-semibold text-[#5b3590]"><CalendarCheck2 size={13} />Dipesan {hb ? hhmm(hb.at) : ""}</span>
+      {hb && <span className="block truncate text-ink-3">{hb.name} · {hb.party} orang</span>}
+    </span>
+  );
+}
+
+/** Booking dari website / HP pelanggan: dudukkan saat datang, tandai tidak datang, atau batalkan. */
+function Bookings() {
+  const ws = useWs((s) => s.ws)!;
+  const now = useNow(30000);
+  const [cancel, setCancel] = useState<Booking | null>(null);
+  const list = (ws.bookings || []).filter((b) => b.status === "booked").sort((a, b) => a.at - b.at);
+  if (!list.length) return null;
+  const today = list.filter((b) => dayDate(b.at) === dayDate(now));
+  return (
+    <section aria-labelledby="bk" className="mb-6">
+      <h2 id="bk" className="mb-2 flex items-center gap-2 font-sans text-[0.8125rem] font-bold tracking-[0.12em] uppercase text-ink-2"><CalendarCheck2 size={15} className="text-[#8b5cc8]" />Booking <span className="rounded-full bg-paper-3 px-2 text-[11px] text-ink num">{list.length}</span>{!!today.length && <span className="font-medium tracking-normal normal-case text-ink-3">· {today.length} hari ini</span>}</h2>
+      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {list.slice(0, 9).map((b) => {
+          const canSeat = now >= b.at - BOOK_BEFORE_MIN * 60000;
+          const late = now > b.at + BOOK_GRACE_MIN * 60000;
+          const items = b.lines.reduce((a, l) => a + l.qty, 0);
+          return (
+            <li key={b.id} className={cx("rounded-lg border bg-card p-3", late ? "border-warn" : "border-line")}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold leading-snug">{dayDate(b.at) === dayDate(now) ? "Hari ini" : dayDate(b.at)}, {hhmm(b.at)} · {tableLabel(ws, b.tableId)}</p>
+                  <p className="truncate text-[0.8125rem] text-ink-2">{b.name} · {b.party} orang · <span className="font-mono text-ink-3">{b.no}</span></p>
+                  <p className="mt-0.5 flex items-center gap-1 text-[0.75rem] text-ink-3"><Phone size={11} />{b.phone}{b.note ? ` · “${b.note}”` : ""}</p>
+                </div>
+                {items ? <Badge tone={b.paid ? "good" : "brass"} className="shrink-0">{items} item · {b.paid ? `lunas ${PAY_LABEL[b.paid.method]}` : "bayar di kasir"}</Badge> : null}
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                <Button size="sm" icon={<DoorOpen size={14} />} disabled={!canSeat} onClick={() => act({ type: "booking/arrive", bookingId: b.id, billId: uid("b"), orderId: uid("o") } as any)}>{canSeat ? "Tamu datang" : `Check-in ${hhmm(b.at - BOOK_BEFORE_MIN * 60000)}`}</Button>
+                {late && <Button size="sm" variant="secondary" icon={<UserX size={14} />} onClick={() => act({ type: "booking/noshow", bookingId: b.id } as any)}>Tidak datang</Button>}
+                <Button size="sm" variant="ghost" onClick={() => setCancel(b)}>Batalkan</Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <ReasonDialog open={!!cancel} onClose={() => setCancel(null)} title={`Batalkan booking ${cancel?.no || ""}`}
+        desc={cancel?.paid ? `Uang ${money(cancel.paid.amount)} dikembalikan ke tamu lewat ${PAY_LABEL[cancel.paid.method]} dan tercatat di keuangan.` : "Tamu akan menerima kabar pembatalan di HP-nya."}
+        confirmLabel="Batalkan booking" presets={["Rumah makan tutup mendadak", "Meja dipakai acara", "Permintaan tamu lewat telepon"]}
+        onConfirm={(reason) => { const r = act({ type: "booking/cancel", bookingId: cancel!.id, reason } as any); if (r.ok) setCancel(null); return r.ok; }} />
+    </section>
   );
 }

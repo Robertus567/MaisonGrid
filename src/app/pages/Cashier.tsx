@@ -33,12 +33,14 @@ function PayPanel({ bill, onPaid }: { bill: Bill; onPaid: (b: Bill) => void }) {
   const blockers = payBlockers(ws, bill);
   const ready = readyToServe(ws).filter((r) => r.bill.id === bill.id);
   const discErr = discount > t.subtotal ? "Diskon tidak boleh melebihi subtotal." : null;
+  // tamu yang sudah membayar sebagian dari HP: kasir hanya menagih sisanya
+  const due = Math.max(0, t.total - t.paid);
   const pay = () => {
     if (discErr) return;
-    if (method === "cash" && received < t.total) { setErr(received ? `Uang kurang ${money(t.total - received)}.` : "Isi uang yang diterima dari tamu."); return; }
-    const r = act({ type: "bill/pay", billId: bill.id, method, discount, received: method === "cash" ? received : t.total } as any);
+    if (method === "cash" && received < due) { setErr(received ? `Uang kurang ${money(due - received)}.` : "Isi uang yang diterima dari tamu."); return; }
+    const r = act({ type: "bill/pay", billId: bill.id, method, discount, received: method === "cash" ? received : due } as any);
     if (r.ok) {
-      toast({ tone: "good", title: `Lunas ${money(t.total)}`, body: `${billPlace(ws, bill)} · ${PAY_LABEL[method]}${method === "cash" && received > t.total ? ` · kembalian ${money(received - t.total)}` : ""}` });
+      toast({ tone: "good", title: `Lunas ${money(due)}`, body: `${billPlace(ws, bill)} · ${PAY_LABEL[method]}${method === "cash" && received > due ? ` · kembalian ${money(received - due)}` : ""}` });
       onPaid(bill);
     }
   };
@@ -70,12 +72,12 @@ function PayPanel({ bill, onPaid }: { bill: Bill; onPaid: (b: Bill) => void }) {
           {method === "cash" && (
             <Field label="Uang diterima" error={err} required>
               <Input inputMode="numeric" prefix="Rp" value={recv} onChange={(e) => { setErr(null); setRecv(e.target.value.replace(/\D/g, "") ? Number(e.target.value.replace(/\D/g, "")).toLocaleString("id-ID") : ""); }} placeholder="Ketik nominal, atau pilih tombol di bawah" invalid={!!err} />
-              <div className="flex flex-wrap gap-1.5">{quickCash(t.total).map((v, i) => <button key={v} type="button" onClick={() => { setRecv(v.toLocaleString("id-ID")); setErr(null); }} className="rounded-full border border-line-2 bg-card px-3 py-1.5 text-[0.8125rem] font-semibold hover:border-forest num">{i === 0 ? "Uang pas" : money(v)}</button>)}</div>
+              <div className="flex flex-wrap gap-1.5">{quickCash(due).map((v, i) => <button key={v} type="button" onClick={() => { setRecv(v.toLocaleString("id-ID")); setErr(null); }} className="rounded-full border border-line-2 bg-card px-3 py-1.5 text-[0.8125rem] font-semibold hover:border-forest num">{i === 0 ? "Uang pas" : money(v)}</button>)}</div>
             </Field>
           )}
-          {method === "cash" && received >= t.total && <p className="flex items-baseline justify-between rounded-md bg-ok-soft px-3 py-2.5 text-ok"><span className="font-semibold">Kembalian</span><span className="font-display text-[1.35rem] font-semibold num">{money(received - t.total)}</span></p>}
+          {method === "cash" && due > 0 && received >= due && <p className="flex items-baseline justify-between rounded-md bg-ok-soft px-3 py-2.5 text-ok"><span className="font-semibold">Kembalian</span><span className="font-display text-[1.35rem] font-semibold num">{money(received - due)}</span></p>}
           {method === "qris" && <p className="rounded-md bg-paper px-3 py-2.5 text-[0.875rem] text-ink-2">Arahkan tamu memindai QRIS di meja kasir, lalu cek notifikasi dana masuk sebelum menekan tombol di bawah.</p>}
-          <Button size="lg" icon={<CheckCircle2 size={18} />} onClick={pay} disabled={!!discErr}>Terima {money(t.total)}</Button>
+          <Button size="lg" icon={<CheckCircle2 size={18} />} onClick={pay} disabled={!!discErr}>{due > 0 ? `Terima ${money(due)}` : "Tutup tagihan (sudah lunas dari HP)"}</Button>
         </div>
       )}
     </div>
@@ -151,7 +153,7 @@ export default function Cashier() {
                     <p className="text-[0.8125rem] text-ink-3"><span className="font-mono">{b.no}</span> · {b.guestName || `${b.guests} orang`} · buka {time(b.openedAt)}</p>
                     <Badge tone={st === "requested" ? "warn" : st === "to-serve" ? "forest" : "neutral"} className="mt-1.5" dot>{BILL_STAGE_LABEL[st]}</Badge>
                   </div>
-                  <span className="text-right"><span className="block font-display text-[1.15rem] font-semibold num">{money(t.total)}</span></span>
+                  <span className="text-right"><span className="block font-display text-[1.15rem] font-semibold num">{money(Math.max(0, t.total - t.paid))}</span>{t.paid > 0 && <span className="block text-[0.75rem] text-ok">{t.total - t.paid <= 0 ? "Lunas dari HP" : `Dibayar ${money(t.paid)}`}</span>}</span>
                   <ChevronRight size={16} className="text-ink-3" />
                 </button>
               </li>

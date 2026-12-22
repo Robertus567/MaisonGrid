@@ -174,7 +174,8 @@ export function Shell() {
         return (it.status === "cooking" && !it.lateFlag && it.at.cooking && m && now - it.at.cooking > (m.prepMin + s.settings.lateAfterMin) * 60000) ||
           (it.status === "ready" && !it.waitFlag && it.at.ready && now - it.at.ready > 4 * 60000);
       }));
-      if (due) act({ type: "tick" } as any, { silent: true });
+      const bk = (s.bookings || []).some((b) => b.status === "booked" && ((!(b.reminded || []).includes("soon") && now >= b.at - 3600e3 && now < b.at) || (!(b.reminded || []).includes("late") && now >= b.at + 15 * 60000)));
+      if (due || bk) act({ type: "tick" } as any, { silent: true });
     }, 30000);
     return () => clearInterval(t);
   }, []);
