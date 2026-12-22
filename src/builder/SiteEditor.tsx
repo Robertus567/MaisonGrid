@@ -3,8 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, ArrowDown, ArrowUp, Eye, EyeOff, Trash2, Plus, Laptop, Tablet, Smartphone, Undo2, ExternalLink, ChevronLeft,
   Megaphone, PanelTop, Star, BookOpen, Feather, Clock, MapPin, ListChecks, Images, Quote, MousePointerClick, HelpCircle, Type, Wand2, Check, AlertTriangle, GripVertical, MousePointer2,
-  Box, Navigation as NavIcon, Upload, Info, Lock, CloudCheck, Loader2,
+  Box, Navigation as NavIcon, Upload, Info, Lock, CloudCheck, Loader2, Redo2, Files, Globe, Layers, PenLine, Palette, Copy, X,
 } from "lucide-react";
+import { useMedia } from "../app/useNow";
 import type { Block, BlockType, ContactItem, ContactPlatform, Cta, LinkTarget, MenuItem, Site, SitePage, SiteTheme } from "../domain/types";
 import { publicView } from "../domain/public";
 import type { SiteCopyInput, SiteCopyOutput } from "../domain/ai-shared";
@@ -106,7 +107,10 @@ export default function SiteEditor() {
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<"bagian" | "halaman" | "tema">("bagian");
   const [device, setDevice] = useState<Device>(() => (innerWidth < 900 ? "hp" : "laptop"));
-  const [mobileView, setMobileView] = useState<"edit" | "lihat">("edit");
+  const narrow = useMedia("(max-width: 1023px)");
+  // editor HP: satu kanvas penuh + lembar bawah (Widget, Susunan, Ubah isi, Tema, Halaman), tanpa tab Edit/Lihat terpisah
+  const [sheet, setSheet] = useState<null | "widget" | "susunan" | "isi" | "tema" | "halaman">(null);
+  const [fut, setFut] = useState<Site[]>([]);
   const [palette, setPalette] = useState(false);
   const [mnav, setMnav] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -144,7 +148,8 @@ export default function SiteEditor() {
   }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !(e.target as HTMLElement).closest("input,textarea")) { e.preventDefault(); undo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !(e.target as HTMLElement).closest("input,textarea")) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y" && !(e.target as HTMLElement).closest("input,textarea")) { e.preventDefault(); redo(); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); }
     };
     addEventListener("keydown", k);
@@ -153,10 +158,11 @@ export default function SiteEditor() {
 
   /* --- perubahan --- */
   const commit = (fn: (s: Site) => void) => {
-    setHist((h) => [...h.slice(-39), draft]);
+    setHist((h) => [...h.slice(-39), draft]); setFut([]);
     const next = structuredClone(draft); fn(next); setDraft(next);
   };
-  const undo = () => { if (!hist.length) return; setDraft(hist[hist.length - 1]); setHist((h) => h.slice(0, -1)); };
+  const undo = () => { if (!hist.length) return; setFut((f) => [draft, ...f].slice(0, 40)); setDraft(hist[hist.length - 1]); setHist((h) => h.slice(0, -1)); };
+  const redo = () => { if (!fut.length) return; setHist((h) => [...h.slice(-39), draft]); setDraft(fut[0]); setFut((f) => f.slice(1)); };
   const pg = (s: Site) => s.pages.find((p) => p.id === page.id)!;
   const setProp = (k: string | Record<string, any>, v?: any) => commit((s) => { const b = pg(s).blocks.find((x) => x.id === sel); if (b) Object.assign(b.props, typeof k === "string" ? { [k]: v } : k); });
   /** ubah satu nilai lewat jalur, mis. "items.1.text" (dipakai edit langsung di kanvas) */
@@ -167,7 +173,7 @@ export default function SiteEditor() {
     o[ks[ks.length - 1]] = v;
   });
   /** ketik langsung di kanvas: riwayat Urungkan dicatat sekali saat mulai mengetik, isi diperbarui tiap huruf */
-  const begin = () => setHist((h) => [...h.slice(-39), draft]);
+  const begin = () => { setHist((h) => [...h.slice(-39), draft]); setFut([]); };
   const live = (bid: string, path: string, v: any) => setDraft((d) => {
     const next = structuredClone(d); const b = next.pages.find((x) => x.id === page.id)?.blocks.find((x) => x.id === bid); if (!b) return d;
     const ks = path.split("."); let o: any = b.props;
@@ -186,10 +192,16 @@ export default function SiteEditor() {
   const move = (id: string, d: -1 | 1) => commit((s) => { const bs = pg(s).blocks; const i = bs.findIndex((b) => b.id === id); const j = i + d; if (j < 0 || j >= bs.length) return; [bs[i], bs[j]] = [bs[j], bs[i]]; });
   const toggle = (id: string) => commit((s) => { const b = pg(s).blocks.find((x) => x.id === id)!; b.hidden = !b.hidden; });
   const remove = (id: string) => { commit((s) => { const p = pg(s); p.blocks = p.blocks.filter((b) => b.id !== id); }); if (sel === id) setSel(null); toast({ tone: "info", title: "Bagian dihapus", body: "Tekan Urungkan (Ctrl+Z) bila tidak sengaja." }); };
+  const dup = (id: string) => {
+    const nid = uid("b-");
+    commit((s) => { const bs = pg(s).blocks; const i = bs.findIndex((x) => x.id === id); if (i >= 0) bs.splice(i + 1, 0, { ...structuredClone(bs[i]), id: nid }); });
+    setSel(nid); toast({ tone: "good", title: "Bagian digandakan", body: "Salinannya ada tepat di bawah." });
+    setTimeout(() => frame.current?.querySelector(`[data-bid="${nid}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  };
   const add = (t: BlockType) => {
     const b: Block = { id: uid("b-"), type: t, props: BLOCKS[t].make() };
     commit((s) => { const bs = pg(s).blocks; const i = sel ? bs.findIndex((x) => x.id === sel) : -1; bs.splice(i >= 0 ? i + 1 : bs.length, 0, b); });
-    setSel(b.id); setPalette(false); setTab("bagian");
+    setSel(b.id); setPalette(false); setTab("bagian"); setSheet(null);
     setTimeout(() => frame.current?.querySelector(`[data-bid="${b.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   };
 
@@ -205,12 +217,13 @@ export default function SiteEditor() {
     const r = act({ type: "site/publish", published: on } as any);
     if (r.ok) { setDraft((d) => ({ ...d, published: on })); if (!on) toast({ tone: "info", title: "Website disembunyikan", body: "Tamu yang membuka tautan akan melihat pesan belum terbit." }); }
   };
-  const jump = (p: Problem) => { setPageId(p.pageId); setSel(p.blockId || null); setTab("bagian"); setMobileView("edit"); };
+  const jump = (p: Problem) => { setPageId(p.pageId); setSel(p.blockId || null); setTab("bagian"); if (narrow) setSheet(p.blockId ? "isi" : "susunan"); };
+  const pick = (id: string) => { setSel(id); frame.current?.querySelector(`[data-bid="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const leave = () => (dirty ? setConfirmLeave(true) : nav("/app"));
 
   /* --- pratinjau --- */
   const dev = DEVICES[device];
-  const scale = Math.min(1, (boxW - 32) / dev.w);
+  const scale = Math.min(1, (boxW - (narrow ? 24 : 32)) / dev.w);
   const onPreviewClick = (e: React.MouseEvent) => {
     const a = (e.target as HTMLElement).closest("a");
     if (a) {
@@ -220,11 +233,68 @@ export default function SiteEditor() {
     }
   };
   const site = siteUrl(ws);
+  const WidgetGrid = (
+    <div className="grid gap-2 sm:grid-cols-2">
+          {(Object.keys(BLOCKS) as BlockType[]).map((t) => { const M = BLOCKS[t]; return (
+            <button key={t} type="button" onClick={() => add(t)} className="flex items-start gap-3 rounded-md border border-line p-3 text-left transition-colors hover:border-forest hover:bg-forest-soft/40">
+              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-forest-soft text-forest"><M.icon size={18} /></span>
+              <span><span className="block font-semibold">{M.label}</span><span className="block text-[0.8125rem] leading-snug text-ink-3">{M.desc}</span></span>
+            </button>
+          ); })}
+        </div>
+  );
+  const OrderList = (
+    <ol className="grid gap-1.5">
+      {page.blocks.map((b, i) => {
+        const M = BLOCKS[b.type];
+        return (
+          <li key={b.id} draggable onDragStart={startDrag(b.id)} onDragEnd={endDrag} {...dragProps(b.id)}
+            className={cx("group flex min-w-0 items-center gap-1.5 rounded-xl border bg-card p-1.5 pl-1 transition-all", b.hidden ? "border-dashed border-line-2 opacity-60" : "border-line", drag === b.id && "opacity-40", over === b.id && "border-[#c09248] bg-[#fbf1dd] ring-2 ring-[#d4a857]/50")}>
+            <span className="grid h-8 w-5 shrink-0 cursor-grab place-items-center text-ink-3 active:cursor-grabbing" title="Seret ke bagian lain untuk menukar posisi" aria-hidden><GripVertical size={15} /></span>
+            <button type="button" onClick={() => { pick(b.id); if (narrow) setSheet(null); }} className="flex min-w-0 flex-1 items-center gap-2.5 rounded py-1 text-left">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[linear-gradient(135deg,#f6e7bf,#e9cf96)] text-[#6d3a1c]"><M.icon size={16} /></span>
+              <span className="min-w-0 flex-1 overflow-hidden"><span className="block truncate text-[0.875rem] font-semibold">{M.label}</span>{b.hidden ? <span className="block truncate text-[0.75rem] text-ink-3">Disembunyikan</span> : <span data-no-i18n className="block truncate text-[0.75rem] text-ink-3">{summary(b)}</span>}</span>
+            </button>
+            <span className="flex shrink-0">
+              <Mini label="Naikkan" onClick={() => move(b.id, -1)} disabled={i === 0}><ArrowUp size={15} /></Mini>
+              <Mini label="Turunkan" onClick={() => move(b.id, 1)} disabled={i === page.blocks.length - 1}><ArrowDown size={15} /></Mini>
+              <Mini label={b.hidden ? "Tampilkan" : "Sembunyikan"} onClick={() => toggle(b.id)}>{b.hidden ? <EyeOff size={15} /> : <Eye size={15} />}</Mini>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 
   return (
     <div className="flex h-dvh flex-col bg-paper-2">
       {/* Bar atas */}
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-card px-2 sm:gap-3 sm:px-4">
+      {narrow && (
+        <>
+          <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-card px-2">
+            <TBtn label="Kembali ke aplikasi" onClick={leave}><ArrowLeft size={18} /></TBtn>
+            <TBtn label="Halaman website" onClick={() => setSheet("halaman")} on={sheet === "halaman"}><Files size={18} /></TBtn>
+            <div role="radiogroup" aria-label="Ukuran pratinjau" className="mx-auto flex rounded-[14px] bg-paper-2 p-1">
+              {(Object.keys(DEVICES) as Device[]).map((d) => { const I = DEVICES[d].icon; return (
+                <button key={d} type="button" role="radio" aria-checked={device === d} aria-label={DEVICES[d].label} title={DEVICES[d].label} onClick={() => setDevice(d)}
+                  className={cx("grid h-8 w-9 place-items-center rounded-[10px] transition-colors", device === d ? "bg-forest text-white shadow-[0_6px_14px_-8px_rgba(122,31,58,.9)]" : "text-ink-3 hover:text-ink")}><I size={16} /></button>
+              ); })}
+            </div>
+            <TBtn label="Urungkan" onClick={undo} disabled={!hist.length}><Undo2 size={18} /></TBtn>
+            <TBtn label="Ulangi" onClick={redo} disabled={!fut.length}><Redo2 size={18} /></TBtn>
+            <a href={site} target="_blank" rel="noopener noreferrer" aria-label="Buka website" title="Buka website" className="grid size-10 shrink-0 place-items-center rounded-xl bg-brass-soft text-[#7a5410] transition-colors hover:bg-brass hover:text-white"><Globe size={18} /></a>
+          </header>
+          <div className="flex h-9 shrink-0 items-center gap-2 border-b border-line bg-paper px-3 text-[0.75rem]">
+            <b className="max-w-[40%] truncate font-semibold text-ink">{page.title}</b>
+            <span className="text-line-2">·</span>
+            {dirty && problems.length
+              ? <button type="button" onClick={() => jump(problems[0])} className="inline-flex min-w-0 items-center gap-1 font-semibold text-warn"><AlertTriangle size={12} className="shrink-0" /><span className="truncate">Perbaiki {problems.length} hal</span></button>
+              : <span className="inline-flex min-w-0 items-center gap-1 text-ink-3">{dirty || auto === "wait" ? <Loader2 size={12} className="shrink-0 animate-spin" /> : <CloudCheck size={13} className="shrink-0 text-ok" />}<span className="truncate">{dirty || auto === "wait" ? "Menyimpan…" : "Tersimpan otomatis"}</span></span>}
+            <span className="ml-auto shrink-0">{ws.site.published ? <Badge tone="good" dot>Terbit</Badge> : <button type="button" onClick={() => publish(true)} className="rounded-full bg-forest px-3 py-1 text-[0.75rem] font-semibold text-white">Terbitkan</button>}</span>
+          </div>
+        </>
+      )}
+      <header className={cx("h-14 shrink-0 items-center gap-2 border-b border-line bg-card px-2 sm:gap-3 sm:px-4", narrow ? "hidden" : "flex")}>
         <button type="button" onClick={leave} className="inline-flex h-10 items-center gap-2 rounded-md px-2 text-[0.9rem] font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink" aria-label="Kembali ke aplikasi">
           <ArrowLeft size={18} /><LogoMark size={26} className="hidden sm:block" /><span className="hidden md:inline">Kembali</span>
         </button>
@@ -238,6 +308,7 @@ export default function SiteEditor() {
           <div className="hidden lg:block"><Segmented size="sm" label="Ukuran pratinjau" value={device} onChange={setDevice} options={(Object.keys(DEVICES) as Device[]).map((d) => { const I = DEVICES[d].icon; return { value: d, label: <span className="inline-flex items-center gap-1.5"><I size={15} />{DEVICES[d].label}</span> }; })} /></div>
           {problems.length > 0 && <button type="button" onClick={() => jump(problems[0])} className="hidden items-center gap-1.5 rounded-md bg-warn-soft px-2.5 py-1.5 text-[0.8125rem] font-semibold text-warn sm:inline-flex"><AlertTriangle size={14} />{problems.length} perlu diperbaiki</button>}
           <Button variant="ghost" size="sm" icon={<Undo2 size={16} />} onClick={undo} disabled={!hist.length} aria-label="Urungkan"><span className="hidden xl:inline">Urungkan</span></Button>
+          <Button variant="ghost" size="sm" icon={<Redo2 size={16} />} onClick={redo} disabled={!fut.length} aria-label="Ulangi" title="Ulangi (Ctrl+Shift+Z)" />
           <a href={site} target="_blank" rel="noopener noreferrer" className="hidden h-9 items-center gap-1.5 rounded-md px-3 text-[0.875rem] font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink md:inline-flex"><ExternalLink size={15} />Buka website</a>
           {draft.published && ws.site.published
             ? <Button size="sm" variant="ghost" onClick={() => publish(false)} className="hidden sm:inline-flex">Sembunyikan</Button>
@@ -245,14 +316,10 @@ export default function SiteEditor() {
         </div>
       </header>
 
-      {/* Ganti tampilan di HP */}
-      <div className="flex shrink-0 justify-center border-b border-line bg-card py-2 lg:hidden">
-        <Segmented size="sm" label="Tampilan editor" value={mobileView} onChange={setMobileView} options={[{ value: "edit", label: "Atur isi" }, { value: "lihat", label: "Lihat hasil" }]} />
-      </div>
 
       <div className="flex min-h-0 flex-1">
         {/* Panel kiri */}
-        <aside className={cx("min-h-0 w-full shrink-0 flex-col border-r border-line bg-card lg:flex lg:w-[360px]", mobileView === "edit" ? "flex" : "hidden")} aria-label="Pengaturan website">
+        <aside className={cx("min-h-0 w-[360px] shrink-0 flex-col border-r border-line bg-card", narrow ? "hidden" : "flex")} aria-label="Pengaturan website">
           {sel === "header" ? (
             <HeaderPanel site={draft} commit={commit} ws={ws} onBack={() => setSel(null)} />
           ) : block ? (
@@ -279,26 +346,7 @@ export default function SiteEditor() {
                       <Lock size={14} className="mr-1 shrink-0 text-ink-3" aria-label="Tidak bisa dihapus" />
                     </button>
                     <p className="mt-5 mb-2 text-[0.75rem] font-semibold tracking-[0.12em] text-ink-3 uppercase">Urutan bagian · atas ke bawah</p>
-                    <ol className="grid gap-1.5">
-                      {page.blocks.map((b, i) => {
-                        const M = BLOCKS[b.type];
-                        return (
-                          <li key={b.id} draggable onDragStart={startDrag(b.id)} onDragEnd={endDrag} {...dragProps(b.id)}
-                            className={cx("group flex min-w-0 items-center gap-1.5 rounded-xl border bg-card p-1.5 pl-1 transition-all", b.hidden ? "border-dashed border-line-2 opacity-60" : "border-line", drag === b.id && "opacity-40", over === b.id && "border-[#c09248] bg-[#fbf1dd] ring-2 ring-[#d4a857]/50")}>
-                            <span className="grid h-8 w-5 shrink-0 cursor-grab place-items-center text-ink-3 active:cursor-grabbing" title="Seret ke bagian lain untuk menukar posisi" aria-hidden><GripVertical size={15} /></span>
-                            <button type="button" onClick={() => { setSel(b.id); frame.current?.querySelector(`[data-bid="${b.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="flex min-w-0 flex-1 items-center gap-2.5 rounded py-1 text-left">
-                              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[linear-gradient(135deg,#f6e7bf,#e9cf96)] text-[#6d3a1c]"><M.icon size={16} /></span>
-                              <span className="min-w-0 flex-1 overflow-hidden"><span className="block truncate text-[0.875rem] font-semibold">{M.label}</span>{b.hidden ? <span className="block truncate text-[0.75rem] text-ink-3">Disembunyikan</span> : <span data-no-i18n className="block truncate text-[0.75rem] text-ink-3">{summary(b)}</span>}</span>
-                            </button>
-                            <span className="flex shrink-0">
-                              <Mini label="Naikkan" onClick={() => move(b.id, -1)} disabled={i === 0}><ArrowUp size={15} /></Mini>
-                              <Mini label="Turunkan" onClick={() => move(b.id, 1)} disabled={i === page.blocks.length - 1}><ArrowDown size={15} /></Mini>
-                              <Mini label={b.hidden ? "Tampilkan" : "Sembunyikan"} onClick={() => toggle(b.id)}>{b.hidden ? <EyeOff size={15} /> : <Eye size={15} />}</Mini>
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ol>
+                    {OrderList}
                     {!page.blocks.length && <p className="rounded-md border border-dashed border-line-2 p-4 text-center text-[0.875rem] text-ink-3">Halaman ini masih kosong.</p>}
                     <Button block variant="secondary" className="mt-3" icon={<Plus size={16} />} onClick={() => setPalette(true)}>Tambah bagian</Button>
                     <p className="mt-4 flex gap-2 rounded-xl bg-paper px-3 py-2.5 text-[0.8125rem] leading-relaxed text-ink-3"><MousePointer2 size={15} className="mt-0.5 shrink-0 text-[#a8772f]" /><span>Klik teks di pratinjau untuk langsung mengetik; panel ini ikut berubah. Seret bagian ke bagian lain (di daftar atau lewat pegangan di pratinjau) untuk menukar posisinya.</span></p>
@@ -315,13 +363,13 @@ export default function SiteEditor() {
         </aside>
 
         {/* Pratinjau */}
-        <div ref={box} className={cx("min-h-0 min-w-0 flex-1 flex-col items-center overflow-auto p-4 lg:flex", mobileView === "lihat" ? "flex" : "hidden")}>
-          <div className="mb-3 flex w-full max-w-full items-center justify-between gap-2 text-[0.8125rem] text-ink-3">
+        <div ref={box} className={cx("flex min-h-0 min-w-0 flex-1 flex-col items-center overflow-auto", narrow ? "p-3 [background-image:radial-gradient(var(--color-line-2)_1px,transparent_1px)] [background-size:18px_18px]" : "p-4")}>
+          <div className={cx("mb-3 w-full max-w-full items-center justify-between gap-2 text-[0.8125rem] text-ink-3", narrow ? "hidden" : "flex")}>
             <span className="truncate">Pratinjau: <b className="text-ink-2">{page.title}</b> · {dev.label} {Math.round(scale * 100) < 100 && `(diperkecil ${Math.round(scale * 100)}%)`}</span>
             <span className="lg:hidden"><Segmented size="sm" label="Ukuran pratinjau" value={device} onChange={setDevice} options={(Object.keys(DEVICES) as Device[]).map((d) => { const I = DEVICES[d].icon; return { value: d, label: <I size={15} aria-label={DEVICES[d].label} /> }; })} /></span>
           </div>
-          <div style={{ width: dev.w * scale, height: Math.max(320, boxH - 44) }} className="shrink-0">
-            <div ref={frame} onClickCapture={onPreviewClick} style={{ width: dev.w, height: Math.max(320, boxH - 44) / scale, transform: `scale(${scale})`, transformOrigin: "top left" }}
+          <div style={{ width: dev.w * scale, height: Math.max(320, boxH - (narrow ? 24 : 44)) }} className="shrink-0">
+            <div ref={frame} onClickCapture={onPreviewClick} style={{ width: dev.w, height: Math.max(320, boxH - (narrow ? 24 : 44)) / scale, transform: `scale(${scale})`, transformOrigin: "top left" }}
               className="overflow-y-auto rounded-[10px] border border-line-2 bg-white shadow-[var(--shadow-2)]">
               <SitePageView view={view} page={page} mobileNav={mnav} setMobileNav={setMnav}
                 c={{ view, base: site, edit: { on: (bid, path, v) => setAt(bid, path, v), live, begin, focus: (bid, path) => { setSel(bid); setFocusKey(path); } }, onNav: (pid, bid) => { setPageId(pid); setSel(null); setTimeout(() => { const el = bid ? frame.current?.querySelector(`[data-bid="${bid}"]`) : null; el ? el.scrollIntoView() : frame.current?.scrollTo(0, 0); }, 40); } }}
@@ -334,14 +382,30 @@ export default function SiteEditor() {
                 wrap={(b, node) => (
                   <div key={b.id} data-bid={b.id} onClick={() => { if (sel !== b.id) { setSel(b.id); setFocusKey(null); } }} {...dragProps(b.id)}
                     className={cx("group/blk relative cursor-pointer outline-offset-[-3px] transition-opacity hover:outline-2 hover:outline-dashed hover:outline-[#a8792e]", sel === b.id && "outline-3 outline-solid! outline-[#a8792e]", drag === b.id && "opacity-40", over === b.id && "outline-4 outline-solid! outline-[#d4a857] after:pointer-events-none after:absolute after:inset-0 after:bg-[#d4a857]/15")}>
-                    <span className={cx("absolute top-3 left-3 z-10 flex items-center gap-1 rounded-full bg-[#2a1320] py-1 pr-3 pl-1 text-[12px] font-semibold text-[#fbf1e2] shadow-lg transition-opacity", sel === b.id ? "opacity-100" : "opacity-0 group-hover/blk:opacity-100")}>
+                    {narrow && sel === b.id && (() => { const i = page.blocks.findIndex((x) => x.id === b.id); const M = BLOCKS[b.type]; return (
+                      <div aria-hidden={false} className="pointer-events-none sticky top-[84px] z-30 h-0">
+                      <div onClick={(e) => e.stopPropagation()} style={{ transform: `scale(${1 / scale})`, transformOrigin: "top left" }} className="pointer-events-auto absolute top-2 left-2">
+                        <div role="toolbar" aria-label={`Atur ${M.label}`} className="anim-rise flex items-center gap-0.5 rounded-full bg-[linear-gradient(135deg,#3a1226,#7a1f3a)] p-1 pr-1.5 text-[#fbf1e2] shadow-[0_14px_30px_-12px_rgba(42,19,32,.8)] ring-1 ring-white/10">
+                          <span className="flex items-center gap-1.5 pr-1.5 pl-2.5 text-[13px] font-semibold whitespace-nowrap"><M.icon size={15} className="text-[#f0cf8f]" />{M.label}</span>
+                          <span className="mx-0.5 h-5 w-px bg-white/20" />
+                          <CanvasBtn label="Ubah isi" onClick={() => setSheet("isi")}><PenLine size={16} /></CanvasBtn>
+                          <CanvasBtn label="Naikkan bagian" onClick={() => move(b.id, -1)} disabled={i === 0}><ArrowUp size={16} /></CanvasBtn>
+                          <CanvasBtn label="Turunkan bagian" onClick={() => move(b.id, 1)} disabled={i === page.blocks.length - 1}><ArrowDown size={16} /></CanvasBtn>
+                          <CanvasBtn label="Gandakan bagian" onClick={() => dup(b.id)}><Copy size={15} /></CanvasBtn>
+                          <CanvasBtn label="Hapus bagian" danger onClick={() => remove(b.id)}><Trash2 size={15} /></CanvasBtn>
+                        </div>
+                      </div>
+                      </div>
+                    ); })()}
+                    <span className={cx("absolute top-3 left-3 z-10 items-center gap-1 rounded-full bg-[#2a1320] py-1 pr-3 pl-1", narrow ? "hidden" : "flex", "text-[12px] font-semibold text-[#fbf1e2] shadow-lg transition-opacity", sel === b.id ? "opacity-100" : "opacity-0 group-hover/blk:opacity-100")}>
                       <span draggable onDragStart={startDrag(b.id)} onDragEnd={endDrag} title="Seret ke bagian lain untuk menukar posisi" className="grid size-6 cursor-grab place-items-center rounded-full bg-[linear-gradient(135deg,#f6e7bf,#c09248)] text-[#2a180c] active:cursor-grabbing"><GripVertical size={14} /></span>
                       {BLOCKS[b.type].label}
                     </span>
-                    <span className={cx("absolute top-3 right-3 z-10 flex items-center gap-0.5 rounded-full bg-[#2a1320] p-1 text-[#fbf1e2] shadow-lg transition-opacity", sel === b.id ? "opacity-100" : "opacity-0 group-hover/blk:opacity-100")} onClick={(e) => e.stopPropagation()}>
+                    <span className={cx("absolute top-3 right-3 z-10 items-center gap-0.5 rounded-full bg-[#2a1320] p-1", narrow ? "hidden" : "flex", "text-[#fbf1e2] shadow-lg transition-opacity", sel === b.id ? "opacity-100" : "opacity-0 group-hover/blk:opacity-100")} onClick={(e) => e.stopPropagation()}>
                       {(() => { const i = page.blocks.findIndex((x) => x.id === b.id); return <>
                         <CanvasBtn label="Naikkan bagian" onClick={() => move(b.id, -1)} disabled={i === 0}><ArrowUp size={15} /></CanvasBtn>
                         <CanvasBtn label="Turunkan bagian" onClick={() => move(b.id, 1)} disabled={i === page.blocks.length - 1}><ArrowDown size={15} /></CanvasBtn>
+                        <CanvasBtn label="Gandakan bagian" onClick={() => dup(b.id)}><Copy size={14} /></CanvasBtn>
                         <CanvasBtn label="Sembunyikan bagian" onClick={() => toggle(b.id)}><EyeOff size={15} /></CanvasBtn>
                         <span className="mx-0.5 h-4 w-px bg-white/20" />
                         <CanvasBtn label="Hapus bagian" danger onClick={() => remove(b.id)}><Trash2 size={15} /></CanvasBtn>
@@ -356,15 +420,54 @@ export default function SiteEditor() {
         </div>
       </div>
 
-      <Modal open={palette} onClose={() => setPalette(false)} title="Tambah bagian" desc={`Bagian baru diletakkan ${sel ? "setelah bagian yang dipilih" : "di akhir halaman"} ${page.title}.`} size="lg">
-        <div className="grid gap-2 sm:grid-cols-2">
-          {(Object.keys(BLOCKS) as BlockType[]).map((t) => { const M = BLOCKS[t]; return (
-            <button key={t} type="button" onClick={() => add(t)} className="flex items-start gap-3 rounded-md border border-line p-3 text-left transition-colors hover:border-forest hover:bg-forest-soft/40">
-              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-forest-soft text-forest"><M.icon size={18} /></span>
-              <span><span className="block font-semibold">{M.label}</span><span className="block text-[0.8125rem] leading-snug text-ink-3">{M.desc}</span></span>
+      {narrow && (
+        <>
+          <nav aria-label="Alat editor" className="relative z-[61] grid shrink-0 grid-cols-4 border-t border-line bg-card pb-[env(safe-area-inset-bottom)]">
+            {([["widget", "Widget", Plus], ["susunan", "Susunan", Layers], ["isi", "Ubah isi", PenLine], ["tema", "Tema", Palette]] as const).map(([k, l, I]) => {
+              const on = sheet === k;
+              const off = k === "isi" && !sel;
+              return (
+                <button key={k} type="button" aria-pressed={on}
+                  onClick={() => { if (on) return setSheet(null); if (off) { toast({ tone: "info", title: "Pilih bagian dulu", body: "Ketuk bagian di pratinjau atau pilih dari Susunan." }); return setSheet("susunan"); } setSheet(k); }}
+                  className={cx("relative flex h-16 flex-col items-center justify-center gap-1 text-[0.75rem] font-semibold transition-colors", on ? "text-forest" : off ? "text-ink-3" : "text-ink-2 hover:text-ink")}>
+                  <span aria-hidden className={cx("absolute top-0 h-[3px] w-10 rounded-b-full transition-colors", on ? "bg-forest" : "bg-transparent")} />
+                  <I size={20} strokeWidth={on ? 2.2 : 1.8} />{l}
+                </button>
+              );
+            })}
+          </nav>
+          {sheet === "widget" && <Sheet title="Tambah widget" icon={<Plus size={16} />} onClose={() => setSheet(null)} tall>
+            <p className="mb-3 text-[0.8125rem] text-ink-3">Diletakkan {sel && sel !== "header" ? "setelah bagian yang dipilih" : "di akhir halaman"} {page.title}.</p>
+            {WidgetGrid}
+          </Sheet>}
+          {sheet === "susunan" && <Sheet title={`Susunan · ${page.title}`} icon={<Layers size={16} />} onClose={() => setSheet(null)} tall>
+            <button type="button" onClick={() => { setSel("header"); setSheet("isi"); frame.current?.scrollTo({ top: 0, behavior: "smooth" }); }} className="mb-3 flex w-full items-center gap-2.5 rounded-xl border border-line bg-card p-2 text-left">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[linear-gradient(135deg,#4a0f24,#7a1f3a)] text-[#f6e7bf]"><NavIcon size={15} /></span>
+              <span className="min-w-0 flex-1"><span className="block text-[0.875rem] font-semibold">Header & navigasi</span><span className="block truncate text-[0.75rem] text-ink-3">Tampil di semua halaman</span></span>
+              <Lock size={14} className="mr-1 shrink-0 text-ink-3" />
             </button>
-          ); })}
-        </div>
+            {OrderList}
+            {!page.blocks.length && <p className="rounded-md border border-dashed border-line-2 p-4 text-center text-[0.875rem] text-ink-3">Halaman ini masih kosong.</p>}
+            <Button block variant="secondary" className="mt-3" icon={<Plus size={16} />} onClick={() => setSheet("widget")}>Tambah widget</Button>
+          </Sheet>}
+          {sheet === "isi" && sel && <Sheet title="Ubah isi" icon={<PenLine size={16} />} onClose={() => setSheet(null)} raw tall>
+            {sel === "header"
+              ? <HeaderPanel site={draft} commit={commit} ws={ws} onBack={() => setSheet("susunan")} />
+              : block ? <BlockPanel key={block.id} block={block} site={draft} onBack={() => setSheet("susunan")} setProp={setProp} onRemove={() => { remove(block.id); setSheet(null); }} ws={ws} problems={problems.filter((p) => p.blockId === block.id)} focusKey={focusKey} /> : null}
+          </Sheet>}
+          {sheet === "tema" && <Sheet title="Tema website" icon={<Palette size={16} />} onClose={() => setSheet(null)} tall><ThemePanel site={draft} commit={commit} /></Sheet>}
+          {sheet === "halaman" && <Sheet title="Halaman website" icon={<Files size={16} />} onClose={() => setSheet(null)} tall>
+            <PagesPanel site={draft} commit={commit} current={page.id} open={(id) => { setPageId(id); setSel(null); setSheet(null); frame.current?.scrollTo(0, 0); }} />
+            <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-line bg-paper px-3 py-2.5 text-[0.8125rem]">
+              <span className="min-w-0">{ws.site.published ? <Badge tone="good" dot>Sudah terbit</Badge> : <Badge tone="warn" dot>Belum terbit</Badge>}<span className="mt-1 block truncate text-ink-3">{location.host}{site}</span></span>
+              {draft.published && ws.site.published ? <Button size="sm" variant="ghost" onClick={() => publish(false)}>Sembunyikan</Button> : <Button size="sm" onClick={() => publish(true)}>Terbitkan</Button>}
+            </div>
+          </Sheet>}
+        </>
+      )}
+
+      <Modal open={palette} onClose={() => setPalette(false)} title="Tambah bagian" desc={`Bagian baru diletakkan ${sel ? "setelah bagian yang dipilih" : "di akhir halaman"} ${page.title}.`} size="lg">
+        {WidgetGrid}
       </Modal>
 
       <Modal open={confirmLeave} onClose={() => setConfirmLeave(false)} size="sm" title="Simpan perubahan dulu?" desc="Perubahan website belum disimpan. Kalau keluar sekarang, perubahan itu hilang."
@@ -385,6 +488,30 @@ const CanvasBtn = ({ label, children, danger, ...r }: { label: string; children:
 const Mini = ({ label, children, ...r }: { label: string; children: ReactNode; onClick: () => void; disabled?: boolean }) => (
   <button type="button" aria-label={label} title={label} className="grid size-8 place-items-center rounded text-ink-3 hover:bg-paper-2 hover:text-ink disabled:opacity-30" {...r}>{children}</button>
 );
+
+/** tombol ikon bilah atas editor HP */
+const TBtn = ({ label, children, on, ...r }: { label: string; children: ReactNode; onClick: () => void; disabled?: boolean; on?: boolean }) => (
+  <button type="button" aria-label={label} title={label} className={cx("grid size-10 shrink-0 place-items-center rounded-xl border transition-colors disabled:opacity-35", on ? "border-forest bg-forest-soft text-forest" : "border-line-2 bg-card text-ink-2 hover:border-ink-3 hover:text-ink")} {...r}>{children}</button>
+);
+
+/** lembar bawah editor HP: pratinjau tetap terlihat di atasnya */
+function Sheet({ title, icon, onClose, children, raw, tall }: { title: string; icon: ReactNode; onClose: () => void; children: ReactNode; raw?: boolean; tall?: boolean }) {
+  useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
+  return (
+    <div className="fixed inset-x-0 top-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-[60]" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="absolute inset-0 bg-[#1a0d13]/25 anim-fade" onClick={onClose} />
+      <div className={cx("absolute inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-[26px] border-t border-line bg-card shadow-[0_-24px_60px_-24px_rgba(42,19,32,.55)] anim-sheet", tall ? "h-[78%]" : "max-h-[66%]")}>
+        <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-line-2" aria-hidden />
+        <div className="flex shrink-0 items-center gap-2.5 border-b border-line px-4 pt-2 pb-3">
+          <span className="grid size-8 place-items-center rounded-lg bg-forest-soft text-forest">{icon}</span>
+          <h2 className="flex-1 font-sans text-[1rem] font-semibold tracking-normal">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Tutup" className="grid size-9 place-items-center rounded-full text-ink-3 hover:bg-paper-2 hover:text-ink"><X size={18} /></button>
+        </div>
+        {raw ? <div className="flex min-h-0 flex-1 flex-col">{children}</div> : <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">{children}</div>}
+      </div>
+    </div>
+  );
+}
 
 /* ===== Panel ubah bagian ===== */
 function BlockPanel({ block, site, onBack, setProp, onRemove, ws, problems, focusKey }: { block: Block; site: Site; onBack: () => void; setProp: (k: string | Record<string, any>, v?: any) => void; onRemove: () => void; ws: any; problems: Problem[]; focusKey: string | null }) {
