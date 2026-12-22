@@ -57,7 +57,7 @@ export default function Finance() {
 
   return (
     <div>
-      <PageHead eyebrow="Usaha" title="Keuangan" desc="Penjualan dan belanja bahan tercatat sendiri. Pengeluaran lain seperti gaji atau listrik dicatat manual di sini."
+      <PageHead how={["Penjualan dari kasir dan pembayaran dari HP tamu tercatat otomatis.", "Belanja bahan dari Persediaan tercatat sebagai uang keluar.", "Catat gaji, listrik, atau sewa lewat tombol Uang keluar."]} eyebrow="Usaha" title="Keuangan" desc="Penjualan dan belanja bahan tercatat sendiri. Pengeluaran lain seperti gaji atau listrik dicatat manual di sini."
         actions={edit && <><Button variant="secondary" icon={<ArrowDownLeft size={17} />} onClick={() => setAdding("in")}>Uang masuk</Button><Button icon={<ArrowUpRight size={17} />} onClick={() => setAdding("out")}>Uang keluar</Button></>} />
       <div className="mb-5"><Segmented label="Periode" value={period} onChange={setPeriod} options={[{ value: "today", label: "Hari ini" }, { value: "7", label: "7 hari" }, { value: "30", label: "30 hari" }]} /></div>
       <div className="mb-5 grid gap-3 sm:grid-cols-3">

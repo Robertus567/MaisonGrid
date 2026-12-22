@@ -24,7 +24,7 @@ export default function Stock() {
   const warn = ws.ingredients.filter((i) => ingredientState(i) !== "ok").length;
   return (
     <div>
-      <PageHead eyebrow="Usaha" title="Persediaan & belanja" desc="Stok berkurang sendiri saat koki mulai memasak. Belanja dari sini atau dari supermarket 3D; stok & pengeluaran tercatat otomatis." />
+      <PageHead how={["Stok berkurang sendiri saat koki menekan Masak.", "Bahan di bawah batas minimum masuk daftar belanja.", "Belanja dari sini atau dari supermarket 3D. Pengeluarannya tercatat di Keuangan."]} eyebrow="Usaha" title="Persediaan & belanja" desc="Stok berkurang sendiri saat koki mulai memasak. Belanja dari sini atau dari supermarket 3D; stok & pengeluaran tercatat otomatis." />
       <div className="mb-5"><Segmented label="Bagian persediaan" value={tab} onChange={setTab} options={[{ value: "stok", label: "Stok bahan", count: warn || undefined }, { value: "belanja", label: "Belanja", count: cartN || undefined }, { value: "riwayat", label: "Riwayat stok" }]} /></div>
       {tab === "belanja" ? <Suspense fallback={null}><ShoppingTab /></Suspense>
         : tab === "riwayat" ? <Card><CardHead title="Riwayat keluar-masuk stok" desc="Belanja, pemakaian masak, bahan terbuang, dan hitung ulang." /><MoveList /></Card>

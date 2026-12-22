@@ -60,7 +60,7 @@ export default function Orders() {
 
   return (
     <div>
-      <PageHead eyebrow="Operasional" title="Pesanan" desc="Dari dicek, dimasak, diantar, sampai lunas. Pesanan dari HP tamu ditandai ikon ponsel."
+      <PageHead how={["Pesanan dari HP tamu masuk ke Perlu dicek. Terima, atau tolak dengan alasan.", "Pesanan yang diterima langsung muncul di Dapur dan statusnya ikut berubah di sini.", "Item yang dibatalkan masuk tab Dibatalkan lengkap dengan alasannya."]} eyebrow="Operasional" title="Pesanan" desc="Dari dicek, dimasak, diantar, sampai lunas. Pesanan dari HP tamu ditandai ikon ponsel."
         actions={edit && <Button icon={<Plus size={17} />} onClick={() => { setTarget(""); setNewOrder(true); }}>Pesanan baru</Button>} />
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <Segmented label="Tahap pesanan" value={tab} onChange={setTab} options={[

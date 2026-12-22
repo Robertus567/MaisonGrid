@@ -279,3 +279,6 @@ html.dark .mg-switch:hover { background: #47363d; }
 html.dark .mg-switch.is-on { background: linear-gradient(135deg, #8c2443, #c2456b); }
 html.dark .mg-switch-thumb { background: #efe4d6; }
 html.dark .mg-switch.is-on .mg-switch-thumb { background: #fff6e6; }
+
+/* ubin ikon bagian: di mode gelap warnanya diredam supaya tidak menyilaukan, ikon tetap terbaca */
+html.dark .icon-tile:not(.is-on) { background: color-mix(in oklab, var(--tile-soft) 14%, #2a1f24) !important; color: color-mix(in oklab, var(--tile-ink) 55%, #fff) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }

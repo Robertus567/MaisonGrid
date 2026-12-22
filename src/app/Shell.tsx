@@ -1,9 +1,9 @@
 import { LuxLoader } from "../ui/LuxLoader";
-import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ThemeToggle } from "../ui/theme";
 import { LangToggle } from "../ui/lang";
-import { Bell, LogOut, MoreHorizontal, CloudOff, Cloud, HardDrive, X, ChevronRight, PanelLeftClose, Crown, Sparkles, Box, Square, Sun, Moon, TreePine } from "lucide-react";
+import { Bell, LogOut, MoreHorizontal, CloudOff, Cloud, HardDrive, X, ChevronRight, PanelLeftClose, Pin, PinOff, Crown, Sparkles, Box, Square, Sun, Moon, TreePine } from "lucide-react";
 import { create } from "zustand";
 import { useMood } from "../world/mood";
 import { hasWebGL } from "../world/env";
@@ -89,9 +89,11 @@ export function useBadges() {
   }, [ws]);
 }
 
-const SIDE_KEY = "mg:side";
+const SIDE_KEY = "mg:side-pin";
+/** open = menu samping disematkan (selalu lebar). Bila tidak, menu tampil sebagai deretan ikon
+ *  dan melebar otomatis saat kursor berada di logo / menu, lalu menyempit lagi saat kursor pergi. */
 export const useSide = create<{ open: boolean; set: (o: boolean) => void }>((set) => ({
-  open: (() => { try { return localStorage.getItem(SIDE_KEY) !== "0"; } catch { return true; } })(),
+  open: (() => { try { return localStorage.getItem(SIDE_KEY) === "1"; } catch { return false; } })(),
   set: (open) => { try { localStorage.setItem(SIDE_KEY, open ? "1" : "0"); } catch {} set({ open }); },
 }));
 const LAST_KEY = "mg:last2d";
@@ -119,8 +121,8 @@ export function AppIndex() {
 export function IconTile({ area, icon: I, active, size = 34 }: { area: Area; icon: NavItem["icon"]; active?: boolean; size?: number }) {
   const [soft, ink, grad] = TONE[area] || TONE.ruang;
   return (
-    <span className={cx("grid shrink-0 place-items-center rounded-[10px] transition-all duration-300", active && "shadow-[0_6px_14px_-6px_rgba(74,15,36,.55)]")}
-      style={{ width: size, height: size, background: active ? grad : soft, color: active ? "#fff" : ink }}>
+    <span className={cx("icon-tile grid shrink-0 place-items-center rounded-[10px] transition-all duration-300", active && "is-on shadow-[0_6px_14px_-6px_rgba(74,15,36,.55)]")}
+      style={{ width: size, height: size, background: active ? grad : soft, color: active ? "#fff" : ink, ["--tile-soft" as any]: soft, ["--tile-ink" as any]: ink }}>
       <I size={Math.round(size * 0.5)} strokeWidth={2.1} />
     </span>
   );
@@ -186,53 +188,70 @@ export function Shell() {
   }, [side]);
 
   const sideOpen = side.open;
+  // melebar saat kursor di logo (langsung) atau di deretan ikon (setelah jeda singkat), menyempit saat kursor pergi
+  const [hover, setHover] = useState(false);
+  const hoverT = useRef<number>(0);
+  const hoverIn = (delay: number) => { clearTimeout(hoverT.current); if (delay) hoverT.current = window.setTimeout(() => setHover(true), delay); else setHover(true); };
+  const hoverOut = () => { clearTimeout(hoverT.current); hoverT.current = window.setTimeout(() => setHover(false), 220); };
+  useEffect(() => () => clearTimeout(hoverT.current), []);
+  useEffect(() => { setHover(false); }, [loc.pathname]);
+  const wide = sideOpen || hover;
   return (
     <div className="min-h-dvh bg-paper">
       <a href="#isi" className="skip-link">Lompat ke isi halaman</a>
-      {/* Sidebar desktop: bisa disembunyikan sepenuhnya */}
-      <aside aria-label="Menu samping" aria-hidden={!sideOpen} inert={!sideOpen}
-        className={cx("fixed inset-y-0 left-0 z-40 hidden w-[272px] flex-col border-r border-[#ead9c4] bg-[linear-gradient(180deg,#fffaf3,#f7ede1)] transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] lg:flex", !sideOpen && "-translate-x-full")}>
-        <div className="flex items-center justify-between px-5 pt-5">
-          <Link to="/app" aria-label="MaisonGrid, ke ruang rumah makan"><Logo size={32} /></Link>
-          <button type="button" onClick={() => side.set(false)} title="Sembunyikan menu (Ctrl+\)" aria-label="Sembunyikan menu samping" className="grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-[#f1e2d2] hover:text-[#4a0f24]"><PanelLeftClose size={18} /></button>
+      {/* Sidebar desktop: deretan ikon yang melebar saat kursor di logo / menu, atau disematkan */}
+      <aside aria-label="Menu samping" onMouseEnter={() => hoverIn(380)} onMouseLeave={hoverOut} onFocus={() => hoverIn(0)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) hoverOut(); }}
+        className={cx("side-rail fixed inset-y-0 left-0 z-40 hidden flex-col overflow-hidden border-r border-line bg-[linear-gradient(180deg,var(--color-card),var(--color-paper-2))] transition-[width,box-shadow] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)] lg:flex",
+          wide ? "w-[272px]" : "w-[76px]", wide && !sideOpen && "shadow-[24px_0_60px_-30px_rgba(40,8,20,.55)]")} data-wide={wide || undefined}>
+        <div className="flex h-[68px] shrink-0 items-center justify-between pr-3 pl-[21px]" onMouseEnter={() => hoverIn(0)}>
+          <Link to="/app" aria-label="MaisonGrid, ke ruang rumah makan" className="flex shrink-0 items-center gap-2.5"><LogoMark size={34} />
+            <span aria-hidden className={cx("flex items-center font-display text-[1.6rem] leading-none font-semibold tracking-[-0.012em] whitespace-nowrap text-forest transition-[opacity,transform] duration-300", wide ? "opacity-100" : "-translate-x-2 opacity-0")}>Maison<span className="font-medium text-[#a87a35] italic">Grid</span></span></Link>
+          <button type="button" onClick={() => side.set(!sideOpen)} tabIndex={wide ? 0 : -1} title={sideOpen ? "Lepas sematan: menu menyempit saat kursor pergi (Ctrl+\\)" : "Sematkan menu agar selalu terbuka (Ctrl+\\)"} aria-label={sideOpen ? "Lepas sematan menu samping" : "Sematkan menu samping"} aria-pressed={sideOpen}
+            className={cx("grid size-9 shrink-0 place-items-center rounded-full text-ink-3 transition-[opacity,background-color,color] duration-300 hover:bg-paper-2 hover:text-forest", wide ? "opacity-100" : "pointer-events-none opacity-0")}>{sideOpen ? <PinOff size={17} /> : <Pin size={17} />}</button>
         </div>
-        <div className="mx-4 mt-4 overflow-hidden rounded-2xl border border-[#ecd6c4] bg-[linear-gradient(150deg,#fbeef0,#fbf3e3)] p-4">
-          <p className="truncate font-display text-[1.15rem] font-medium" title={ws.settings.name}>{ws.settings.name}</p>
-          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.75rem] text-ink-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#fff7ec] px-2 py-0.5 font-semibold text-[#94692a] ring-1 ring-[#efdcb6]"><Crown size={11} />{ROLE_LABEL[me.role]}</span>
-            {ws.floors.length} lantai · {ws.tables.length} meja
-          </p>
-          {ws.demo && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-forest px-2.5 py-0.5 text-[0.6875rem] font-semibold tracking-wide text-[#fff7ec]"><Sparkles size={11} />Mode coba · data contoh</p>}
+        <div className={cx("grid transition-[grid-template-rows,opacity] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]", wide ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")} aria-hidden={!wide}>
+          <div className="min-h-0 overflow-hidden">
+            <div className="mx-4 mt-1 mb-2 w-[240px] rounded-2xl border border-line bg-forest-soft p-4">
+              <p className="truncate font-display text-[1.15rem] font-medium" title={ws.settings.name}>{ws.settings.name}</p>
+              <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.75rem] text-ink-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#fff7ec] px-2 py-0.5 font-semibold text-[#94692a] ring-1 ring-[#efdcb6]"><Crown size={11} />{ROLE_LABEL[me.role]}</span>
+                {ws.floors.length} lantai · {ws.tables.length} meja
+              </p>
+              {ws.demo && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-forest px-2.5 py-0.5 text-[0.6875rem] font-semibold tracking-wide text-[#fff7ec]"><Sparkles size={11} />Mode coba · data contoh</p>}
+            </div>
+          </div>
         </div>
-        <nav aria-label="Menu utama" className="mt-2 flex-1 overflow-y-auto px-3 pb-4 scroll-thin">
-          {(["ruang", "ops", "usaha", "lain"] as const).map((g) => {
+        <nav aria-label="Menu utama" className="flex-1 overflow-x-hidden overflow-y-auto px-3 pt-1.5 pb-4 scroll-thin">
+          {(["ruang", "ops", "usaha", "lain"] as const).map((g, gi) => {
             const list = items.filter((i) => i.group === g && i.area !== "notifikasi");
             if (!list.length) return null;
             return (
-              <div key={g} className="mb-2">
-                {GROUP_LABEL[g] && <p className="px-3 pt-3 pb-1.5 text-[0.66rem] font-semibold tracking-[0.2em] uppercase text-[#a08a78]">{GROUP_LABEL[g]}</p>}
-                {list.map((i) => <SideLink key={i.to} item={i} badge={badges[i.area]} onClick={pick(i)} focused={immersive && new URLSearchParams(loc.search).get("fokus") === i.area} />)}
+              <div key={g} className="mb-1.5">
+                {gi > 0 && <div className="relative h-8">
+                  <span aria-hidden className={cx("absolute top-1/2 left-3 h-px w-7 bg-line-2 transition-opacity duration-300", wide ? "opacity-0" : "opacity-100")} />
+                  {GROUP_LABEL[g] && <p className={cx("absolute bottom-1 left-3 text-[0.66rem] font-semibold tracking-[0.2em] whitespace-nowrap uppercase text-ink-3 transition-opacity duration-300", wide ? "opacity-100" : "opacity-0")}>{GROUP_LABEL[g]}</p>}
+                </div>}
+                <div className="grid gap-0.5">{list.map((i) => <SideLink key={i.to} item={i} badge={badges[i.area]} onClick={pick(i)} wide={wide} focused={immersive && new URLSearchParams(loc.search).get("fokus") === i.area} />)}</div>
               </div>
             );
           })}
         </nav>
-        <div className="border-t border-[#ead9c4] p-3">
-          <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-            <Avatar name={me.name} />
-            <div className="min-w-0 flex-1">
+        <div className="border-t border-line px-3 py-3">
+          <div className="flex w-[248px] items-center gap-3 rounded-xl px-1 py-1">
+            <span title={wide ? undefined : `${me.name} · ${ROLE_LABEL[me.role]}`}><Avatar name={me.name} /></span>
+            <div className={cx("min-w-0 flex-1 transition-opacity duration-300", wide ? "opacity-100" : "opacity-0")}>
               <p className="truncate text-[0.875rem] font-semibold">{me.name}</p>
               <p className="text-[0.75rem] text-ink-3">{ROLE_LABEL[me.role]}</p>
             </div>
-            <button type="button" onClick={signOut} title="Keluar" aria-label="Keluar dari akun" className="grid size-9 place-items-center rounded-full text-ink-3 hover:bg-[#f1e2d2] hover:text-ink"><LogOut size={17} /></button>
+            <button type="button" onClick={signOut} tabIndex={wide ? 0 : -1} title="Keluar" aria-label="Keluar dari akun" className="grid size-9 place-items-center rounded-full text-ink-3 hover:bg-paper-2 hover:text-ink"><LogOut size={17} /></button>
           </div>
         </div>
       </aside>
 
-      <div className={cx("transition-[padding] duration-500 ease-[cubic-bezier(.22,1,.36,1)]", sideOpen && "lg:pl-[272px]")}>
+      <div className={cx("transition-[padding] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]", sideOpen ? "lg:pl-[272px]" : "lg:pl-[76px]")}>
         {/* Bilah atas */}
         <header className={cx("z-30 pt-safe", immersive ? "absolute inset-x-0 top-0 lg:pointer-events-none" : "sticky top-0 border-b border-[#ead9c4]/80 bg-paper/85 backdrop-blur-xl")} style={immersive && sideOpen ? undefined : undefined}>
           <div className={cx("relative flex h-16 items-center gap-2 px-3 md:px-5", immersive && "lg:pt-2")}>
-            {!sideOpen && <button type="button" onClick={() => side.set(true)} title="Tampilkan menu (Ctrl+\)" aria-label="Tampilkan menu samping" className="pointer-events-auto hidden size-11 place-items-center rounded-2xl border border-[#ead9c4] bg-[#fffaf3]/95 shadow-[0_8px_20px_-12px_rgba(74,15,36,.5)] backdrop-blur transition-transform hover:scale-105 lg:grid"><LogoMark size={28} /></button>}
             <Link to="/app" className="lg:hidden" aria-label="Ke ruang rumah makan"><LogoMark size={30} /></Link>
             <div className="min-w-0 flex-1">
               {!immersive && <p className="hidden truncate text-[0.95rem] font-semibold min-[420px]:block lg:hidden">{current?.label || "MaisonGrid"}</p>}
@@ -322,11 +341,11 @@ function FeaturePanel({ item, side, onClose, children }: { item?: NavItem; side:
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   return (
-    <section aria-label={item?.label || "Panel"} style={{ ["--side" as any]: side ? "272px" : "0px" }} className="fixed inset-x-0 top-[64px] bottom-[64px] z-[35] flex flex-col overflow-hidden border-t border-[#ead9c4] bg-paper shadow-[0_30px_90px_-30px_rgba(22,11,17,.75)] anim-panel lg:inset-x-auto lg:top-[76px] lg:right-4 lg:bottom-4 lg:w-[min(1120px,calc(100%-var(--side,0px)-112px))] lg:rounded-[28px] lg:border">
+    <section aria-label={item?.label || "Panel"} style={{ ["--side" as any]: side ? "272px" : "76px" }} className="fixed inset-x-0 top-[64px] bottom-[64px] z-[35] flex flex-col overflow-hidden border-t border-line bg-paper shadow-[0_30px_90px_-30px_rgba(22,11,17,.75)] anim-panel lg:top-[72px] lg:right-3 lg:bottom-3 lg:left-[calc(var(--side)+12px)] lg:rounded-[24px] lg:border lg:transition-[left] lg:duration-[420ms] lg:ease-[cubic-bezier(.22,1,.36,1)]">
       <div className="flex shrink-0 items-center gap-3 border-b border-[#ead9c4] bg-[linear-gradient(180deg,#fffaf3,#fbf2e6)] px-4 py-2.5 md:px-6">
         {item && <IconTile area={item.area} icon={item.icon} active size={32} />}
         <div className="min-w-0 flex-1"><p className="truncate font-display text-[1.15rem] leading-tight italic">{item?.label}</p><p className="hidden truncate text-[0.75rem] text-ink-3 sm:block">Ruang 3D tetap berjalan di belakang · Esc untuk menutup</p></div>
-        <button type="button" onClick={onClose} aria-label="Tutup panel, kembali ke ruang 3D" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#ead9c4] bg-white/70 px-3 text-[0.8125rem] font-semibold text-ink-2 transition-colors hover:border-[#d9b89a] hover:text-[#4a0f24]"><X size={16} /><span className="hidden sm:inline">Tutup</span></button>
+        <button type="button" onClick={onClose} aria-label="Tutup panel, kembali ke ruang 3D" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-2 bg-card px-3 text-[0.8125rem] font-semibold text-ink-2 transition-colors hover:border-forest hover:bg-forest-soft hover:text-forest"><X size={16} /><span className="hidden sm:inline">Tutup</span></button>
       </div>
       <main id="isi" tabIndex={-1} className="panel-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-thin">
         <div className="mx-auto w-full max-w-[1180px] px-4 pt-5 pb-10 md:px-6">{children}</div>
@@ -358,13 +377,17 @@ function MoodButtons() {
   );
 }
 
-function SideLink({ item, badge, onClick, focused }: { item: NavItem; badge?: number; onClick?: (e: React.MouseEvent) => void; focused?: boolean }) {
+function SideLink({ item, badge, onClick, focused, wide }: { item: NavItem; badge?: number; onClick?: (e: React.MouseEvent) => void; focused?: boolean; wide: boolean }) {
   return (
-    <NavLink to={item.to} end={item.to === "/app"} onClick={onClick} className={({ isActive }) => cx("group relative flex items-center gap-3 rounded-xl px-2 py-1.5 text-[0.9rem] font-medium transition-all duration-200", isActive || focused ? "bg-[#fff7ec] text-[#4a0f24] shadow-[0_6px_18px_-12px_rgba(74,15,36,.6)] ring-1 ring-[#ecd6c4]" : "text-ink-2 hover:translate-x-0.5 hover:bg-[#f6eadc] hover:text-ink")}>
+    <NavLink to={item.to} end={item.to === "/app"} onClick={onClick} title={wide ? undefined : item.label} aria-label={wide ? undefined : `${item.label}${badge ? `, ${badge} baru` : ""}`}
+      className={({ isActive }) => cx("side-link group relative flex h-11 items-center gap-3 overflow-hidden rounded-xl px-[7px] text-[0.9rem] font-medium whitespace-nowrap transition-[width,background-color,color,box-shadow] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]", wide ? "w-[248px]" : "w-[48px]",
+        isActive || focused ? "bg-card text-forest shadow-[0_6px_18px_-12px_rgba(74,15,36,.6),inset_0_0_0_1px_var(--color-line-2)]" : "text-ink-2 hover:bg-card/70 hover:text-ink")}>
       {({ isActive }) => (<>
-        <IconTile area={item.area} icon={item.icon} active={isActive || focused} />
-        <span className="flex-1 truncate">{item.label}</span>
-        {!!badge && <span className="min-w-[20px] rounded-full bg-chili px-1.5 text-center text-[11px] font-bold leading-5 text-white num">{badge}</span>}
+        <span className="relative"><IconTile area={item.area} icon={item.icon} active={isActive || focused} />
+          {!!badge && !wide && <span className="absolute -top-1.5 -right-1.5 min-w-[18px] rounded-full bg-chili px-1 text-center text-[10px] font-bold leading-[18px] text-white ring-2 ring-card num">{badge > 99 ? "99+" : badge}</span>}
+        </span>
+        <span className={cx("flex-1 truncate transition-[opacity,transform] duration-300", wide ? "translate-x-0 opacity-100" : "-translate-x-1 opacity-0")}>{item.label}</span>
+        {!!badge && <span className={cx("mr-1 min-w-[22px] rounded-full bg-chili px-1.5 text-center text-[11px] font-bold leading-5 text-white transition-opacity duration-300 num", wide ? "opacity-100" : "opacity-0")}>{badge}</span>}
       </>)}
     </NavLink>
   );

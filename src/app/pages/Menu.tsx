@@ -32,7 +32,7 @@ export default function Menu() {
 
   return (
     <div>
-      <PageHead eyebrow="Usaha" title="Menu & resep" desc="Setiap menu punya takaran bahan per porsi. Dari sini MaisonGrid tahu kapan menu habis dan berapa modalnya."
+      <PageHead how={["Tambah menu lengkap dengan harga, kategori, dan foto.", "Isi resep per porsi supaya stok terpotong otomatis saat dimasak.", "Menu ditandai habis sendiri bila bahannya tidak cukup."]} eyebrow="Usaha" title="Menu & resep" desc="Setiap menu punya takaran bahan per porsi. Dari sini MaisonGrid tahu kapan menu habis dan berapa modalnya."
         actions={edit && <Button icon={<Plus size={17} />} onClick={() => setDraft(blank())}>Menu baru</Button>} />
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-2">

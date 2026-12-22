@@ -107,7 +107,7 @@ export function planFor(floor: Floor, tables: Table[]): FloorPlan {
     S({ id: "pesanan", area: "pesanan", label: "Pesanan", x: -8, z: -2.2, y: 1.85, staffOnly: true, room: "dining", desc: "Konter saji: semua pesanan & makanan siap antar", cam: [-6.6, 2.4, 2.0, -8.0, 1.0, -2.6] });
     S({ id: "gudang", area: "persediaan", label: "Persediaan", x: -3.0, z: -9.6, y: 2.55, staffOnly: true, room: "store", desc: "Rak bahan, stok, batas aman, dan troli belanja", cam: [-3.0, 2.8, -6.0, -3.0, 0.8, -10.2] });
     S({ id: "belanja", sub: true, area: "persediaan", label: "Troli belanja", x: -2.0, z: -7.1, y: 1.3, staffOnly: true, room: "store", desc: "Belanja bahan ke supermarket", cam: [-4.0, 2.3, -6.0, -2.0, 0.5, -7.3] });
-    S({ id: "kantor", area: "kantor", label: "Keuangan", x: 1.5, z: -8.4, y: 2.6, staffOnly: true, room: "office", desc: "Keuangan, ringkasan, tim, website, dan pengaturan", cam: [1.5, 2.85, -6.0, 1.5, 0.8, -9.8] });
+    S({ id: "kantor", area: "kantor", label: "Keuangan", x: 1.5, z: -8.4, y: 2.6, staffOnly: true, room: "office", desc: "Pemasukan, pengeluaran, dan laba harian", cam: [1.5, 2.85, -6.0, 1.5, 0.8, -9.8] });
     S({ id: "ringkasan", sub: true, area: "ringkasan", label: "Ringkasan", x: 1.5, z: -10.85, y: 2.45, staffOnly: true, room: "office", desc: "Layar ringkasan hari ini", cam: [...office, 1.5, 1.6, -10.9] });
     S({ sub: true, id: "website", area: "website", label: "Website", x: 0.35, z: -10.2, y: 1.55, staffOnly: true, room: "office", desc: "Komputer untuk menyusun website", cam: [...office, 0.4, 1.0, -10.3] });
     S({ sub: true, id: "keuangan", area: "keuangan", label: "Keuangan", x: 3.4, z: -10.5, y: 1.35, staffOnly: true, room: "office", desc: "Brankas & buku kas", cam: [...office, 3.4, 0.8, -10.5] });

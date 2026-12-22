@@ -1,7 +1,7 @@
 import { createContext, forwardRef, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import { X, Loader2, Minus, Plus, CheckCircle2, AlertTriangle, Info, XCircle } from "lucide-react";
+import { X, Loader2, Minus, Plus, CheckCircle2, AlertTriangle, Info, XCircle, ChevronDown } from "lucide-react";
 import { cx } from "../lib/format";
 import { useToasts } from "../store/toast";
 
@@ -167,16 +167,46 @@ export function Badge({ tone = "neutral", children, dot, className }: { tone?: T
 }
 
 /* ---------- Kerangka halaman ---------- */
-export function PageHead({ eyebrow, title, desc, actions }: { eyebrow?: string; title: string; desc?: ReactNode; actions?: ReactNode }) {
+export function PageHead({ eyebrow, title, desc, actions, how }: { eyebrow?: string; title: string; desc?: ReactNode; actions?: ReactNode; how?: string[] }) {
   return (
-    <header className="mb-5 flex flex-col gap-3 md:mb-7 md:flex-row md:items-end md:justify-between">
-      <div className="min-w-0">
-        {eyebrow && <p className="mb-1 text-[0.75rem] font-bold tracking-[0.14em] uppercase text-brass">{eyebrow}</p>}
-        <h1 className="text-[1.75rem] leading-[1.1] font-semibold md:text-[2.125rem]">{title}</h1>
-        {desc && <p className="mt-1.5 max-w-[62ch] text-[0.9375rem] text-ink-2">{desc}</p>}
+    <>
+      <header className="mb-5 flex flex-col gap-3 md:mb-6 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0">
+          {eyebrow && <p className="mb-1.5 flex items-center gap-2 text-[0.72rem] font-bold tracking-[0.18em] uppercase text-brass"><span aria-hidden className="h-px w-5 bg-current opacity-60" />{eyebrow}</p>}
+          <h1 className="text-[1.875rem] leading-[1.08] font-semibold md:text-[2.375rem]">{title}</h1>
+          {desc && <p className="mt-2 max-w-[62ch] text-[0.9375rem] leading-relaxed text-ink-2">{desc}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap gap-2 md:justify-end">{actions}</div>}
+      </header>
+      {how && <HowTo id={title} steps={how} />}
+    </>
+  );
+}
+
+/** Kotak "Cara pakai" bernomor di bawah judul halaman. Bisa diciutkan; pilihan diingat per halaman. */
+function HowTo({ id, steps }: { id: string; steps: string[] }) {
+  const key = `mg:how:${id}`;
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(key) !== "0"; } catch { return true; } });
+  const toggle = () => { const n = !open; setOpen(n); try { localStorage.setItem(key, n ? "1" : "0"); } catch {} };
+  return (
+    <section aria-label="Cara pakai halaman ini" className="mb-6 rounded-2xl border border-line bg-forest-soft/60">
+      <button type="button" onClick={toggle} aria-expanded={open} className="flex w-full items-center gap-2.5 rounded-2xl px-4 py-3 text-left transition-colors hover:bg-card/40">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-card text-forest shadow-[inset_0_0_0_1px_var(--color-line-2)]"><Info size={15} /></span>
+        <span className="flex-1 text-[0.9375rem] font-semibold">Cara pakai</span>
+        <span className="text-[0.8125rem] font-semibold text-ink-3">{open ? "Sembunyikan" : "Tampilkan"}</span>
+        <ChevronDown size={16} className={cx("text-ink-3 transition-transform duration-300", open && "rotate-180")} />
+      </button>
+      <div className={cx("grid transition-[grid-template-rows] duration-300 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+        <ol className="grid min-h-0 gap-x-6 gap-y-3 overflow-hidden px-4 md:grid-cols-3" style={{ paddingBottom: open ? 16 : 0 }}>
+          {steps.map((t, i) => (
+            <li key={i} className="flex gap-3 text-[0.875rem] leading-relaxed text-ink-2">
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-forest text-[0.75rem] font-bold text-[#fff7ec] num">{i + 1}</span>
+              <span>{t}</span>
+            </li>
+          ))}
+        </ol>
       </div>
-      {actions && <div className="flex flex-wrap gap-2 md:justify-end">{actions}</div>}
-    </header>
+    </section>
   );
 }
 

@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, Footprints, ArrowUpDown, X, ArrowLeft, ArrowRight, Plane, Camera, User, Lock, ShoppingBasket, Info, Briefcase } from "lucide-react";
@@ -45,7 +46,9 @@ export default function Room({ panel = false }: { panel?: boolean }) {
   const badges = useBadges();
   const mobile = useMemo(isMobile, []);
   const gl = useMemo(hasWebGL, []);
-  const coarse = useMedia("(pointer: coarse)");
+  // sebagian peramban HP (atau mode "situs desktop") melaporkan pointer: fine, jadi cek juga kemampuan sentuh
+  const coarseMq = useMedia("(any-pointer: coarse)");
+  const coarse = coarseMq || (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0) || (typeof window !== "undefined" && "ontouchstart" in window);
   const { night } = useMood();
   const floors = useMemo(() => ws.floors.slice().sort((a, b) => a.level - b.level), [ws.floors]);
   const [floorId, setFloorId] = useState(floors[0].id);
@@ -70,7 +73,9 @@ export default function Room({ panel = false }: { panel?: boolean }) {
   const sideOpen = useSide((s) => s.open);
   // halaman fitur terbuka sebagai panel: kamera menghadap benda fiturnya di belakang panel (kecuali sedang berjalan)
   const routeArea = panel ? NAV.find((n) => n.to !== "/app" && (loc.pathname === n.to || loc.pathname.startsWith(n.to + "/")))?.area : undefined;
-  const fokus = params.get("fokus") || (panel && walk === "off" && routeArea ? routeArea : null);
+  // bagian kantor (keuangan, ringkasan, tim, website, pengaturan) menghadap meja kantor di 3D
+  const OFFICE = ["keuangan", "ringkasan", "tim", "website", "pengaturan"];
+  const fokus = params.get("fokus") || (panel && walk === "off" && routeArea ? (OFFICE.includes(routeArea) ? "kantor" : routeArea) : null);
   const focus: Spot | null = useMemo(() => {
     if (!fokus || scene !== "inside") return null;
     return plan.spots.find((s) => s.id === fokus) || plan.spots.find((s) => s.area === fokus) || null;
@@ -111,7 +116,15 @@ export default function Room({ panel = false }: { panel?: boolean }) {
   };
   const clearFocusSilently = () => { if (params.has("fokus")) { params.delete("fokus"); setParams(params, { replace: true }); } };
 
-  const openSpot = (s: Spot) => setFocus(s.id);
+  const openSpot = (s: Spot) => {
+    // meja kantor berlabel "Keuangan": langsung buka halaman Keuangan, tanpa pilihan lain
+    const area = s.area === "kantor" ? "keuangan" : s.area;
+    const item = NAV.find((n) => n.area === area && n.to !== "/app");
+    const allowed = !!item && can(me.role, item.area);
+    // saat mode jalan, buka panel langsung dan tetap berjalan setelah panel ditutup
+    if (allowed && (s.area === "kantor" || walk !== "off")) { play("open"); nav(item!.to); return; }
+    setFocus(s.id);
+  };
   const openTable = (pt: PlacedTable) => {
     if (can(me.role, "meja")) setTable(pt.table);
     else toast({ tone: "info", title: `Meja ${pt.table.code}`, body: "Pengelolaan meja dilakukan pelayan atau kasir." });
@@ -153,7 +166,7 @@ export default function Room({ panel = false }: { panel?: boolean }) {
 
       {/* judul sudut pandang */}
       {scene === "inside" && !panel && (
-        <div className={cx("pointer-events-none absolute top-3 z-40 hidden max-w-[min(420px,calc(100%-560px))] items-center gap-3 rounded-full border border-[#d4a857]/35 bg-[#1c0e15]/80 py-1.5 pr-5 pl-1.5 text-[#fbf1e2] shadow-[0_14px_40px_-18px_rgba(0,0,0,.8)] backdrop-blur-xl anim-rise md:flex", sideOpen ? "left-4" : "left-[76px]")}>
+        <div className={cx("pointer-events-none absolute top-3 z-40 hidden max-w-[min(420px,calc(100%-560px))] items-center gap-3 rounded-full border border-[#d4a857]/35 bg-[#1c0e15]/80 py-1.5 pr-5 pl-1.5 text-[#fbf1e2] shadow-[0_14px_40px_-18px_rgba(0,0,0,.8)] backdrop-blur-xl anim-rise md:flex", "left-4")}>
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[linear-gradient(135deg,#f6e7bf,#c09248)] font-display text-[1.1rem] font-semibold text-[#2a180c] italic">{(ws.settings.name.trim()[0] || "M").toUpperCase()}</span>
           <span className="min-w-0">
             <span className="block truncate font-display text-[1.12rem] leading-tight italic">{ws.settings.name}</span>
@@ -205,7 +218,7 @@ export default function Room({ panel = false }: { panel?: boolean }) {
               <Tool on={walk === "tps"} onClick={() => setWalk("tps")} icon={<User size={16} />} compact>Orang ketiga</Tool>
               <Tool on={walk === "fps"} onClick={() => setWalk("fps")} icon={<Camera size={16} />} compact>Orang pertama</Tool>
             </>}
-            {floors.length > 1 && <Tool on={false} onClick={() => setLift(true)} icon={<ArrowUpDown size={16} />} className="md:hidden" compact>Lt {floor.level}</Tool>}
+            {floors.length > 1 && <Tool on={false} onClick={() => setLift(true)} icon={<ArrowUpDown size={16} />} className="md:hidden">Lt {floor.level}</Tool>}
             {canShop && <><span className="mx-0.5 h-6 w-px bg-white/15" /><Tool on={false} onClick={() => go("market")} icon={<Plane size={16} />} compact>Supermarket</Tool></>}
           </div>
         </div>
@@ -228,14 +241,13 @@ export default function Room({ panel = false }: { panel?: boolean }) {
       <div aria-hidden className={cx("pointer-events-none absolute inset-0 z-50 bg-white transition-opacity duration-[450ms] ease-out", flash ? "opacity-100" : "opacity-0")} />
 
       {/* panel lift (HP) */}
-      {lift && (
-        <div className="fixed inset-0 z-50 grid place-items-end bg-ink/30 p-3 backdrop-blur-sm md:place-items-center" onClick={() => setLift(false)}>
+      {lift && createPortal(
+        <div className="fixed inset-0 z-[97] grid place-items-end bg-[#160b11]/40 p-3 pb-[calc(env(safe-area-inset-bottom)+12px)] backdrop-blur-sm anim-fade md:place-items-center" onClick={() => setLift(false)}>
           <div role="dialog" aria-modal="true" aria-label="Lift: pilih lantai" className="w-full max-w-xs overflow-hidden rounded-3xl bg-card shadow-2xl anim-rise" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-line px-5 py-4"><p className="font-display text-[1.2rem] italic">Lift · pilih lantai</p><button type="button" onClick={() => setLift(false)} aria-label="Tutup" className="grid size-9 place-items-center rounded-full hover:bg-paper"><X size={17} /></button></div>
-            <FloorList floors={floors} current={floor.id} onPick={(id) => { setFloorId(id); setLift(false); }} />
+            <FloorList floors={floors} current={floor.id} onPick={(id) => { setFloorId(id); setLift(false); play("tap"); }} />
           </div>
-        </div>
-      )}
+        </div>, document.body)}
       <TableSheet ws={ws} table={table} onClose={() => setTable(null)} />
     </div>
   );

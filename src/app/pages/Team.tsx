@@ -58,7 +58,7 @@ export default function Team() {
 
   return (
     <div>
-      <PageHead eyebrow="Lainnya" title="Tim" desc={`${activeCount} anggota aktif. Setiap orang masuk dengan email & kata sandinya sendiri, dan hanya melihat bagian sesuai perannya.`}
+      <PageHead how={["Tambah anggota dengan email, kata sandi awal, dan perannya.", "Setiap peran hanya melihat bagian yang dipakainya, misalnya koki hanya Dapur dan Persediaan.", "Nonaktifkan akun saat karyawan berhenti. Riwayat kerjanya tetap tersimpan."]} eyebrow="Lainnya" title="Tim" desc={`${activeCount} anggota aktif. Setiap orang masuk dengan email & kata sandinya sendiri, dan hanya melihat bagian sesuai perannya.`}
         actions={edit && <Button icon={<Plus size={17} />} onClick={() => setDraft({ id: uid("s"), name: "", role: "waiter", active: true, since: Date.now(), email: "", phone: "" })}>Tambah anggota</Button>} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">

@@ -144,7 +144,7 @@ export default function Kitchen() {
 
   return (
     <div>
-      <PageHead eyebrow="Dapur" title="Antrean masak" desc="Urut dari pesanan paling lama. Menekan “Masak” memotong bahan dari stok sesuai resep; “Siap” memanggil pelayan."
+      <PageHead how={["Tekan Masak saat mulai memasak. Bahan di stok terpotong sesuai resep.", "Tekan Siap saat hidangan selesai. Pelayan langsung mendapat notifikasi.", "Kartu bertanda merah berarti masak lebih lama dari perkiraan."]} eyebrow="Dapur" title="Antrean masak" desc="Urut dari pesanan paling lama. Menekan “Masak” memotong bahan dari stok sesuai resep; “Siap” memanggil pelayan."
         actions={<>
           <Segmented size="sm" label="Tampilkan" value={mine ? "mine" : "all"} onChange={(v) => setMine(v === "mine")} options={[{ value: "all", label: "Semua koki" }, { value: "mine", label: "Masakanku" }]} />
         </>} />

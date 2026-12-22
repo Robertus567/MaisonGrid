@@ -166,7 +166,7 @@ export default function Cashier() {
 
   return (
     <div>
-      <PageHead eyebrow="Kasir" title="Pembayaran" desc="Pilih tagihan, cek rinciannya, lalu terima pembayaran. Pemasukan otomatis tercatat di Keuangan."
+      <PageHead how={["Pilih tagihan dari daftar. Tagihan yang minta bayar ada di urutan teratas.", "Cek rinciannya. Pesanan yang sudah dibayar dari HP tamu otomatis dipotong.", "Pilih cara bayar lalu tekan Terima. Pemasukan tercatat di Keuangan."]} eyebrow="Kasir" title="Pembayaran" desc="Pilih tagihan, cek rinciannya, lalu terima pembayaran. Pemasukan otomatis tercatat di Keuangan."
         actions={<Button icon={<ShoppingBag size={17} />} onClick={() => setTakeaway(true)}>Pesanan bungkus</Button>} />
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5">
         <div className="card col-span-2 p-4 md:col-span-1"><p className="text-[0.8125rem] text-ink-3">Diterima hari ini</p><p className="font-display text-[1.5rem] font-semibold num">{money(todays.reduce((a, b) => a + b.payment!.total, 0))}</p><p className="text-[0.8125rem] text-ink-3">{todays.length} tagihan lunas</p></div>

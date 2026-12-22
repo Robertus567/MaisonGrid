@@ -36,7 +36,7 @@ export default function Tables() {
 
   return (
     <div>
-      <PageHead eyebrow="Pelayan" title="Meja & antar" desc="Ketuk meja untuk mendudukkan tamu, mencatat pesanan, atau mengirim tagihan ke kasir." />
+      <PageHead how={["Ketuk meja kosong untuk mendudukkan tamu dan mencatat jumlah orangnya.", "Hidangan yang sudah siap muncul di Siap diantar. Tekan Diantar setelah sampai di meja.", "Booking dari website tampil di bagian Booking. Tekan Tamu datang saat mereka tiba."]} eyebrow="Pelayan" title="Meja & antar" desc="Ketuk meja untuk mendudukkan tamu, mencatat pesanan, atau mengirim tagihan ke kasir." />
 
       <section aria-labelledby="siap" className="mb-6">
         <h2 id="siap" className="mb-2 flex items-center gap-2 font-sans text-[0.8125rem] font-bold tracking-[0.12em] uppercase text-ink-2"><HandPlatter size={15} className="text-forest" />Siap diantar <span className="rounded-full bg-paper-3 px-2 text-[11px] text-ink num">{ready.length}</span></h2>

@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell, CheckCheck, ChefHat, CircleDollarSign, Package, ClipboardList, Armchair, Globe, Users, AlertTriangle, type LucideIcon } from "lucide-react";
@@ -101,18 +102,26 @@ export function NoticePanel({ open, onClose, viewer, asGuest }: { open: boolean;
   if (!open) return null;
   const readAll = () => act({ type: "notice/read", ids: list.filter((n) => !n.readBy.includes(viewer.reader)).map((n) => n.id), reader: viewer.reader } as any, { asGuest, silent: true });
   return (
-    <div ref={ref} role="dialog" aria-label="Notifikasi" className="fixed inset-x-2 top-[60px] z-[95] max-h-[78dvh] overflow-hidden rounded-xl border border-line bg-card shadow-[var(--shadow-3)] anim-rise md:absolute md:inset-x-auto md:right-0 md:top-12 md:w-[420px]">
-      <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <div className="flex items-center gap-2"><Bell size={18} className="text-brass" /><h2 className="font-sans text-[1rem] font-semibold tracking-normal">Notifikasi</h2>{!!unread && <span className="text-[0.8125rem] text-ink-3">{unread} baru</span>}</div>
-        <button type="button" onClick={readAll} disabled={!unread} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[0.8125rem] font-semibold text-forest hover:bg-forest-soft disabled:opacity-40"><CheckCheck size={15} />Tandai semua dibaca</button>
+    // dipasang di <body>: induknya (bilah atas ber-blur) tidak boleh memotong / menggeser panel di HP
+    createPortal(
+    <div ref={ref} role="dialog" aria-label="Notifikasi" className="fixed inset-x-3 top-[calc(env(safe-area-inset-top)+64px)] z-[95] flex max-h-[min(78dvh,640px)] flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow-3)] anim-rise md:inset-x-auto md:right-4 md:w-[420px]">
+      <div className="flex shrink-0 items-center gap-2 border-b border-line py-2.5 pr-2 pl-4">
+        <Bell size={18} className="shrink-0 text-brass" />
+        <h2 className="font-sans text-[1rem] font-semibold tracking-normal whitespace-nowrap">Notifikasi</h2>
+        {!!unread && <span className="rounded-full bg-chili px-2 text-[0.72rem] font-bold leading-5 text-white num">{unread}</span>}
+        <span className="flex-1" />
+        <button type="button" onClick={readAll} disabled={!unread}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-semibold whitespace-nowrap text-forest transition-colors hover:bg-forest-soft disabled:text-ink-3 disabled:hover:bg-transparent">
+          <CheckCheck size={16} />{unread ? "Tandai dibaca" : "Semua sudah dibaca"}
+        </button>
       </div>
-      <div className="max-h-[calc(78dvh-56px)] overflow-y-auto px-2 py-2 scroll-thin">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2 scroll-thin">
         <NoticeList compact list={list} reader={viewer.reader} onPick={(n) => {
           act({ type: "notice/read", ids: [n.id], reader: viewer.reader } as any, { asGuest, silent: true });
           onClose();
           if (n.link) nav(asGuest ? n.link.replace("/tamu", location.pathname.split("/").slice(0, 3).join("/")) : n.link);
         }} />
       </div>
-    </div>
+    </div>, document.body)
   );
 }
