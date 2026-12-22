@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Receipt as ReceiptIcon, Banknote, QrCode, CreditCard, Landmark, ShoppingBag, Printer, AlertCircle, CheckCircle2, ChevronRight, DoorOpen, HandCoins, Utensils } from "lucide-react";
 import { useWs, act, useMe } from "../../store/ws";
 import type { Bill, PayMethod } from "../../domain/types";
-import { billPlace, billStage, BILL_STAGE_LABEL, billTotals, payBlockers, readyToServe } from "../../domain/logic";
+import { billPlace, billStage, BILL_STAGE_LABEL, billTotals, payBlockers, readyToServe, discountCap, CASHIER_DISC_MAX_PCT } from "../../domain/logic";
 import { PAY_LABEL } from "../../domain/reducer";
 import { Badge, Button, Card, CardHead, Empty, Field, Input, Modal, PageHead, Segmented } from "../../ui/kit";
 import { cx, money, startOfDay, time, uid } from "../../lib/format";
@@ -35,7 +35,8 @@ function PayPanel({ bill, onPaid }: { bill: Bill; onPaid: (b: Bill) => void }) {
   const me = useMe()!;
   const boss = me.role === "owner" || me.role === "deputy";
   // diskon penuh = makan gratis: hanya pemilik/wakil, dan tombolnya tidak boleh berbunyi "lunas" bila tidak ada uang masuk
-  const discErr = discount > t.subtotal ? "Diskon tidak boleh melebihi subtotal." : discount > 0 && discount >= t.subtotal && !boss ? "Diskon penuh (gratis) hanya bisa diberikan pemilik atau wakil pemilik." : null;
+  const cap = discountCap(t.subtotal, boss);
+  const discErr = discount > t.subtotal ? "Diskon tidak boleh melebihi subtotal." : discount > cap ? `Diskon di atas ${CASHIER_DISC_MAX_PCT}% (maks. ${money(cap)}) hanya bisa diberikan pemilik atau wakil pemilik.` : null;
   // tamu yang sudah membayar sebagian dari HP: kasir hanya menagih sisanya
   const due = Math.max(0, t.total - t.paid);
   const pay = () => {
@@ -69,7 +70,7 @@ function PayPanel({ bill, onPaid }: { bill: Bill; onPaid: (b: Bill) => void }) {
               })}
             </div>
           </Field>
-          <Field label="Diskon (opsional)" error={discErr} hint="Potongan rupiah sebelum pajak, misal promo atau pelanggan setia.">
+          <Field label="Diskon (opsional)" error={discErr} hint={boss ? "Potongan rupiah sebelum pajak, misal promo atau pelanggan setia." : `Potongan rupiah sebelum pajak. Kasir maks. ${CASHIER_DISC_MAX_PCT}% (${money(cap)}); lebih dari itu oleh pemilik atau wakil.`}>
             <Input inputMode="numeric" prefix="Rp" value={disc} onChange={(e) => setDisc(e.target.value.replace(/\D/g, "") ? Number(e.target.value.replace(/\D/g, "")).toLocaleString("id-ID") : "")} placeholder="0" invalid={!!discErr} />
           </Field>
           {method === "cash" && (
@@ -171,9 +172,9 @@ export default function Cashier() {
     <div>
       <PageHead how={["Pilih tagihan dari daftar. Tagihan yang minta bayar ada di urutan teratas.", "Cek rinciannya. Pesanan yang sudah dibayar dari HP tamu otomatis dipotong.", "Pilih cara bayar lalu tekan Terima. Pemasukan tercatat di Keuangan."]} eyebrow="Kasir" title="Pembayaran" desc="Pilih tagihan, cek rinciannya, lalu terima pembayaran. Pemasukan otomatis tercatat di Keuangan."
         actions={<Button icon={<ShoppingBag size={17} />} onClick={() => setTakeaway(true)}>Pesanan bungkus</Button>} />
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5">
-        <div className="card col-span-2 p-4 md:col-span-1"><p className="text-[0.8125rem] text-ink-3">Diterima hari ini</p><p className="font-display text-[1.5rem] font-semibold num">{money(todays.reduce((a, b) => a + b.payment!.total, 0))}</p><p className="text-[0.8125rem] text-ink-3">{todays.length} tagihan lunas</p></div>
-        {(Object.keys(PAY_LABEL) as PayMethod[]).map((m) => <div key={m} className="card p-4"><p className="text-[0.8125rem] text-ink-3">{PAY_LABEL[m]}</p><p className="font-semibold num">{money(byMethod[m] || 0)}</p></div>)}
+      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-5">
+        <div className="card @container col-span-2 p-4 md:col-span-4 xl:col-span-1"><p className="text-[0.8125rem] text-ink-3">Diterima hari ini</p><p className="font-display text-[min(1.5rem,12.5cqw)] font-semibold whitespace-nowrap num">{money(todays.reduce((a, b) => a + b.payment!.total, 0))}</p><p className="text-[0.8125rem] text-ink-3">{todays.length} tagihan lunas</p></div>
+        {(Object.keys(PAY_LABEL) as PayMethod[]).map((m) => <div key={m} className="card @container p-4"><p className="text-[0.8125rem] text-ink-3">{PAY_LABEL[m]}</p><p className="text-[min(1rem,12.5cqw)] font-semibold whitespace-nowrap num">{money(byMethod[m] || 0)}</p></div>)}
       </div>
       {wide ? (
         <div className="grid grid-cols-[minmax(320px,420px)_1fr] gap-5">

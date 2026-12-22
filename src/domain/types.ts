@@ -348,6 +348,8 @@ export interface WorkspaceState {
   site: Site;
   /** draf website yang sedang disunting; tamu tetap melihat `site` sampai pemilik menekan Terbitkan */
   siteDraft?: Site;
+  /** versi data contoh (hanya rumah makan demo) */
+  seedRev?: number;
   counters: Counters;
   /** true bila ini rumah makan contoh untuk mode coba */
   demo?: boolean;

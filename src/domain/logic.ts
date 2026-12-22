@@ -106,8 +106,12 @@ export function billableLines(s: WorkspaceState, billId: string) {
 }
 
 /** Subtotal → layanan, pajak, total (aturan yang sama untuk tagihan dan pembayaran di muka). */
+/** Batas diskon untuk kasir (persen dari subtotal). Di atas batas ini hanya pemilik atau wakil pemilik. */
+export const CASHIER_DISC_MAX_PCT = 20;
+export const discountCap = (subtotal: number, boss: boolean) => (boss ? subtotal : Math.floor((subtotal * CASHIER_DISC_MAX_PCT) / 100));
+
 export function chargeOf(s: Pick<WorkspaceState, "settings">, subtotal: number, discount = 0) {
-  const disc = Math.min(Math.max(0, discount), subtotal);
+  const disc = Math.min(Math.max(0, Number.isFinite(discount) ? Math.round(discount) : 0), subtotal);
   const base = subtotal - disc;
   const service = Math.round((base * s.settings.servicePct) / 100);
   const tax = Math.round(((base + service) * s.settings.taxPct) / 100);
@@ -318,6 +322,13 @@ export function billCost(s: Pick<WorkspaceState, "orders" | "menu" | "ingredient
   return Math.round(c);
 }
 /** Modal bahan dari penjualan dalam periode: tagihan yang lunas + rekap penjualan lama yang membawa angka modal. */
+/** Penjualan yang dicatat manual (tanpa tagihan & tanpa data modal): tidak bisa dihitung labanya. */
+export function uncostedSales(s: WorkspaceState, from: number, to: number) {
+  let v = 0;
+  for (const f of s.finance) if (f.type === "in" && f.category === "Penjualan" && !f.ref && !f.cost && f.at >= from && f.at < to) v += f.amount;
+  return v;
+}
+
 export function cogs(s: WorkspaceState, from: number, to: number) {
   let c = 0;
   for (const b of s.bills) if (b.status === "paid" && b.payment && b.payment.paidAt >= from && b.payment.paidAt < to) c += b.payment.cost ?? billCost(s, b.id);

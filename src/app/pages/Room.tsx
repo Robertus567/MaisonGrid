@@ -211,15 +211,15 @@ export default function Room({ panel = false }: { panel?: boolean }) {
       {scene === "inside" && !busy && !focus && !panel && (
         <div className="absolute inset-x-0 bottom-4 z-10 flex justify-center px-3">
           <div role="toolbar" aria-label="Kendali kamera" className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-[#d4a857]/35 bg-[linear-gradient(135deg,#2a1320f2,#160b11f2)] p-1.5 text-[#fbf1e2] shadow-[0_18px_50px_-18px_rgba(0,0,0,.8)] backdrop-blur no-scrollbar">
-            <Tool on={walk === "off" && !focus} onClick={() => { setWalk("off"); clearFocus(); }} icon={<Eye size={16} />} compact={walk !== "off"}>Lihat semua</Tool>
-            <Tool on={walk !== "off"} onClick={() => { clearFocusSilently(); setWalk(walk === "off" ? "tps" : "off"); play("open"); }} icon={<Footprints size={16} />}>Mode jalan</Tool>
+            <Tool on={walk === "off" && !focus} onClick={() => { setWalk("off"); clearFocus(); }} icon={<Eye size={16} />} compact={walk !== "off"}><span className="max-[379px]:hidden">Lihat semua</span><span className="min-[380px]:hidden">Semua</span></Tool>
+            <Tool on={walk !== "off"} onClick={() => { clearFocusSilently(); setWalk(walk === "off" ? "tps" : "off"); play("open"); }} icon={<Footprints size={16} />}><span className="max-[379px]:hidden">Mode jalan</span><span className="min-[380px]:hidden">Jalan</span></Tool>
             {walk !== "off" && <>
               <span className="mx-0.5 h-6 w-px bg-white/15" />
               <Tool on={walk === "tps"} onClick={() => setWalk("tps")} icon={<User size={16} />} compact>Orang ketiga</Tool>
               <Tool on={walk === "fps"} onClick={() => setWalk("fps")} icon={<Camera size={16} />} compact>Orang pertama</Tool>
             </>}
             {floors.length > 1 && <Tool on={false} onClick={() => setLift(true)} icon={<ArrowUpDown size={16} />} className="md:hidden">Lt {floor.level}</Tool>}
-            {canShop && <><span className="mx-0.5 h-6 w-px bg-white/15" /><Tool on={false} onClick={() => go("market")} icon={<Plane size={16} />} compact>Supermarket</Tool></>}
+            {canShop && <><span className="mx-0.5 h-6 w-px bg-white/15 max-sm:mx-0" /><Tool on={false} onClick={() => go("market")} icon={<Plane size={16} />} compact>Supermarket</Tool></>}
           </div>
         </div>
       )}
@@ -333,6 +333,6 @@ function FloorList({ floors, current, onPick }: { floors: { id: string; level: n
 
 function Tool({ on, onClick, icon, children, disabled, className, compact }: { on: boolean; onClick: () => void; icon: React.ReactNode; children: React.ReactNode; disabled?: boolean; className?: string; compact?: boolean }) {
   return <button type="button" onClick={onClick} disabled={disabled} aria-pressed={on} title={typeof children === "string" ? children : undefined}
-    className={cx("inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-semibold whitespace-nowrap transition-all disabled:opacity-40", compact && "max-sm:px-3", on ? "bg-[linear-gradient(135deg,#f6e7bf,#c09248)] text-[#2a180c] shadow-[0_6px_18px_-8px_rgba(212,168,87,.8)]" : "text-[#fbf1e2]/80 hover:bg-white/10 hover:text-white", className)}>
+    className={cx("inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-semibold whitespace-nowrap transition-all disabled:opacity-40 max-sm:gap-1 max-sm:px-2.5", compact && "max-sm:px-2.5", on ? "bg-[linear-gradient(135deg,#f6e7bf,#c09248)] text-[#2a180c] shadow-[0_6px_18px_-8px_rgba(212,168,87,.8)]" : "text-[#fbf1e2]/80 hover:bg-white/10 hover:text-white", className)}>
     {icon}<span className={compact ? "max-sm:sr-only" : undefined}>{children}</span></button>;
 }

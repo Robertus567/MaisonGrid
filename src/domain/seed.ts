@@ -5,6 +5,10 @@ const H = 3600000, M = 60000, D = 86400000;
 
 export const DEMO_NAME = "Maison Céleste";
 export const DEMO_DOMAIN = "maisonceleste.id";
+/** Versi data contoh. Naikkan bila isi contoh berubah, supaya demo lama di perangkat diganti yang baru. */
+export const SEED_REV = 2;
+/** Awal hari dalam WIB (UTC+7), dalam milidetik UTC: sama di server (UTC) maupun di HP. */
+const wibDayStart = (t: number) => t - ((t + 7 * 3_600_000) % 86_400_000);
 
 export function defaultSettings(name = DEMO_NAME): Settings {
   return {
@@ -332,8 +336,9 @@ export function seedDemo(id: string, now = Date.now()): WorkspaceState {
 
   // Riwayat 14 hari: penjualan per tagihan (dirangkum) + belanja
   for (let d = 14; d >= 1; d--) {
-    const day = new Date(now - d * D); day.setHours(12, 0, 0, 0);
-    const weekend = [0, 6].includes(day.getDay());
+    // tengah hari WIB pada hari ke-d sebelum hari ini (bukan jam server, supaya rekap tidak bergeser ke hari berikutnya)
+    const day = new Date(wibDayStart(now) - d * D + 12 * H);
+    const weekend = [0, 6].includes(new Date(day.getTime() + 7 * H).getUTCDay());
     const sales = Math.round((weekend ? 3_600_000 : 2_300_000) * (0.85 + ((d * 37) % 30) / 100) / 1000) * 1000;
     finance.push({ id: `f-s${d}`, type: "in", category: "Penjualan", amount: sales, method: "cash", note: `Rekap penjualan ${weekend ? "akhir pekan" : "harian"} (${Math.round(sales / 52000)} tagihan)`, at: day.getTime() + 9 * H, by: "s-cashier", auto: true, cost: Math.round(sales * (0.31 + ((d * 7) % 6) / 100)) });
     if (d % 3 === 0) {
@@ -345,8 +350,7 @@ export function seedDemo(id: string, now = Date.now()): WorkspaceState {
     if (d === 7) finance.push({ id: "f-gas", type: "out", category: "Gas", amount: 420_000, method: "cash", note: "Isi ulang 2 tabung gas 12 kg", at: day.getTime(), by: "s-deputy", auto: false });
   }
   // pagi ini: dua tagihan lunas
-  const today = new Date(now); today.setHours(0, 0, 0, 0);
-  const t0 = Math.max(today.getTime() + 9 * H, now - 3 * H);
+  const t0 = Math.min(now - 70 * M, Math.max(wibDayStart(now) + 9 * H, now - 3 * H));
   bills.push({ id: "b-p1", no: `T-${String(++billNo).padStart(4, "0")}`, type: "dinein", tableId: "t-A1", guestName: "Bu Wati", guests: 3, status: "paid", openedAt: t0, openedBy: "s-waiter",
     payment: { method: "qris", subtotal: 101000, discount: 0, service: 0, tax: 10100, total: 111100, received: 111100, change: 0, paidAt: t0 + 50 * M, cashierId: "s-cashier" }, leftAt: t0 + 58 * M, leftBy: "s-waiter" });
   orders.push({ id: "o-p1", no: `P-${++orderNo}`, billId: "b-p1", source: "staff", createdBy: "s-waiter", status: "confirmed", createdAt: t0 + M, confirmedAt: t0 + M, note: "",
@@ -360,7 +364,7 @@ export function seedDemo(id: string, now = Date.now()): WorkspaceState {
   finance.push({ id: "f-today2", type: "in", category: "Penjualan", amount: 107800, method: "debit", note: `T-${String(billNo).padStart(4, "0")} · Meja B5`, ref: "b-b5", at: now - 3 * M, by: "s-cashier", auto: true });
 
   const s: WorkspaceState = {
-    demo: true,
+    demo: true, seedRev: SEED_REV,
     v: 1, id, createdAt: now,
     settings: { ...defaultSettings(), ingCategories: ["Kebersihan"] },
     staff, floors, tables: tables.map((t) => (t.id === "t-A4" ? { ...t, needsCleaning: true } : t)),

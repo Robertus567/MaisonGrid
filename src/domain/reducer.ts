@@ -5,7 +5,7 @@ import type {
 } from "./types.js";
 import {
   availabilityAll, billTotals, ingredientState, openBillOfTable, payBlockers, tableLabel, billPlace, staffName,
-  linesCharge, billCost, heldBooking, bookingClash, bookingBlocked, BOOK_GRACE_MIN,
+  linesCharge, billCost, heldBooking, bookingClash, bookingBlocked, BOOK_GRACE_MIN, discountCap, CASHIER_DISC_MAX_PCT,
 } from "./logic.js";
 import type { Booking } from "./types.js";
 import { money, qtyUnit } from "../lib/format.js";
@@ -238,7 +238,10 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       const blockers = payBlockers(s, b);
       if (blockers.length) fail(blockers[0]);
       const t = billTotals(s, b, a.discount);
-      if (t.discount > 0 && t.discount >= t.subtotal && !isRole(a.actor, "owner", "deputy")) fail("Diskon penuh (gratis) hanya bisa diberikan pemilik atau wakil pemilik.");
+      if (!Number.isFinite(a.discount) || a.discount < 0) fail("Diskon tidak valid.");
+      if (a.discount > t.subtotal) fail("Diskon tidak boleh melebihi subtotal.");
+      if (t.discount > discountCap(t.subtotal, isRole(a.actor, "owner", "deputy"))) fail(`Diskon di atas ${CASHIER_DISC_MAX_PCT}% (maks. ${money(discountCap(t.subtotal, false))}) hanya bisa diberikan pemilik atau wakil pemilik.`);
+      if (a.method === "cash" && !Number.isFinite(a.received)) fail("Jumlah uang diterima tidak valid.");
       // yang ditagih kasir hanya sisa setelah pembayaran di muka dari HP tamu
       const due = Math.max(0, t.total - t.paid);
       if (a.method === "cash" && a.received < due) fail(`Uang diterima kurang ${money(due - a.received)}.`);

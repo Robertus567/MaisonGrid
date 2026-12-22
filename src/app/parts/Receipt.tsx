@@ -38,7 +38,7 @@ export function Receipt({ ws, bill }: { ws: WorkspaceState; bill: Bill }) {
         {!!p.tax && <div className="flex justify-between"><span>Pajak {ws.settings.taxPct}%</span><span>{money(p.tax)}</span></div>}
         <div className="mt-1 flex justify-between text-[14px] font-semibold"><span>TOTAL</span><span>{money(p.total)}</span></div>
         <div className="flex justify-between"><span>{PAY_LABEL[p.method]}</span><span>{money(p.received)}</span></div>
-        {p.method === "cash" && <div className="flex justify-between"><span>Kembali</span><span>{money(p.change)}</span></div>}
+        {p.method === "cash" && <div className="flex justify-between"><span>Kembalian</span><span>{money(p.change)}</span></div>}
       </>)}
       <p className="my-2 border-t border-dashed border-[#999]" />
       <p className="text-center">Terima kasih sudah makan di sini.</p>

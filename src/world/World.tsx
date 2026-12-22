@@ -219,9 +219,28 @@ function fitPose(box: Box2, aspect: number, fov: number) {
   const t = Math.tan(THREE.MathUtils.degToRad(fov / 2));
   const needV = (deep * Math.sin(elev) + 2.6 * Math.cos(elev)) / (2 * t);
   const needH = wide / (2 * t * aspect);
-  const dist = Math.max(needV, needH) * (portrait ? 1.58 : 1.1) + 2.5;
+  let dist = Math.max(needV, needH) * (portrait ? 1.05 : 1.1) + 2.5;
   const dir = portrait ? new THREE.Vector3(Math.cos(elev), Math.sin(elev), Math.cos(elev) * 0.22).normalize() : new THREE.Vector3(0.12, Math.sin(elev), Math.cos(elev)).normalize();
   const target = new THREE.Vector3(cx, 0.4, cz + 0.4);
+  if (portrait) {
+    // HP: mundurkan kamera sampai semua sudut gedung (lantai & atas dinding) masuk layar dengan sisa tepi,
+    // karena sisi yang dekat kamera tampak lebih lebar daripada perkiraan rumus di atas
+    const cam = new THREE.PerspectiveCamera(fov, aspect, 0.1, 500);
+    const pts: THREE.Vector3[] = [];
+    for (const x of [box.x0, box.x1]) for (const z of [box.z0, box.z1]) for (const y of [0, 2.6]) pts.push(new THREE.Vector3(x, y, z));
+    const v = new THREE.Vector3();
+    for (let i = 0; i < 60; i++) {
+      cam.position.copy(target).addScaledVector(dir, dist); cam.lookAt(target); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+      // geser ke tengah layar dulu (gedung miring membuat satu sisi lebih lebar), baru cek muat
+      let lo = Infinity, hi = -Infinity, lo2 = Infinity, hi2 = -Infinity;
+      for (const p of pts) { v.copy(p).project(cam); lo = Math.min(lo, v.x); hi = Math.max(hi, v.x); lo2 = Math.min(lo2, v.y); hi2 = Math.max(hi2, v.y); }
+      const halfH = dist * Math.tan(THREE.MathUtils.degToRad(fov / 2)), halfW = halfH * aspect;
+      const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+      target.addScaledVector(right, ((lo + hi) / 2) * halfW).addScaledVector(up, ((lo2 + hi2) / 2) * halfH * 0.5);
+      if (hi - lo <= 1.72 && hi2 - lo2 <= 1.48) break;
+      dist *= 1.04;
+    }
+  }
   return { pos: target.clone().add(dir.multiplyScalar(dist)), target };
 }
 const poseOf = (c: CamPose, aspect = 1.6) => {
@@ -347,7 +366,7 @@ function Rig(p: WorldProps & { plan: FloorPlan }) {
   if (walk !== "off" || scene === "trip") return null;
   const focus = !!p.focus || !!p.tableFocus || (scene === "market");
   return <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.1} autoRotate={p.autoRotate && !busy} autoRotateSpeed={0.35} enabled={!busy} enablePan={!focus}
-    minDistance={focus ? 1.2 : 6} maxDistance={focus ? (scene === "market" ? 14 : 9) : 70} maxPolarAngle={focus ? Math.PI * 0.52 : Math.PI * 0.45} minPolarAngle={focus ? 0.35 : 0.15} />;
+    minDistance={focus ? 1.2 : 6} maxDistance={focus ? (scene === "market" ? 14 : 9) : 120} maxPolarAngle={focus ? Math.PI * 0.52 : Math.PI * 0.45} minPolarAngle={focus ? 0.35 : 0.15} />;
 }
 
 /* ===== Mode jalan: orang ketiga (TPS) & orang pertama (FPS) dengan karakter maid ===== */

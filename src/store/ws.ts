@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { CustomerProfile, Staff, WorkspaceState } from "../domain/types";
 import { reduce, DomainError, type Action, type ActionInput, type Actor } from "../domain/reducer";
-import { seedDemo, seedFresh } from "../domain/seed";
+import { seedDemo, seedFresh, SEED_REV } from "../domain/seed";
 import { uid } from "../lib/format";
 import { toast } from "./toast";
 
@@ -432,7 +432,7 @@ export async function ensureDemo(): Promise<string> {
   const st = useWs.getState();
   let id: string | null = null;
   try { id = localStorage.getItem("mg:demo"); } catch {}
-  const fresh = () => { const w = useWs.getState(); return w.status === "ready" && !!w.ws?.demo && w.ws.id === id && !!w.ws.staff.find((x) => x.id === "s-owner")?.email; };
+  const fresh = () => { const w = useWs.getState(); return w.status === "ready" && !!w.ws?.demo && w.ws.id === id && w.ws.seedRev === SEED_REV && !!w.ws.staff.find((x) => x.id === "s-owner")?.email; };
   if (id) { await st.boot(id); if (!fresh()) id = null; }
   if (!id) { id = await st.createDemo(); try { localStorage.setItem("mg:demo", id); } catch {} }
   return id;

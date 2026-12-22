@@ -49,7 +49,7 @@ export default function Dashboard() {
     <div>
       <PageHead eyebrow={dateLong(now)} title={`${greet}, ${shortName(me.name)}.`} desc={`Ini keadaan ${ws.settings.name} sekarang. Hal yang mendesak dikumpulkan di bagian “Perlu ditangani”.`} />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Penjualan hari ini" value={money(sales)} sub={diff === null ? (salesYFull ? `Kemarin seharian ${money(salesYFull)}` : "Kemarin belum ada penjualan") : <span className={cx("inline-flex items-center gap-1", diff >= 0 ? "text-ok" : "text-bad")}>{diff >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}{Math.abs(diff)}% dibanding jam yang sama kemarin</span>} />
+        <Kpi label="Penjualan hari ini" value={money(sales)} sub={diff === null ? (salesYFull ? `Kemarin seharian ${money(salesYFull)}` : "Kemarin belum ada penjualan") : <span className={cx("inline-flex items-center gap-1", diff >= 0 ? "text-ok" : "text-bad")}>{diff >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}{`${diff >= 0 ? "Naik" : "Turun"} ${Math.abs(diff)}% dibanding jam yang sama kemarin`}</span>} />
         <Kpi label="Tagihan lunas" value={String(tBills.length)} sub={tBills.length ? `Rata-rata ${money(tBills.reduce((t, b) => t + b.payment!.total, 0) / tBills.length)}` : "Belum ada"} />
         <Kpi label="Tamu sedang dilayani" value={String(openBills.length)} sub={`${ws.tables.filter((t) => tableState(ws, t) !== "free").length} dari ${ws.tables.length} meja terpakai`} />
         <Kpi label="Rata-rata masak" value={avgCook ? `${avgCook} menit` : "–"} sub={late.length ? <span className="text-bad">{late.length} pesanan lewat {ws.settings.lateAfterMin} menit</span> : "Tidak ada yang terlambat"} />
@@ -117,7 +117,7 @@ export default function Dashboard() {
 }
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub: React.ReactNode }) {
-  return <div className="card px-4 py-4 md:px-5"><p className="text-[0.8125rem] font-semibold text-ink-2">{label}</p><p className="mt-1 font-display text-[1.5rem] leading-tight num md:text-[1.875rem]">{value}</p><p className="mt-1 text-[0.75rem] text-ink-3">{sub}</p></div>;
+  return <div className="card @container px-4 py-4 md:px-5"><p className="text-[0.8125rem] font-semibold text-ink-2">{label}</p><p className="mt-1 font-display text-[min(1.875rem,13cqw)] leading-tight whitespace-nowrap num">{value}</p><p className="mt-1 text-[0.75rem] text-ink-3">{sub}</p></div>;
 }
 function Alert({ icon, tone, title, body, to }: { icon: React.ReactNode; tone: "warn" | "bad"; title: string; body: string; to: string }) {
   return (

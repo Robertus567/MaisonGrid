@@ -4,7 +4,7 @@ import { useWs, act, useMe } from "../../store/ws";
 import type { FinanceCategory, PayMethod } from "../../domain/types";
 import { canEdit } from "../../domain/roles";
 import { PAY_LABEL } from "../../domain/reducer";
-import { staffName, salesNet, cogs } from "../../domain/logic";
+import { staffName, salesNet, cogs, uncostedSales } from "../../domain/logic";
 import { Badge, Button, Card, CardHead, Field, Input, Modal, PageHead, Segmented, Select, Empty } from "../../ui/kit";
 import { Bars, SERIES } from "../../ui/Bars";
 import { DAY, cx, dateShort, money, startOfDay, time, uid } from "../../lib/format";
@@ -29,7 +29,10 @@ export default function Finance() {
   const outSum = entries.filter((e) => e.type === "out").reduce((t, e) => t + e.amount, 0);
   const sales = salesNet(ws, from, today + DAY);
   const hpp = cogs(ws, from, today + DAY);
-  const gross = sales - hpp;
+  // penjualan manual tanpa data modal tidak ikut laba kotor, supaya margin tidak tampak 100%
+  const manual = Math.min(uncostedSales(ws, from, today + DAY), Math.max(0, sales));
+  const costed = sales - manual;
+  const gross = costed - hpp;
   const cash = inSum - outSum;
   const byCat = useMemo(() => {
     const m = new Map<string, number>();
@@ -70,7 +73,7 @@ export default function Finance() {
         <div className="card px-5 py-4">
           <p className="text-[0.8125rem] font-semibold text-ink-2">Laba kotor</p>
           <p className={cx("mt-1 font-display text-[1.75rem] leading-tight num", gross < 0 && "text-bad")}>{gross < 0 ? "−" : ""}{money(Math.abs(gross))}</p>
-          <p className="text-[0.75rem] text-ink-3">{sales ? `Penjualan ${money(sales)} − modal bahan ${money(hpp)} · margin ${Math.round((gross / sales) * 100)}%` : "Belum ada penjualan"}</p>
+          <p className="text-[0.75rem] text-ink-3">{costed > 0 ? `Penjualan ${money(costed)} − modal bahan ${money(hpp)} · margin ${Math.round((gross / costed) * 100)}%` : "Belum ada penjualan dari kasir"}{manual > 0 ? ` · ${money(manual)} penjualan manual tidak dihitung (modal tidak diketahui)` : ""}</p>
         </div>
         <div className="card px-5 py-4">
           <p className="text-[0.8125rem] font-semibold text-ink-2">Selisih kas</p>
@@ -81,7 +84,7 @@ export default function Finance() {
       <div className="mb-5 grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Card>
           <CardHead title={`Arus kas ${days} hari terakhir`} desc="Arahkan kursor atau fokus ke batang untuk melihat angkanya." />
-          <Bars data={chart} series={[{ name: "Masuk", color: SERIES.in }, { name: "Keluar", color: SERIES.out }]} height={220} />
+          <Bars data={chart} series={[{ name: "Uang masuk", color: SERIES.in }, { name: "Uang keluar", color: SERIES.out }]} height={220} />
         </Card>
         <Card>
           <CardHead title="Ke mana uang keluar" />
@@ -104,7 +107,7 @@ export default function Finance() {
       <Card pad={false}>
         <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center">
           <h2 className="flex-1 font-sans text-[1rem] font-semibold tracking-normal">Buku kas</h2>
-          <Segmented size="sm" label="Jenis" value={kind} onChange={setKind} options={[{ value: "all", label: "Semua" }, { value: "in", label: "Masuk" }, { value: "out", label: "Keluar" }]} />
+          <Segmented size="sm" label="Jenis" value={kind} onChange={setKind} options={[{ value: "all", label: "Semua" }, { value: "in", label: "Uang masuk" }, { value: "out", label: "Uang keluar" }]} />
           <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={exportCsv}>Unduh CSV</Button>
         </div>
         {!ledger.length ? <Empty title="Belum ada catatan" desc="Catatan muncul otomatis saat ada pembayaran atau belanja." /> : (

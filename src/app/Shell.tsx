@@ -55,7 +55,7 @@ export function Guard({ area, children }: { area: Area; children: ReactNode }) {
   if (!can(me.role, area))
     return (
       <div className="mx-auto max-w-lg py-16 text-center">
-        <h1 className="text-[1.75rem] font-semibold">Bagian ini bukan untuk {ROLE_LABEL[me.role].toLowerCase()}</h1>
+        <h1 className="text-[1.75rem] font-semibold">{`Bagian ini bukan untuk peran ${ROLE_LABEL[me.role]}`}</h1>
         <p className="mt-2 text-ink-2">Supaya layarmu tetap ringkas, MaisonGrid hanya menampilkan bagian yang kamu perlukan. Minta pemilik bila butuh akses.</p>
         <Link to="/app" className="btn-shine mt-5 inline-flex h-11 items-center rounded-full bg-forest px-5 font-semibold text-[#fff7ec]">Kembali ke ruang</Link>
       </div>

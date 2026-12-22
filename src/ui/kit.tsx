@@ -331,7 +331,7 @@ export function Toaster() {
   const list = useToasts((s) => s.list);
   const drop = useToasts((s) => s.drop);
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[84px] z-[120] flex flex-col items-center gap-2 px-3 md:bottom-6 md:right-6 md:left-auto md:items-end">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[max(12px,env(safe-area-inset-top))] z-[120] flex flex-col items-center gap-2 px-3 md:top-[76px] md:right-3 md:left-auto md:w-[clamp(250px,calc(50vw-232px),380px)] md:items-end md:px-0">
       {list.slice(-3).map((t) => {
         const Icon = t.tone === "good" ? CheckCircle2 : t.tone === "bad" ? XCircle : t.tone === "warn" ? AlertTriangle : Info;
         const c = t.tone === "good" ? "text-ok" : t.tone === "bad" ? "text-bad" : t.tone === "warn" ? "text-warn" : "text-sky";
