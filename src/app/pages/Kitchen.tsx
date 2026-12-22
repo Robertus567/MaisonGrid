@@ -8,7 +8,6 @@ import type { Order, OrderItem, Bill, MenuItem } from "../../domain/types";
 import { Badge, Button, Empty, Modal, PageHead, ReasonDialog, Segmented } from "../../ui/kit";
 import { cx, minutesSince, qtyUnit, time } from "../../lib/format";
 import { useNow } from "../useNow";
-import { useLayoutEffect } from "react";
 import { FoodArt } from "../../ui/FoodArt";
 
 type Col = "antre" | "masak" | "siap";
@@ -20,16 +19,6 @@ const TONE = {
   late: { border: "border-bad", bar: "bg-bad", code: "bg-bad text-white", soft: "bg-bad-soft", text: "text-bad" },
 } as const;
 
-function useWidth(el: HTMLElement | null) {
-  const [w, setW] = useState(0);
-  useLayoutEffect(() => {
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
-    ro.observe(el); setW(el.getBoundingClientRect().width);
-    return () => ro.disconnect();
-  }, [el]);
-  return w;
-}
 
 /** Keterangan warna & ikon tiket. */
 function Legend() {
@@ -49,9 +38,7 @@ export default function Kitchen() {
   const ws = useWs((s) => s.ws)!;
   const me = useMe()!;
   const now = useNow(15000);
-  const [box, setBox] = useState<HTMLDivElement | null>(null);
-  const wide = useWidth(box) >= 940;
-  const [col, setCol] = useState<Col>("antre");
+  const [pick, setPick] = useState<Col | null>(null);
   const [mine, setMine] = useState(false);
   const [voiding, setVoiding] = useState<{ o: Order; it: OrderItem } | null>(null);
   const [recipe, setRecipe] = useState<{ m: MenuItem; qty: number } | null>(null);
@@ -87,7 +74,7 @@ export default function Kitchen() {
             <p className="truncate text-[0.75rem] text-ink-3">{bill.guestName || "Tamu"}{o.source === "guest" ? " · pesan sendiri" : ""}</p>
           </div>
         </header>
-        <dl className="mx-4 mb-3 grid grid-cols-3 overflow-hidden rounded-xl border border-line text-center">
+        <dl className="mx-4 mb-2.5 grid grid-cols-3 overflow-hidden rounded-xl border border-line text-center">
           <div className="px-1.5 py-1.5"><dt className="flex items-center justify-center gap-1 text-[0.66rem] font-semibold tracking-wide text-ink-3 uppercase"><LogIn size={11} /><span data-en="Time in">Masuk</span></dt><dd className="num text-[0.9rem] font-semibold">{time(inAt)}</dd></div>
           <div className="border-x border-line px-1.5 py-1.5"><dt className="flex items-center justify-center gap-1 text-[0.66rem] font-semibold tracking-wide text-ink-3 uppercase"><Target size={11} />Target</dt><dd className="num text-[0.9rem] font-semibold">{stage === "masak" ? time(dueAt) : `${target}′`}</dd></div>
           <div className={cx("px-1.5 py-1.5", TONE[tone].soft)}><dt className="flex items-center justify-center gap-1 text-[0.66rem] font-semibold tracking-wide text-ink-3 uppercase"><Timer size={11} />{stage === "masak" ? "Dimasak" : "Menunggu"}</dt><dd className={cx("num text-[0.9rem] font-bold", TONE[tone].text)}>{since}′</dd></div>
@@ -124,19 +111,27 @@ export default function Kitchen() {
   };
 
   const counts = { antre: queue.reduce((a, t) => a + t.items.length, 0), masak: cooking.reduce((a, t) => a + t.items.length, 0), siap: ready.length };
+  const lateCount = cooking.reduce((a, t) => a + (t.items.some((i) => minutesSince(i.at.cooking || now, now) > (menuOf(i.menuId)?.prepMin || 10) + ws.settings.lateAfterMin) ? 1 : 0), 0);
+  // tahap yang dibuka: pilihan koki, atau otomatis tahap pertama yang ada isinya
+  const col: Col = pick || (counts.antre ? "antre" : counts.masak ? "masak" : counts.siap ? "siap" : "antre");
+  const STAGES: { c: Col; label: string; hint: string; icon: typeof Timer; dot: string }[] = [
+    { c: "antre", label: "Antre", hint: "Belum mulai dimasak", icon: LogIn, dot: "bg-ink-3" },
+    { c: "masak", label: "Sedang dimasak", hint: lateCount ? `${lateCount} pesanan terlambat` : "Di atas kompor", icon: Flame, dot: "bg-forest" },
+    { c: "siap", label: "Siap di konter", hint: "Menunggu diantar pelayan", icon: CheckCircle2, dot: "bg-brass" },
+  ];
+  const GRID = "grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))]";
   const Column = ({ c }: { c: Col }) => (
-    <section aria-label={c} className={cx("grid content-start gap-3", wide && "rounded-[22px] bg-paper-2/60 p-3")}>
-      {wide && <h2 className="flex items-center gap-2 px-1 font-sans text-[0.78rem] font-bold tracking-[0.12em] uppercase text-ink-2"><span className={cx("size-2.5 rounded-full", { antre: "bg-ink-3", masak: "bg-forest", siap: "bg-brass" }[c])} />{{ antre: "Antre", masak: "Sedang dimasak", siap: "Siap di konter" }[c]}<span className="ml-auto rounded-full bg-card px-2 py-0.5 text-[11px] text-ink num">{counts[c]}</span></h2>}
-      {c === "antre" && (queue.length ? queue.map((t) => <Ticket key={t.order.id} o={t.order} bill={t.bill} items={t.items} stage="antre" />) : <Empty title="Antrean kosong" desc="Pesanan baru akan muncul di sini dan kamu mendapat notifikasi." />)}
-      {c === "masak" && (cooking.length ? cooking.map((t) => <Ticket key={t.order.id} o={t.order} bill={t.bill} items={t.items} stage="masak" />) : <Empty title={mine ? "Kamu belum memasak apa pun" : "Belum ada yang dimasak"} desc="Tekan “Masak” pada tiket antre. Bahan otomatis terpotong dari stok sesuai resep." />)}
+    <section aria-label={STAGES.find((x) => x.c === c)!.label} key={c} className="anim-rise">
+      {c === "antre" && (queue.length ? <div className={GRID}>{queue.map((t) => <Ticket key={t.order.id} o={t.order} bill={t.bill} items={t.items} stage="antre" />)}</div> : <Empty title="Antrean kosong" desc="Pesanan baru akan muncul di sini dan kamu mendapat notifikasi." />)}
+      {c === "masak" && (cooking.length ? <div className={GRID}>{cooking.map((t) => <Ticket key={t.order.id} o={t.order} bill={t.bill} items={t.items} stage="masak" />)}</div> : <Empty title={mine ? "Kamu belum memasak apa pun" : "Belum ada yang dimasak"} desc="Tekan “Masak” pada tiket antre. Bahan otomatis terpotong dari stok sesuai resep." />)}
       {c === "siap" && (ready.length ? (
-        <ul className="grid gap-2">{ready.map(({ order, bill, item }) => (
+        <ul className={cx(GRID, "gap-2.5")}>{ready.map(({ order, bill, item }) => (
           <li key={item.id} className="flex items-center gap-3 rounded-2xl border border-line bg-card px-3.5 py-3">
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brass-soft text-[0.875rem] font-bold num">{item.qty}×</span>
             <div className="min-w-0 flex-1"><p className="truncate font-semibold leading-snug">{item.name}</p><p className="truncate text-[0.75rem] text-ink-3"><span className="font-mono font-semibold text-ink-2">{order.no}</span> · {billPlace(ws, bill)}</p></div>
             <Badge tone="forest"><Timer size={12} className="mr-1 inline" />{minutesSince(item.at.ready || now, now)}′</Badge>
           </li>))}
-          <p className="text-[0.8125rem] text-ink-3">Pelayan sudah dikabari untuk mengantar.</p>
+          <p className="col-span-full text-[0.8125rem] text-ink-3">Pelayan sudah dikabari untuk mengantar.</p>
         </ul>
       ) : <Empty title="Konter saji kosong" desc="Masakan yang ditandai siap akan menunggu pelayan di sini." />)}
     </section>
@@ -156,16 +151,25 @@ export default function Kitchen() {
         </Link>
       )}
       <Legend />
-      <div ref={setBox}>
-      {wide ? (
-        <div className="grid grid-cols-3 gap-5"><Column c="antre" /><Column c="masak" /><Column c="siap" /></div>
-      ) : (
-        <>
-          <div className="mb-3"><Segmented label="Tahap" value={col} onChange={setCol} options={[{ value: "antre", label: "Antre", count: counts.antre }, { value: "masak", label: "Dimasak", count: counts.masak }, { value: "siap", label: "Siap", count: counts.siap }]} /></div>
-          <Column c={col} />
-        </>
-      )}
+      {/* alur tahap masak: satu tahap tampil penuh, jadi tidak perlu menggulir tiga kolom panjang */}
+      <div role="tablist" aria-label="Tahap masak" className="mb-4 grid grid-cols-3 gap-1.5 rounded-[20px] border border-line bg-card p-1.5 sm:gap-2">
+        {STAGES.map((st, i) => {
+          const on = col === st.c;
+          return (
+            <button key={st.c} type="button" role="tab" aria-selected={on} onClick={() => setPick(st.c)}
+              className={cx("relative flex min-w-0 items-center gap-2.5 rounded-[14px] px-2.5 py-2.5 text-left transition-colors sm:px-3.5", on ? "bg-forest text-white shadow-[0_10px_24px_-16px_rgba(122,31,58,.9)]" : "text-ink-2 hover:bg-paper-2")}>
+              <span className={cx("hidden size-9 shrink-0 place-items-center rounded-xl sm:grid", on ? "bg-white/15" : "bg-paper-2")}><st.icon size={17} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5 text-[0.8125rem] font-semibold sm:text-[0.9rem]"><span className={cx("size-2 shrink-0 rounded-full sm:hidden", st.dot)} /><span className="truncate">{st.label}</span></span>
+                <span className={cx("hidden truncate text-[0.72rem] md:block", on ? "text-white/75" : st.c === "masak" && lateCount ? "font-semibold text-bad" : "text-ink-3")}>{st.hint}</span>
+              </span>
+              <span className={cx("grid h-7 min-w-7 shrink-0 place-items-center rounded-full px-2 text-[0.8125rem] font-bold num", on ? "bg-white/20" : st.c === "masak" && lateCount ? "bg-bad text-white" : "bg-paper-2 text-ink")}>{counts[st.c]}</span>
+              {i < 2 && <span aria-hidden className="pointer-events-none absolute top-1/2 -right-[7px] z-[1] hidden size-3 -translate-y-1/2 rotate-45 border-t border-r border-line bg-card sm:block" />}
+            </button>
+          );
+        })}
       </div>
+      <Column c={col} />
       <Modal open={!!recipe} onClose={() => setRecipe(null)} title={recipe ? `Resep ${recipe.m.name}` : ""} desc={recipe ? `${recipe.qty} porsi · target ${recipe.m.prepMin} menit` : ""} size="lg">
         {recipe && <RecipeBody m={recipe.m} ings={ingMap} qty={recipe.qty} />}
       </Modal>

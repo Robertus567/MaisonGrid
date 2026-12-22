@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, Copy, QrCode, LogOut, Building2, Check } from "lucide-react";
 import { useWs, act, useMe } from "../../store/ws";
@@ -15,11 +15,35 @@ export default function Settings() {
   const me = useMe()!;
   const edit = canEdit(me.role, "pengaturan");
   const sections = [["profil", "Profil usaha"], ["jam", "Jam buka"], ["layanan", "Pesanan & pajak"], ["lantai", "Lantai & meja"], ["perangkat", "Perangkat & tautan"]];
+  const root = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState("profil");
+  const lock = useRef(0);
+  // penanda bagian aktif mengikuti posisi gulir, baik di halaman biasa maupun di panel di atas 3D
+  useEffect(() => {
+    const el = root.current; if (!el) return;
+    const scroller: HTMLElement | Window = el.closest<HTMLElement>(".panel-scroll") || window;
+    const onScroll = () => {
+      if (Date.now() < lock.current) return;
+      const top = scroller instanceof Window ? 0 : scroller.getBoundingClientRect().top;
+      const line = top + (scroller instanceof Window ? 160 : 120);
+      let cur = sections[0][0];
+      for (const [id] of sections) { const r = document.getElementById(id)?.getBoundingClientRect(); if (r && r.top <= line) cur = id; }
+      const atEnd = scroller instanceof Window ? innerHeight + scrollY >= document.documentElement.scrollHeight - 4 : scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+      setActive(atEnd ? sections[sections.length - 1][0] : cur);
+    };
+    onScroll(); scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => scroller.removeEventListener("scroll", onScroll);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const go = (id: string) => {
+    setActive(id); lock.current = Date.now() + 700;
+    document.getElementById(id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  };
   return (
     <div>
       <PageHead eyebrow="Lainnya" title="Pengaturan" desc={edit ? "Perubahan berlaku untuk semua perangkat dalam beberapa detik." : "Kamu bisa melihat pengaturan, tetapi hanya pemilik yang bisa mengubahnya."} />
-      <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
-        <nav aria-label="Bagian pengaturan" className="hidden lg:block"><ul className="sticky top-20 grid gap-0.5">{sections.map(([id, l]) => <li key={id}><a href={`#${id}`} className="block rounded-md px-3 py-2 text-[0.9rem] text-ink-2 hover:bg-paper-2 hover:text-ink">{l}</a></li>)}</ul></nav>
+      <div ref={root} className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-8">
+        <SectionNav sections={sections} active={active} go={go} />
         <div className="grid max-w-3xl gap-6">
           <Profile edit={edit} />
           <Hours edit={edit} />
@@ -57,7 +81,7 @@ function Profile({ edit }: { edit: boolean }) {
     if (!Object.keys(e).length) f.save("Profil usaha disimpan");
   };
   return (
-    <Card as="section"><span id="profil" className="relative -top-20 block" />
+    <Card as="section"><span id="profil" className="set-anchor block" />
       <CardHead title="Profil usaha" desc="Tampil di struk, layar tamu, dan website." />
       <fieldset disabled={!edit} className="grid gap-4 sm:grid-cols-2">
         <Field label="Nama rumah makan" required error={err.name}><Input value={f.s.name} onChange={(e) => set({ name: e.target.value, slug: slugify(e.target.value) })} maxLength={40} invalid={!!err.name} /></Field>
@@ -83,7 +107,7 @@ function Hours({ edit }: { edit: boolean }) {
     setErr(""); f.save("Jam buka disimpan");
   };
   return (
-    <Card as="section"><span id="jam" className="relative -top-20 block" />
+    <Card as="section"><span id="jam" className="set-anchor block" />
       <CardHead title="Jam buka" desc="Tampil di website dan layar tamu." />
       <fieldset disabled={!edit}>
         <ul className="divide-y divide-line">
@@ -108,7 +132,7 @@ function Service({ edit }: { edit: boolean }) {
   const f = useSettingsForm();
   const set = (p: Partial<S>) => f.setS({ ...f.s, ...p });
   return (
-    <Card as="section"><span id="layanan" className="relative -top-20 block" />
+    <Card as="section"><span id="layanan" className="set-anchor block" />
       <CardHead title="Pesanan & pajak" />
       <fieldset disabled={!edit} className="grid gap-5">
         <div className="grid gap-4 sm:grid-cols-3">
@@ -133,7 +157,7 @@ function Floors({ edit }: { edit: boolean }) {
   const floors = ws.floors.slice().sort((a, b) => a.level - b.level);
   const top = floors[floors.length - 1];
   return (
-    <Card as="section"><span id="lantai" className="relative -top-20 block" />
+    <Card as="section"><span id="lantai" className="set-anchor block" />
       <CardHead icon={<Building2 size={18} />} title="Lantai & meja" desc={`${floors.length} lantai, ${ws.tables.length} meja, ${ws.tables.reduce((t, x) => t + x.seats, 0)} kursi. Gedung 3D ikut bertambah tinggi (tampil sampai 5 lantai).`}
         right={edit && <Button size="sm" icon={<Plus size={15} />} onClick={() => setAdding(true)}>Tambah lantai</Button>} />
       <div className="grid gap-4">
@@ -217,7 +241,7 @@ function Devices() {
   const [qr, setQr] = useState<Table | null>(null);
   const [confirm, setConfirm] = useState(false);
   return (
-    <Card as="section"><span id="perangkat" className="relative -top-20 block" />
+    <Card as="section"><span id="perangkat" className="set-anchor block" />
       <CardHead title="Perangkat & tautan" desc={mode === "cloud" ? "Data tersimpan di server dan tersinkron ke semua perangkat." : "Mode lokal: data hanya tersimpan di peramban ini karena server tidak terjangkau."} right={<Badge tone={mode === "cloud" ? "good" : "warn"} dot>{mode === "cloud" ? "Tersinkron" : "Lokal"}</Badge>} />
       <div className="grid gap-5">
         <div className="rounded-md bg-paper px-4 py-3"><p className="text-[0.8125rem] text-ink-3">Kode rumah makan</p><p className="font-mono text-[1.25rem] tracking-[0.15em]">{ws.id}</p></div>
@@ -241,3 +265,37 @@ function Devices() {
   );
 }
 export { cx };
+
+/** Navigasi bagian: daftar samping di layar lebar, deretan chip menempel di HP/tablet. Tidak memakai #hash supaya tidak bentrok dengan rute. */
+function SectionNav({ sections, active, go }: { sections: string[][]; active: string; go: (id: string) => void }) {
+  const bar = useRef<HTMLDivElement>(null);
+  // geser deretan chip saja (bukan halaman) supaya chip aktif selalu terlihat
+  useEffect(() => {
+    const el = bar.current, chip = el?.querySelector<HTMLElement>(`[data-id="${active}"]`);
+    if (el && chip) el.scrollTo({ left: chip.offsetLeft - (el.clientWidth - chip.offsetWidth) / 2, behavior: "smooth" });
+  }, [active]);
+  return (
+    <>
+      <nav aria-label="Bagian pengaturan" className="hidden lg:block">
+        <ul className="sticky top-[96px] grid gap-1 [.panel-scroll_&]:top-5">
+          {sections.map(([id, l]) => (
+            <li key={id}>
+              <button type="button" onClick={() => go(id)} aria-current={active === id ? "true" : undefined}
+                className={cx("relative flex w-full items-center rounded-xl py-2.5 pr-3 pl-4 text-left text-[0.9rem] transition-colors", active === id ? "bg-card font-semibold text-ink shadow-[var(--shadow-1)] ring-1 ring-line" : "text-ink-2 hover:bg-paper-2 hover:text-ink")}>
+                <span aria-hidden className={cx("absolute top-1/2 left-1.5 h-5 w-[3px] -translate-y-1/2 rounded-full transition-colors", active === id ? "bg-forest" : "bg-transparent")} />{l}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="sticky top-[64px] z-20 -mx-4 border-b border-line bg-paper px-4 py-2.5 md:-mx-6 md:px-6 lg:hidden [.panel-scroll_&]:top-0">
+        <div ref={bar} role="tablist" aria-label="Bagian pengaturan" className="relative flex gap-1.5 overflow-x-auto no-scrollbar">
+          {sections.map(([id, l]) => (
+            <button key={id} data-id={id} type="button" role="tab" aria-selected={active === id} onClick={() => go(id)}
+              className={cx("relative h-9 shrink-0 rounded-full border px-3.5 text-[0.8125rem] font-semibold whitespace-nowrap transition-colors", active === id ? "border-forest bg-forest text-white" : "border-line-2 bg-card text-ink-2")}>{l}</button>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}

@@ -46,6 +46,23 @@ export default function Orders() {
     return hay.includes(q.toLowerCase());
   }).sort((a, b) => (tab === "selesai" || tab === "batal" ? b.createdAt - a.createdAt : a.createdAt - b.createdAt));
   const order = ws.orders.find((o) => o.id === openId) || null;
+  /* Tab Dibatalkan dihitung per item: item yang dibatalkan dari pesanan yang masih berjalan pun masuk,
+     dan pesanan yang ditolak utuh tampil sebagai satu baris. Pesanan aslinya tetap di tab tahapnya. */
+  type Cancel = { key: string; o: Order; at: number; items: OrderItem[]; reason: string; whole: boolean; wasted: boolean };
+  const cancels: Cancel[] = useMemo(() => {
+    const out: Cancel[] = [];
+    for (const o of ws.orders) {
+      if (o.status === "rejected") { if (o.createdAt >= today) out.push({ key: o.id, o, at: o.createdAt, items: o.items, reason: o.rejectReason || "Ditolak", whole: true, wasted: false }); continue; }
+      for (const it of o.items) if (it.status === "void" && (it.at.void || o.createdAt) >= today)
+        out.push({ key: it.id, o, at: it.at.void || o.createdAt, items: [it], reason: it.voidReason || "Dibatalkan", whole: false, wasted: !!it.wasted });
+    }
+    return out.sort((a, b) => b.at - a.at);
+  }, [ws.orders, today]);
+  const cancelShown = cancels.filter((c) => {
+    if (!q) return true;
+    const b = bills.get(c.o.billId);
+    return `${c.o.no} ${b ? billPlace(ws, b) : ""} ${b?.guestName || ""} ${c.items.map((i) => i.name).join(" ")} ${c.reason}`.toLowerCase().includes(q.toLowerCase());
+  });
 
   const startNew = () => {
     if (target === "takeaway") return; // ditangani di kasir
@@ -65,7 +82,7 @@ export default function Orders() {
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <Segmented label="Tahap pesanan" value={tab} onChange={setTab} options={[
           { value: "cek", label: "Perlu dicek", count: groups.cek.length }, { value: "jalan", label: "Berjalan", count: groups.jalan.length },
-          { value: "selesai", label: "Selesai", count: groups.selesai.length }, { value: "batal", label: "Dibatalkan", count: groups.batal.length }]} />
+          { value: "selesai", label: "Selesai", count: groups.selesai.length }, { value: "batal", label: "Dibatalkan", count: cancels.length }]} />
         <label className="relative block md:w-72">
           <span className="sr-only">Cari pesanan</span>
           <Search size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
@@ -73,7 +90,30 @@ export default function Orders() {
         </label>
       </div>
       {tab === "cek" && !!groups.cek.length && <p className="mb-3 rounded-md bg-brass-soft px-3 py-2 text-[0.875rem] text-[#6d4b14]">Pastikan pesanan tamu masuk akal (jumlah, meja, catatan) sebelum diteruskan ke dapur. Pengaturan ini bisa dimatikan di Pengaturan.</p>}
-      {shown.length ? (
+      {tab === "batal" ? (cancelShown.length ? (
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
+          {cancelShown.map((c) => {
+            const b = bills.get(c.o.billId);
+            const lost = c.items.reduce((a, i) => a + i.price * i.qty, 0);
+            return (
+              <li key={c.key}>
+                <button type="button" onClick={() => setOpenId(c.o.id)} className="flex w-full items-start gap-3 rounded-lg border border-line bg-card p-3.5 text-left transition-colors hover:border-ink-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-md bg-bad-soft text-bad"><X size={18} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2"><span className="font-semibold">{c.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</span>
+                      {c.whole ? <Badge tone="bad">Pesanan ditolak</Badge> : <Badge tone="neutral">1 item dari {c.o.no}</Badge>}
+                      {c.wasted && <Badge tone="warn">Bahan terbuang</Badge>}</span>
+                    <span className="mt-0.5 block text-[0.875rem] text-ink-2">{b ? billPlace(ws, b) : "—"} · <span className="font-mono text-ink-3">{c.o.no}</span> · {time(c.at)}</span>
+                    <span className="mt-1 block text-[0.8125rem] text-bad">Alasan: {c.reason}</span>
+                  </span>
+                  <span className="hidden text-right md:block"><span className="block font-semibold text-ink-3 line-through num">{money(lost)}</span><span className="text-[0.75rem] text-ink-3">tidak ditagih</span></span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <Empty title="Tidak ada pembatalan hari ini" desc={q ? "Coba kata kunci lain." : "Item yang dibatalkan dari meja mana pun akan tampil di sini beserta alasannya."} />)
+      : shown.length ? (
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
           {shown.map((o) => {
             const b = bills.get(o.billId);
@@ -87,9 +127,10 @@ export default function Orders() {
                     <span className="grid size-10 shrink-0 place-items-center rounded-md bg-paper-2 text-ink-2" title={o.source === "guest" ? "Dipesan tamu dari HP" : `Dicatat ${staffName(ws, o.createdBy)}`}>{o.source === "guest" ? <Smartphone size={18} /> : <User size={18} />}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2"><span className="font-semibold">{b ? billPlace(ws, b) : "—"}</span><span className="font-mono text-[0.8125rem] text-ink-3">{o.no}</span><span className="text-[0.8125rem] text-ink-3">{time(o.createdAt)} · {ago(o.createdAt)}</span></span>
-                      <span className="mt-0.5 block truncate text-[0.875rem] text-ink-2">{o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</span>
+                      <span className="mt-0.5 block truncate text-[0.875rem] text-ink-2">{(o.status === "rejected" ? o.items : live).map((i) => `${i.qty}× ${i.name}`).join(", ")}</span>
                       {tab === "jalan" && <span className="mt-2 flex items-center gap-2"><span className="h-1.5 w-32 overflow-hidden rounded-full bg-paper-3"><span className="block h-full rounded-full bg-forest" style={{ width: `${(served / Math.max(1, live.length)) * 100}%` }} /></span><span className="text-[0.75rem] text-ink-3 num">{served}/{live.length} diantar</span></span>}
                       {o.rejectReason && <span className="mt-1 block text-[0.8125rem] text-bad">Ditolak: {o.rejectReason}</span>}
+                      {o.status !== "rejected" && o.items.some((i) => i.status === "void") && <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-bad-soft px-2 py-0.5 text-[0.75rem] font-semibold text-bad"><X size={12} />{o.items.filter((i) => i.status === "void").length} item dibatalkan</span>}
                     </span>
                     <span className="hidden font-semibold num md:block">{money(total)}</span>
                   </button>

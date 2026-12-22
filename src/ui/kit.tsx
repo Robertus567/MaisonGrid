@@ -134,7 +134,7 @@ export function Switch({ checked, onChange, label, desc, disabled }: { checked: 
 /** Pilihan bersegmen (pengganti tab) — dipakai untuk filter singkat */
 export function Segmented<T extends string>({ value, onChange, options, label, size = "md" }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; count?: number }[]; label: string; size?: "sm" | "md" }) {
   return (
-    <div role="tablist" aria-label={label} className="inline-flex max-w-full overflow-x-auto no-scrollbar rounded-md border border-line bg-paper-2 p-1 gap-1">
+    <div role="tablist" aria-label={label} className="inline-flex max-w-full flex-wrap rounded-md border border-line bg-paper-2 p-1 gap-1">
       {options.map((o) => (
         <button key={o.value} role="tab" type="button" aria-selected={value === o.value} onClick={() => onChange(o.value)}
           className={cx("inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] font-semibold transition-colors", size === "sm" ? "h-8 px-2.5 text-[0.8125rem]" : "h-9 px-3 text-[0.875rem]",
@@ -186,7 +186,8 @@ export function PageHead({ eyebrow, title, desc, actions, how }: { eyebrow?: str
 /** Kotak "Cara pakai" bernomor di bawah judul halaman. Bisa diciutkan; pilihan diingat per halaman. */
 function HowTo({ id, steps }: { id: string; steps: string[] }) {
   const key = `mg:how:${id}`;
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem(key) !== "0"; } catch { return true; } });
+  // terbuka di layar lebar; di HP tertutup dulu supaya isi halaman langsung terlihat. Pilihan pengguna diingat.
+  const [open, setOpen] = useState(() => { try { const v = localStorage.getItem(key); return v ? v === "1" : !matchMedia("(max-width: 767px)").matches; } catch { return true; } });
   const toggle = () => { const n = !open; setOpen(n); try { localStorage.setItem(key, n ? "1" : "0"); } catch {} };
   return (
     <section aria-label="Cara pakai halaman ini" className="mb-6 rounded-2xl border border-line bg-forest-soft/60">
@@ -215,7 +216,7 @@ export function Card({ children, className, pad = true, as: As = "section" }: { 
 }
 export function CardHead({ title, desc, right, icon }: { title: string; desc?: ReactNode; right?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="mb-3 flex items-start justify-between gap-3">
+    <div className="@container mb-3"><div className="flex flex-col items-start gap-2.5 @md:flex-row @md:justify-between @md:gap-3">
       <div className="flex min-w-0 items-start gap-2.5">
         {icon && <span className="mt-0.5 text-brass">{icon}</span>}
         <div className="min-w-0">
@@ -224,7 +225,7 @@ export function CardHead({ title, desc, right, icon }: { title: string; desc?: R
         </div>
       </div>
       {right && <div className="shrink-0">{right}</div>}
-    </div>
+    </div></div>
   );
 }
 

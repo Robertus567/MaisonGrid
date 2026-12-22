@@ -1,3 +1,4 @@
+import { play } from "../../lib/sfx";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search, ShoppingBag, Trash2, Flame, ChevronUp, MessageSquare } from "lucide-react";
 import type { ItemStatus, MenuCategory, MenuItem, WorkspaceState, Bill } from "../../domain/types";
@@ -36,7 +37,10 @@ export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest,
   const cats = CATS.filter((c) => menu.some((m) => m.category === c));
   const shown = menu.filter((m) => (cat === "all" || m.category === cat) && (!q || m.name.toLowerCase().includes(q.toLowerCase())));
   const inCart = (id: string) => cart.find((c) => c.menuId === id)?.qty || 0;
-  const setQty = (id: string, qty: number) => setCart((c) => (qty <= 0 ? c.filter((x) => x.menuId !== id) : c.some((x) => x.menuId === id) ? c.map((x) => (x.menuId === id ? { ...x, qty } : x)) : [...c, { menuId: id, qty, note: "" }]));
+  // efek tambah: kartu menu berdenyut, angka keranjang melompat, baris baru masuk dari atas
+  const [pop, setPop] = useState<{ id: string; k: number } | null>(null);
+  const setQty = (id: string, qty: number) => { if (qty > inCart(id)) { setPop({ id, k: Date.now() }); play("tap"); } setQtyRaw(id, qty); };
+  const setQtyRaw = (id: string, qty: number) => setCart((c) => (qty <= 0 ? c.filter((x) => x.menuId !== id) : c.some((x) => x.menuId === id) ? c.map((x) => (x.menuId === id ? { ...x, qty } : x)) : [...c, { menuId: id, qty, note: "" }]));
   useEffect(() => {
     if (!addRequest) return;
     const p = avail[addRequest.menuId]?.portions ?? 0;
@@ -58,7 +62,7 @@ export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest,
         const m = ws.menu.find((x) => x.id === l.menuId)!;
         const p = avail[m.id]?.portions ?? 0;
         return (
-          <div key={l.menuId} className="rounded-md border border-line bg-card p-3">
+          <div key={l.menuId} className={cx("rounded-md border border-line bg-card p-3 anim-rise", pop?.id === l.menuId && "anim-added")}>
             <div className="flex items-start gap-3">
               <FoodArt art={m.art} photo={m.photo} size={40} />
               <div className="min-w-0 flex-1">
@@ -95,16 +99,23 @@ export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest,
     <div className="@container">
     <div className="grid gap-5 @3xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0">
-        <div className={cx("sticky z-10 -mx-1 mb-3 grid gap-2 bg-paper/95 px-1 pt-0 pb-2 backdrop-blur @2xl:grid-cols-[260px_minmax(0,1fr)] @2xl:items-center", page || guest ? "top-14" : "top-0")}>
+        {/* pencarian + kategori. Di halaman: menempel di atas dengan latar padat; di dalam modal: tidak menempel supaya tidak menutupi isi */}
+        <div className={cx("mb-3 grid gap-2.5", (page || guest) && "sticky top-14 z-10 -mx-2 border-b border-line bg-paper px-2 pt-2 pb-3")}>
           <label className="relative block">
             <span className="sr-only">Cari menu</span>
             <Search size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari menu…" className="h-10 w-full rounded-full border border-line-2 bg-card pr-3 pl-9 text-[0.9375rem] field-ring" />
           </label>
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar" role="tablist" aria-label="Kategori menu">
-            {(["all", ...cats] as const).map((c) => (
-              <button key={c} type="button" role="tab" aria-selected={cat === c} onClick={() => setCat(c as any)} className={cx("h-8 shrink-0 rounded-full border px-3 text-[0.8125rem] font-semibold transition-colors", cat === c ? "border-forest bg-forest text-white" : "border-line-2 bg-card text-ink-2 hover:border-ink-3")}>{c === "all" ? "Semua" : c}</button>
-            ))}
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Kategori menu">
+            {(["all", ...cats] as const).map((c) => {
+              const k = c === "all" ? menu.length : menu.filter((m) => m.category === c).length;
+              return (
+                <button key={c} type="button" role="tab" aria-selected={cat === c} onClick={() => setCat(c as any)}
+                  className={cx("inline-flex h-9 items-center gap-1.5 rounded-full border pr-2 pl-3.5 text-[0.8125rem] font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform] duration-200 active:scale-95", cat === c ? "border-forest bg-forest text-white shadow-[0_6px_16px_-10px_rgba(122,31,58,.9)]" : "border-line-2 bg-card text-ink-2 hover:-translate-y-px hover:border-ink-3 hover:text-ink")}>
+                  {c === "all" ? "Semua" : c}<span className={cx("rounded-full px-1.5 text-[0.7rem] leading-[18px] num", cat === c ? "bg-white/20" : "bg-paper-2 text-ink-3")}>{k}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
         <ul className="grid gap-2 @xl:grid-cols-2">
@@ -115,7 +126,7 @@ export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest,
             const max = Math.min(50, a?.portions ?? 0);
             return (
               <li key={m.id}>
-                <div className={cx("flex h-full items-start gap-3 rounded-lg border bg-card p-3 transition-colors", n ? "border-forest ring-1 ring-forest/20" : "border-line", out && "opacity-70")}>
+                <div key={pop?.id === m.id ? pop.k : undefined} className={cx("flex h-full items-start gap-3 rounded-lg border bg-card p-3 transition-[border-color,box-shadow] duration-300", n ? "border-forest shadow-[0_0_0_1px_var(--color-forest),0_10px_24px_-18px_rgba(122,31,58,.9)]" : "border-line hover:border-ink-3", out && "opacity-70", pop?.id === m.id && "anim-added")}>
                   <FoodArt art={m.art} photo={m.photo} size={guest ? 64 : 54} className={out ? "grayscale" : ""} />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold leading-snug">{m.name}</p>
@@ -143,14 +154,14 @@ export function MenuPicker({ ws, onSubmit, submitLabel, guest, busy, addRequest,
       {/* Keranjang: panel samping di layar lebar, lembar bawah di HP */}
       <aside className="hidden @3xl:block">
         <div className={cx("sticky card p-4", page || guest ? "top-20" : "top-0")}>
-          <h2 className="mb-3 flex items-center gap-2 font-sans text-[1rem] font-semibold tracking-normal"><ShoppingBag size={18} className="text-brass" />Daftar pesanan</h2>
+          <h2 className="mb-3 flex items-center gap-2 font-sans text-[1rem] font-semibold tracking-normal"><ShoppingBag size={18} className="text-brass" />Daftar pesanan{!!count && <span key={pop?.k} className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-forest px-1.5 text-[0.75rem] font-bold text-white anim-bump num">{count}</span>}</h2>
           {CartBody}
         </div>
       </aside>
       <div className="contents @3xl:hidden">
         {!!cart.length && !open && (
           <button type="button" onClick={() => setOpen(true)} className={cx("z-30 flex h-14 items-center justify-between rounded-2xl bg-forest px-4 text-white shadow-[var(--shadow-3)] anim-rise", page || guest ? "fixed inset-x-3 bottom-[76px]" : "sticky bottom-0 mt-3 w-full")} style={guest ? { bottom: 16 } : undefined}>
-            <span className="flex items-center gap-2 font-semibold"><ShoppingBag size={18} />{count} item · {money(total)}</span>
+            <span className="flex items-center gap-2 font-semibold"><span key={pop?.k} className="grid h-7 min-w-7 place-items-center rounded-full bg-white/20 px-1.5 text-[0.8125rem] anim-bump num">{count}</span>item · {money(total)}</span>
             <span className="flex items-center gap-1 text-[0.875rem] font-semibold">Lihat<ChevronUp size={16} /></span>
           </button>
         )}
