@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Staff, WorkspaceState } from "../domain/types";
+import type { CustomerProfile, Staff, WorkspaceState } from "../domain/types";
 import { reduce, DomainError, type Action, type ActionInput, type Actor } from "../domain/reducer";
 import { seedDemo, seedFresh } from "../domain/seed";
 import { uid } from "../lib/format";
@@ -22,6 +22,10 @@ interface WsStore {
   offline: boolean;
   who: string | null; // staffId yang sedang memakai perangkat ini
   guestBill: string | null; // tagihan milik tamu di perangkat ini
+  /** akun pelanggan yang masuk di perangkat ini (untuk rumah makan yang sedang dimuat) */
+  customer: CustomerProfile | null;
+  custAuth: (op: "c-login" | "c-register", data: { email: string; password: string; name?: string; phone?: string }, wsId?: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  custLogout: () => Promise<void>;
   boot: (id?: string | null) => Promise<void>;
   createDemo: () => Promise<string>;
   createFresh: (opts: { name: string; ownerName: string; ownerEmail: string; password: string; floors: number; tables: number; withSampleMenu: boolean }) => Promise<string>;
@@ -43,6 +47,8 @@ const K = {
   who: (id: string) => `mg:who:${id}`,
   guest: (id: string) => `mg:guest:${id}`,
   token: (id: string) => `mg:tok:${id}`,
+  ctoken: (id: string) => `mg:ctok:${id}`,
+  cust: (id: string) => `mg:cust:${id}`,
   /** mode perangkat (tanpa server): hash kata sandi per staf */
   local: (id: string) => `mg:pw:${id}`,
 };
@@ -112,7 +118,8 @@ export const useWs = create<WsStore>((set, get) => {
         const id = get().ws!.id;
         let res;
         try {
-          res = await api("/api/act", { method: "POST", json: { id, action: a, token: ls.get(K.token(id)) } });
+          const tok = "guest" in a.actor ? ls.get(K.ctoken(id)) : ls.get(K.token(id));
+          res = await api("/api/act", { method: "POST", json: { id, action: a, token: tok } });
         } catch {
           set({ offline: true });
           setTimeout(flush, 4000);
@@ -126,6 +133,11 @@ export const useWs = create<WsStore>((set, get) => {
           toast({ tone: "bad", title: "Perubahan tidak tersimpan", body: res.body.error });
         } else if (res.status === 404) {
           set({ status: "missing" });
+          return;
+        } else if (res.status === 401 && "guest" in a.actor) {
+          ls.del(K.ctoken(id)); ls.del(K.cust(id));
+          set({ queue: [], customer: null, ws: get().confirmed });
+          toast({ tone: "bad", title: "Perlu masuk lagi", body: res.body?.error || "Sesi pelanggan berakhir." });
           return;
         } else if (res.status === 401) {
           // sesi habis / akun dinonaktifkan: buang antrean & minta masuk lagi
@@ -177,12 +189,38 @@ export const useWs = create<WsStore>((set, get) => {
     persist(s);
     // di mode server, "siapa" hanya berlaku bila perangkat punya sesi masuk yang sah
     const who = mode === "local" || ls.get(K.token(s.id)) ? ls.get(K.who(s.id)) : null;
-    set({ ws: s, confirmed: s, queue: [], mode, status: "ready", who, guestBill: ls.get(K.guest(s.id)) });
+    let customer: CustomerProfile | null = null;
+    try { customer = ls.get(K.ctoken(s.id)) ? JSON.parse(ls.get(K.cust(s.id)) || "null") : null; } catch {}
+    set({ ws: s, confirmed: s, queue: [], mode, status: "ready", who, guestBill: ls.get(K.guest(s.id)), customer });
     if (mode === "cloud") startPolling();
   };
 
   return {
-    ws: null, confirmed: null, queue: [], mode: "cloud", status: "idle", offline: false, who: null, guestBill: null,
+    ws: null, confirmed: null, queue: [], mode: "cloud", status: "idle", offline: false, who: null, guestBill: null, customer: null,
+
+    async custAuth(op, data, wsId) {
+      const id = wsId || get().ws?.id;
+      if (!id) return { ok: false, error: "Rumah makan belum termuat." };
+      if (get().mode === "local" && get().ws?.id === id) return { ok: false, error: "Akun pelanggan butuh koneksi ke server. Periksa internet lalu coba lagi." };
+      try {
+        const res = await api("/api/auth", { method: "POST", json: { op, id, ...data } });
+        if (res.status !== 200) return { ok: false, error: res.body?.error || "Belum bisa masuk. Coba lagi." };
+        ls.set(K.ctoken(id), res.body.token);
+        ls.set(K.cust(id), JSON.stringify(res.body.customer));
+        if (get().ws?.id === id) set({ customer: res.body.customer });
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "Server belum terjangkau. Periksa koneksi internet." };
+      }
+    },
+    async custLogout() {
+      const id = get().ws?.id;
+      if (!id) return;
+      const token = ls.get(K.ctoken(id));
+      if (token) api("/api/auth", { method: "POST", json: { op: "c-logout", id, token } }).catch(() => {});
+      ls.del(K.ctoken(id)); ls.del(K.cust(id)); ls.del(K.guest(id));
+      set({ customer: null, guestBill: null });
+    },
 
     async boot(id) {
       const wid = id || ls.get(K.current);
@@ -296,7 +334,10 @@ export const useWs = create<WsStore>((set, get) => {
       const { ws, who, guestBill, mode } = get();
       if (!ws) return { ok: false, error: "Data rumah makan belum termuat." };
       let actor: Actor;
-      if (opts?.asGuest) actor = { guest: true, billId: guestBill || undefined };
+      if (opts?.asGuest) {
+        const c = get().customer;
+        actor = { guest: true, billId: guestBill || undefined, customerId: c?.id, customer: c ? { name: c.name, phone: c.phone, email: c.email } : undefined };
+      }
       else {
         const st = ws.staff.find((s) => s.id === who);
         if (!st) return { ok: false, error: "Pilih dulu siapa yang memakai perangkat ini." };
@@ -352,3 +393,45 @@ export function useMe() {
 
 export const getWs = () => useWs.getState().ws!;
 export const act = (input: ActionInput, opts?: { asGuest?: boolean; silent?: boolean }) => useWs.getState().dispatch(input, opts);
+
+/** Akun pelanggan tersimpan di perangkat ini untuk rumah makan tertentu (tanpa memuat seluruh data rumah makan). */
+export function storedCustomer(wsId: string): CustomerProfile | null {
+  try { return ls.get(K.ctoken(wsId)) ? JSON.parse(ls.get(K.cust(wsId)) || "null") : null; } catch { return null; }
+}
+export async function customerAuth(wsId: string, op: "c-login" | "c-register", data: { email: string; password: string; name?: string; phone?: string }) {
+  try {
+    const res = await api("/api/auth", { method: "POST", json: { op, id: wsId, ...data } });
+    if (res.status !== 200) return { ok: false as const, error: (res.body?.error as string) || "Belum bisa masuk. Coba lagi." };
+    ls.set(K.ctoken(wsId), res.body.token);
+    ls.set(K.cust(wsId), JSON.stringify(res.body.customer));
+    if (useWs.getState().ws?.id === wsId) useWs.setState({ customer: res.body.customer });
+    return { ok: true as const, customer: res.body.customer as CustomerProfile };
+  } catch {
+    return { ok: false as const, error: "Server belum terjangkau. Periksa koneksi internet." };
+  }
+}
+export function customerLogout(wsId: string) {
+  const token = ls.get(K.ctoken(wsId));
+  if (token) api("/api/auth", { method: "POST", json: { op: "c-logout", id: wsId, token } }).catch(() => {});
+  ls.del(K.ctoken(wsId)); ls.del(K.cust(wsId)); ls.del(K.guest(wsId));
+  if (useWs.getState().ws?.id === wsId) useWs.setState({ customer: null, guestBill: null });
+}
+/** Direktori rumah makan terdaftar (+ yang pernah dibuka perangkat ini). */
+export interface DirEntry { id: string; name: string; city: string; tagline: string; slug: string; logoText: string; logo: string; theme: string; published: boolean; demo: boolean; tables: number; floors: number }
+export async function fetchDirectory(): Promise<DirEntry[]> {
+  const known = [ls.get(K.current), ls.get("mg:demo")].filter(Boolean) as string[];
+  const res = await api(`/api/dir?ids=${[...new Set(known)].join(",")}`);
+  if (res.status !== 200) throw new Error(res.body?.error || "Gagal memuat");
+  return res.body.list as DirEntry[];
+}
+
+/** Rumah makan contoh: dipakai ulang di perangkat ini bila masih ada, selain itu dibuat baru. Mengembalikan id-nya. */
+export async function ensureDemo(): Promise<string> {
+  const st = useWs.getState();
+  let id: string | null = null;
+  try { id = localStorage.getItem("mg:demo"); } catch {}
+  const fresh = () => { const w = useWs.getState(); return w.status === "ready" && !!w.ws?.demo && w.ws.id === id && !!w.ws.staff.find((x) => x.id === "s-owner")?.email; };
+  if (id) { await st.boot(id); if (!fresh()) id = null; }
+  if (!id) { id = await st.createDemo(); try { localStorage.setItem("mg:demo", id); } catch {} }
+  return id;
+}

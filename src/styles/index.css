@@ -250,3 +250,16 @@ textarea:focus-visible, select:focus-visible { outline: none; }
 
 /* Website restoran: ketebalan judul mengikuti pilihan pemilik */
 .site-root h1, .site-root h2, .site-root h3 { font-weight: var(--s-hw, 500); }
+
+/* Saklar: jalur & bulatan terlihat jelas di mode terang maupun gelap */
+.mg-switch { background: #d8c9bb; box-shadow: inset 0 1px 2px rgba(60, 25, 35, .22), inset 0 0 0 1px rgba(60, 25, 35, .1); }
+.mg-switch:hover { background: #ccbbab; }
+.mg-switch.is-on { background: linear-gradient(135deg, #5a1428, #93294a); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25), 0 4px 12px -4px rgba(122, 31, 58, .55); }
+.mg-switch-thumb { background: #fff; box-shadow: 0 1px 3px rgba(40, 15, 22, .35), 0 0 0 .5px rgba(40, 15, 22, .08); }
+.mg-switch.is-on .mg-switch-thumb { background: #fff8ea; }
+.mg-switch:focus-visible { outline: 2px solid #c9a15c; outline-offset: 2px; }
+html.dark .mg-switch { background: #3b2c32; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .08); }
+html.dark .mg-switch:hover { background: #47363d; }
+html.dark .mg-switch.is-on { background: linear-gradient(135deg, #8c2443, #c2456b); }
+html.dark .mg-switch-thumb { background: #efe4d6; }
+html.dark .mg-switch.is-on .mg-switch-thumb { background: #fff6e6; }

@@ -5,8 +5,8 @@ import type { Floor, Table } from "../domain/types";
 import { can, type Area } from "../domain/roles";
 import type { TableState } from "../domain/logic";
 
-export const TABLE_TONE: Record<TableState, string> = { free: "#d9c9ab", occupied: "#9cc3ad", requested: "#ecc777", paid: "#a9bfe0", dirty: "#b3a998" };
-export const TABLE_DOT: Record<TableState, string> = { free: "#c9b48a", occupied: "#d94a6a", requested: "#e0a22c", paid: "#4d6fd0", dirty: "#8a7f76" };
+export const TABLE_TONE: Record<TableState, string> = { free: "#d9c9ab", reserved: "#d9c2e8", occupied: "#9cc3ad", requested: "#ecc777", paid: "#a9bfe0", dirty: "#b3a998" };
+export const TABLE_DOT: Record<TableState, string> = { free: "#c9b48a", reserved: "#8b5cc8", occupied: "#d94a6a", requested: "#e0a22c", paid: "#4d6fd0", dirty: "#8a7f76" };
 
 export const W = 12; // setengah lebar gedung
 export const H = 11; // kedalaman ruang belakang (dinding belakang di z = -H)

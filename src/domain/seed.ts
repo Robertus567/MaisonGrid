@@ -265,16 +265,16 @@ export function seedMenu(): MenuItem[] {
 }
 
 export function seedStaff(now: number): Staff[] {
-  const S = (id: string, name: string, role: Staff["role"], phone: string): Staff => ({
-    id, name, role, active: true, since: now - 400 * D, email: `${name.split(" ")[0].toLowerCase()}@${DEMO_DOMAIN}`, phone,
+  const S = (id: string, name: string, role: Staff["role"], phone: string, mail?: string): Staff => ({
+    id, name, role, active: true, since: now - 400 * D, email: `${mail || name.split(" ")[0].toLowerCase()}@${DEMO_DOMAIN}`, phone,
   });
   return [
-    S("s-owner", "Kenneth Wijaya", "owner", "081211110001"),
+    S("s-owner", "Jap Robertus", "owner", "081211110001", "robertus"),
     S("s-deputy", "Rafael Santoso", "deputy", "081211110002"),
     S("s-cashier", "Kevin Hartono", "cashier", "081211110003"),
     S("s-chef", "Caren Angelica", "chef", "081211110004"),
     S("s-chef2", "Benaya Putra", "chef", "081211110005"),
-    S("s-waiter", "Robert Tanoto", "waiter", "081211110006"),
+    S("s-waiter", "Kenneth Wijaya", "waiter", "081211110006"),
     S("s-waiter2", "Jessica Natalia", "waiter", "081211110007"),
   ];
 }

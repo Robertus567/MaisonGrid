@@ -15,10 +15,9 @@ const Landing = lazy(() => import("./site/Landing"));
 const Features = lazy(() => import("./site/Features"));
 const Guide = lazy(() => import("./site/Guide"));
 const Faq = lazy(() => import("./site/Faq"));
-const Start = lazy(() => import("./app/pages/Start"));
 const ChibiLab = import.meta.env.DEV ? lazy(() => import("./dev/ChibiLab")) : null;
 const TryDemo = lazy(() => import("./app/pages/Start").then((m) => ({ default: m.TryDemo })));
-const Who = lazy(() => import("./app/pages/Who"));
+const Auth = lazy(() => import("./app/pages/Auth"));
 const Dashboard = lazy(() => import("./app/pages/Dashboard"));
 const Orders = lazy(() => import("./app/pages/Orders"));
 const Kitchen = lazy(() => import("./app/pages/Kitchen"));
@@ -34,6 +33,12 @@ const Notifications = lazy(() => import("./app/pages/Notifications"));
 const SiteEditor = lazy(() => import("./builder/SiteEditor"));
 const Guest = lazy(() => import("./guest/Guest"));
 const PublicSite = lazy(() => import("./builder/PublicSite"));
+
+/** alamat lama /app/masuk?ws=… (QR undangan staf) diteruskan ke halaman masuk baru */
+function ToAuth() {
+  const { search } = useLocation();
+  return <Navigate to={`/masuk${search}`} replace />;
+}
 
 function ScrollTop() {
   const { pathname } = useLocation();
@@ -56,14 +61,16 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/panduan" element={<Guide />} />
           <Route path="/faq" element={<Faq />} />
           {ChibiLab && <Route path="/lab/chibi" element={<ChibiLab />} />}
-          <Route path="/mulai" element={<Start />} />
+          <Route path="/masuk" element={<Auth />} />
+          <Route path="/daftar" element={<Navigate to="/masuk?daftar=1" replace />} />
+          <Route path="/mulai" element={<Navigate to="/masuk" replace />} />
           <Route path="/coba" element={<TryDemo />} />
           <Route path="/coba/staf" element={<TryDemo staff />} />
           <Route path="/tamu/:id/*" element={<Guest />} />
           <Route path="/s/:slug" element={<PublicSite />} />
           <Route path="/s/:slug/:page" element={<PublicSite />} />
           <Route path="/app" element={<AppGate />}>
-            <Route path="masuk" element={<Who />} />
+            <Route path="masuk" element={<ToAuth />} />
             <Route path="website" element={<Guard area="website"><SiteEditor /></Guard>} />
             <Route element={<Shell />}>
               <Route index element={<AppIndex />} />

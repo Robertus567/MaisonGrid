@@ -29,7 +29,7 @@ export interface RestoProps {
   tall?: boolean;
 }
 
-const RING = { free: "#d6b56f", occupied: "#e0587a", requested: "#ffb43a", paid: "#7b9be8", dirty: "#9a8d84" } as const;
+const RING = { free: "#d6b56f", reserved: "#b48ae6", occupied: "#e0587a", requested: "#ffb43a", paid: "#7b9be8", dirty: "#9a8d84" } as const;
 
 /* ---------- bahan lantai & dinding ---------- */
 function floorMat(kind: Room["kind"]) {

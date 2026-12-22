@@ -113,6 +113,8 @@ export interface Order {
   rejectReason?: string;
   note: string;
   items: OrderItem[];
+  /** dibayar tamu langsung saat memesan (QRIS / kartu debit) */
+  prepaid?: { method: PayMethod; amount: number; at: number };
 }
 
 export type PayMethod = "cash" | "qris" | "debit" | "transfer";
@@ -148,7 +150,42 @@ export interface Bill {
   leftAt?: number;
   leftBy?: string;
   voidReason?: string;
+  /** akun pelanggan pemilik kunjungan ini (bila dibuka dari website/HP tamu) */
+  customerId?: string;
+  /** kunjungan ini berasal dari booking */
+  bookingId?: string;
+  /** pembayaran di muka dari tamu (per pesanan atau uang booking) */
+  prepayments?: { method: PayMethod; amount: number; at: number; ref: string }[];
 }
+
+/* ===== Booking meja oleh pelanggan ===== */
+export type BookingStatus = "booked" | "seated" | "cancelled" | "noshow";
+export interface Booking {
+  id: string;
+  no: string; // "R-007"
+  customerId: string;
+  name: string;
+  phone: string;
+  email: string;
+  tableId: string;
+  party: number;
+  /** jam kedatangan (ms) */
+  at: number;
+  note: string;
+  status: BookingStatus;
+  createdAt: number;
+  /** pesanan yang dipilih saat booking, dimasak saat tamu datang */
+  lines: { menuId: string; qty: number; note: string }[];
+  /** cara bayar pesanan di muka; "cash" = bayar di kasir */
+  pay: "qris" | "debit" | "cash";
+  paid?: { method: PayMethod; amount: number; at: number };
+  billId?: string;
+  cancelReason?: string;
+  refunded?: number;
+}
+
+/** Profil pelanggan yang boleh dilihat perangkat (tanpa kata sandi). */
+export interface CustomerProfile { id: string; name: string; email: string; phone: string; since: number }
 
 export type MoveType = "purchase" | "usage" | "waste" | "adjust";
 
@@ -197,7 +234,7 @@ export type NoticeKind =
   | "order-new" | "order-confirmed" | "order-rejected" | "kitchen-new" | "item-cooking" | "item-ready"
   | "item-served" | "item-void" | "item-late" | "bill-requested" | "bill-paid" | "table-dirty"
   | "menu-soldout" | "menu-back" | "stock-low" | "stock-empty" | "stock-in" | "purchase" | "expense"
-  | "income" | "staff" | "site" | "floor" | "table-left";
+  | "income" | "staff" | "site" | "floor" | "table-left" | "booking";
 
 export type Audience = Role | "guest";
 
@@ -209,6 +246,7 @@ export interface Notice {
   body: string;
   to: Audience[];
   billId?: string; // untuk pelanggan: hanya pemilik tagihan ini yang melihat
+  customerId?: string; // untuk pelanggan: pemilik akun ini (booking)
   link?: string;
   at: number;
   readBy: string[];
@@ -281,7 +319,7 @@ export interface Settings {
   ingCategories?: string[];
 }
 
-export interface Counters { order: number; bill: number; purchase: number }
+export interface Counters { order: number; bill: number; purchase: number; booking?: number }
 
 export interface WorkspaceState {
   v: number; // versi state (naik setiap aksi)
@@ -299,6 +337,8 @@ export interface WorkspaceState {
   purchases: Purchase[];
   finance: FinanceEntry[];
   notices: Notice[];
+  /** booking meja dari pelanggan (data lama mungkin belum punya) */
+  bookings?: Booking[];
   site: Site;
   counters: Counters;
   /** true bila ini rumah makan contoh untuk mode coba */

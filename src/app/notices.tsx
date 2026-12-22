@@ -13,7 +13,7 @@ export const KIND_GROUP: Record<NoticeKind, "pesanan" | "dapur" | "stok" | "uang
   "kitchen-new": "dapur", "item-cooking": "dapur", "item-ready": "dapur", "item-void": "dapur", "item-late": "dapur",
   "menu-soldout": "stok", "menu-back": "stok", "stock-low": "stok", "stock-empty": "stok", "stock-in": "stok",
   purchase: "uang", expense: "uang", income: "uang",
-  staff: "lain", site: "lain", floor: "lain",
+  staff: "lain", site: "lain", floor: "lain", booking: "pesanan",
 };
 const ICON: Record<string, LucideIcon> = { pesanan: ClipboardList, dapur: ChefHat, stok: Package, uang: CircleDollarSign, lain: Users };
 const KIND_ICON: Partial<Record<NoticeKind, LucideIcon>> = { "table-dirty": Armchair, site: Globe, "item-late": AlertTriangle };

@@ -25,10 +25,10 @@ export function AppGate() {
   const loc = useLocation();
   const me = useMe();
   useEffect(() => { boot(sp.get("ws")); }, [sp.get("ws")]);
-  if (status === "missing") return <Navigate to="/mulai" replace />;
+  if (status === "missing") return <Navigate to="/masuk" replace />;
   if (status === "error") return <Centered title="Server belum terjangkau" desc="Periksa koneksi internet, lalu muat ulang halaman ini." action={<Button onClick={() => location.reload()}>Muat ulang</Button>} />;
   if (status !== "ready") return <Loading />;
-  if (!me && !loc.pathname.startsWith("/app/masuk")) return <Navigate to="/app/masuk" replace />;
+  if (!me && !loc.pathname.startsWith("/app/masuk")) return <Navigate to={`/masuk?ws=${useWs.getState().ws!.id}`} replace />;
   return <Outlet />;
 }
 
@@ -149,7 +149,7 @@ export function Shell() {
   const immersive = view3d;
   const home2d = HOME_2D[me.role];
   const logout = useWs((s) => s.logout);
-  const signOut = async () => { await logout(); nav("/app/masuk", { replace: true }); };
+  const signOut = async () => { const id = useWs.getState().ws?.id; await logout(); nav(`/masuk${id ? `?ws=${id}` : ""}`, { replace: true }); };
 
   // ingat halaman fitur terakhir supaya tombol 2D kembali ke sana
   useEffect(() => { if (loc.pathname !== "/app") try { localStorage.setItem(LAST_KEY, loc.pathname); } catch {} }, [loc.pathname]);

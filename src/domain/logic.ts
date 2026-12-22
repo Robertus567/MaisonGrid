@@ -1,6 +1,6 @@
 import { DEFAULT_ING_CATS, DEFAULT_UNITS } from "./types.js";
 import type {
-  Bill, Ingredient, MenuItem, Order, OrderItem, Table, WorkspaceState, Floor, ItemStatus,
+  Bill, Booking, Ingredient, MenuItem, Order, OrderItem, Table, WorkspaceState, Floor, ItemStatus,
 } from "./types.js";
 
 /* ============ Stok & ketersediaan menu ============ */
@@ -105,13 +105,30 @@ export function billableLines(s: WorkspaceState, billId: string) {
   return billLines(s, billId).filter((l) => l.orderStatus !== "rejected" && l.status !== "void");
 }
 
-export function billTotals(s: WorkspaceState, bill: Bill, discount = 0) {
-  const subtotal = billableLines(s, bill.id).reduce((a, l) => a + l.price * l.qty, 0);
+/** Subtotal → layanan, pajak, total (aturan yang sama untuk tagihan dan pembayaran di muka). */
+export function chargeOf(s: Pick<WorkspaceState, "settings">, subtotal: number, discount = 0) {
   const disc = Math.min(Math.max(0, discount), subtotal);
   const base = subtotal - disc;
   const service = Math.round((base * s.settings.servicePct) / 100);
   const tax = Math.round(((base + service) * s.settings.taxPct) / 100);
   return { subtotal, discount: disc, service, tax, total: base + service + tax };
+}
+
+/** Total tagihan. `paid` = sudah dibayar di muka (QRIS/debit dari HP tamu), `due` = sisa yang ditagih kasir,
+    `refund` = kelebihan bayar yang dikembalikan (mis. item dibatalkan setelah dibayar). */
+export function billTotals(s: WorkspaceState, bill: Bill, discount = 0) {
+  const subtotal = billableLines(s, bill.id).reduce((a, l) => a + l.price * l.qty, 0);
+  const t = chargeOf(s, subtotal, discount);
+  const paid = (bill.prepayments || []).reduce((a, p) => a + p.amount, 0);
+  const diff = t.total - paid;
+  // selisih pembulatan ≤ Rp 2 dianggap lunas
+  return { ...t, paid, due: diff > 2 ? diff : 0, refund: diff < -2 ? -diff : 0 };
+}
+
+/** Harga satu pesanan (untuk dibayar di muka): harga menu × jumlah, lalu layanan & pajak. */
+export function linesCharge(s: Pick<WorkspaceState, "settings" | "menu">, lines: { menuId: string; qty: number }[]) {
+  const sub = lines.reduce((a, l) => a + (s.menu.find((m) => m.id === l.menuId)?.price || 0) * l.qty, 0);
+  return chargeOf(s, sub);
 }
 
 /** Status tagihan yang dibaca manusia, dari keadaan item-itemnya. */
@@ -157,9 +174,10 @@ export function payBlockers(s: WorkspaceState, bill: Bill): string[] {
 
 /* ============ Meja ============ */
 
-export type TableState = "free" | "occupied" | "requested" | "paid" | "dirty";
+export type TableState = "free" | "reserved" | "occupied" | "requested" | "paid" | "dirty";
 export const TABLE_STATE_LABEL: Record<TableState, string> = {
   free: "Kosong",
+  reserved: "Dipesan",
   occupied: "Terisi",
   requested: "Minta tagihan",
   paid: "Sudah bayar",
@@ -178,10 +196,30 @@ export function activeBillOfTable(s: WorkspaceState, tableId: string) {
   return s.bills.find((b) => b.tableId === tableId && !b.leftAt && (b.status === "open" || b.status === "requested"));
 }
 
-export function tableState(s: WorkspaceState, t: Table): TableState {
+/* ============ Booking ============ */
+/** Lama satu booking menahan meja. */
+export const BOOK_HOLD_MIN = 120;
+/** Meja dianggap "dipesan" sejak 60 menit sebelum jam booking sampai 30 menit sesudahnya (tamu terlambat). */
+export const BOOK_BEFORE_MIN = 60;
+export const BOOK_GRACE_MIN = 30;
+export const liveBookings = (s: Pick<WorkspaceState, "bookings">) => (s.bookings || []).filter((b) => b.status === "booked");
+/** Booking yang sedang menahan meja ini sekarang (atau null). */
+export function heldBooking(s: Pick<WorkspaceState, "bookings">, tableId: string, now = Date.now()): Booking | null {
+  return liveBookings(s).find((b) => b.tableId === tableId && now >= b.at - BOOK_BEFORE_MIN * 60000 && now <= b.at + BOOK_GRACE_MIN * 60000) || null;
+}
+/** Booking lain yang bentrok dengan jam ini di meja yang sama (jeda 2 jam). */
+export function bookingClash(s: Pick<WorkspaceState, "bookings">, tableId: string, at: number, ignore?: string) {
+  return liveBookings(s).find((b) => b.id !== ignore && b.tableId === tableId && Math.abs(b.at - at) < BOOK_HOLD_MIN * 60000) || null;
+}
+/** Booking mendatang meja ini (urut waktu). */
+export const upcomingOf = (s: Pick<WorkspaceState, "bookings">, tableId: string, now = Date.now()) =>
+  liveBookings(s).filter((b) => b.tableId === tableId && b.at + BOOK_GRACE_MIN * 60000 >= now).sort((a, b) => a.at - b.at);
+
+export function tableState(s: WorkspaceState, t: Table, now = Date.now()): TableState {
   const b = openBillOfTable(s, t.id);
   if (b) return b.status === "requested" ? "requested" : b.status === "paid" ? "paid" : "occupied";
   if (t.needsCleaning) return "dirty";
+  if (heldBooking(s, t.id, now)) return "reserved";
   return "free";
 }
 

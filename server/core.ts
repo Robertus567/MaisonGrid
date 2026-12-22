@@ -2,7 +2,7 @@ import { reduce, DomainError, type Action } from "../src/domain/reducer.js";
 import { seedDemo, seedFresh } from "../src/domain/seed.js";
 import { publicView } from "../src/domain/public.js";
 import type { WorkspaceState } from "../src/domain/types.js";
-import { store, storeKind } from "./db.js";
+import { store, storeKind, type Customer } from "./db.js";
 import { runAi } from "./ai.js";
 import { DEMO_PASSWORD, SESSION_DAYS, hashPassword, newToken, passwordProblem, tokenKey, verifyPassword } from "./auth.js";
 
@@ -75,8 +75,11 @@ export async function handle(path: string, method: string, query: Record<string,
       const asStaff = actor && typeof actor === "object" && "staffId" in actor;
       if (!asStaff && !(actor && actor.guest === true)) return bad(400, "Pelaku aksi tidak dikenal.");
       // aksi staf wajib membawa sesi masuk yang sah untuk staf yang sama
-      const sess = asStaff ? await sessionOf(id, body?.token) : null;
+      const sess = body?.token ? await sessionOf(id, body?.token) : null;
       if (asStaff && (!sess || sess.staffId !== actor.staffId)) return bad(401, "Sesi masuk berakhir. Masuk lagi untuk melanjutkan.");
+      // tamu: identitas pelanggan hanya dari sesi masuk pelanggan (bukan dari isian perangkat)
+      let cust: Customer | null = null;
+      if (!asStaff && sess?.staffId.startsWith("c:")) cust = await store().custGet(id, sess.staffId.slice(2));
       for (let attempt = 0; attempt < 6; attempt++) {
         const row = await store().get(id);
         if (!row) return bad(404, "Rumah makan tidak ditemukan.");
@@ -85,7 +88,10 @@ export async function handle(path: string, method: string, query: Record<string,
           const st = (row.data as WorkspaceState).staff.find((x) => x.id === actor.staffId);
           if (!st || !st.active || st.removed) return bad(401, "Akunmu sudah tidak aktif. Hubungi pemilik.");
           action.actor = { staffId: st.id, role: st.role };
-        } else action.actor = { guest: true, billId: typeof actor.billId === "string" ? actor.billId : undefined };
+        } else action.actor = {
+          guest: true, billId: typeof actor.billId === "string" ? actor.billId : undefined,
+          customerId: cust?.id, customer: cust ? { name: cust.name, phone: cust.phone, email: cust.email } : undefined,
+        };
         // waktu dari server dipakai bila jam perangkat meleset jauh
         const at = Math.abs(Date.now() - Number(action.at)) > 5 * 60000 ? Date.now() : Number(action.at);
         let next: WorkspaceState;
@@ -109,7 +115,23 @@ export async function handle(path: string, method: string, query: Record<string,
       return ok({ view: publicView(row.data) });
     }
 
-    if (path === "/api/auth" && method === "POST") return await auth(body);
+    if (path === "/api/auth" && method === "POST") {
+      if (String(body?.op || "").startsWith("c-")) return await custAuth(body);
+      return await auth(body);
+    }
+
+    if (path === "/api/dir" && method === "GET") {
+      // direktori rumah makan: yang terdaftar sungguhan + rumah makan yang pernah dibuka perangkat ini
+      const rows = await store().list(60);
+      const extra = String(query.ids || "").split(",").filter((x) => ID_RE.test(x) && !rows.some((r) => r.id === x)).slice(0, 5);
+      for (const x of extra) { const r = await store().get(x); if (r) rows.unshift({ id: x, data: r.data }); }
+      const list = rows.map(({ id, data }) => ({
+        id, name: data.settings?.name || "Rumah makan", city: data.settings?.city || "", tagline: data.settings?.tagline || "", slug: data.settings?.slug || "",
+        logoText: data.settings?.logoText || "", logo: data.site?.logo || "", theme: data.site?.theme || "maison", published: !!data.site?.published, demo: !!data.demo,
+        tables: Array.isArray(data.tables) ? data.tables.length : Number(data.tables) || 0, floors: Array.isArray(data.floors) ? data.floors.length : Number(data.floors) || 0,
+      }));
+      return ok({ list });
+    }
 
     if (path === "/api/ai" && method === "POST") return await runAi(body);
 
@@ -176,5 +198,41 @@ async function auth(body: any): Promise<Res> {
     return ok({ ok: true });
   }
 
+  return bad(400, "Permintaan tidak dikenal.");
+}
+
+/* ---------- Akun pelanggan (per rumah makan) ---------- */
+const pub = (c: Customer) => ({ id: c.id, name: c.name, email: c.email, phone: c.phone, since: c.since });
+async function custAuth(body: any): Promise<Res> {
+  const op = String(body?.op || "");
+  const id = String(body?.id || "");
+  if (!ID_RE.test(id)) return bad(400, "Kode rumah makan tidak valid.");
+  if (!(await store().get(id))) return bad(404, "Rumah makan tidak ditemukan.");
+  const email = String(body?.email || "").trim().toLowerCase();
+  if (op === "c-register") {
+    const name = String(body?.name || "").trim().slice(0, 60);
+    const phone = String(body?.phone || "").replace(/[^\d+]/g, "").slice(0, 16);
+    if (name.length < 2) return bad(400, "Tulis nama lengkap, minimal 2 huruf.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return bad(400, "Email tidak valid.");
+    if (!/^(\+62|62|0)8\d{7,12}$/.test(phone)) return bad(400, "Nomor HP tidak valid. Contoh: 081234567890.");
+    const pp = passwordProblem(body?.password);
+    if (pp) return bad(400, pp);
+    if (await store().custByEmail(id, email)) return bad(409, "Email ini sudah terdaftar. Silakan masuk.");
+    const c: Customer = { id: newId(), name, email, phone, hash: hashPassword(body.password), since: Date.now() };
+    await store().custPut(id, c);
+    return ok({ token: await openSession(id, "c:" + c.id), customer: pub(c) });
+  }
+  if (op === "c-login") {
+    const c = email ? await store().custByEmail(id, email) : null;
+    if (!c || !verifyPassword(String(body?.password || ""), c.hash)) return bad(401, "Email atau kata sandi salah.");
+    return ok({ token: await openSession(id, "c:" + c.id), customer: pub(c) });
+  }
+  const sess = await sessionOf(id, body?.token);
+  if (!sess || !sess.staffId.startsWith("c:")) return bad(401, "Sesi berakhir. Silakan masuk lagi.");
+  if (op === "c-me") {
+    const c = await store().custGet(id, sess.staffId.slice(2));
+    return c ? ok({ customer: pub(c) }) : bad(401, "Akun tidak ditemukan.");
+  }
+  if (op === "c-logout") { await store().sessDel(tokenKey(String(body.token))); return ok({ ok: true }); }
   return bad(400, "Permintaan tidak dikenal.");
 }

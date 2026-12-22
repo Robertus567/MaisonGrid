@@ -15,16 +15,24 @@ export interface Store {
   sessDel(key: string): Promise<void>;
   /** keluarkan semua sesi staf ini (setelah kata sandi diganti / akun dinonaktifkan) */
   sessDropStaff(ws: string, staffId: string, keep?: string): Promise<void>;
+  /** akun pelanggan per rumah makan (kata sandi hanya hash) */
+  custByEmail(ws: string, email: string): Promise<Customer | null>;
+  custGet(ws: string, id: string): Promise<Customer | null>;
+  custPut(ws: string, c: Customer): Promise<void>;
+  /** direktori: rumah makan sungguhan (bukan contoh), terbaru dulu */
+  list(limit: number): Promise<{ id: string; data: any }[]>;
 }
+export interface Customer { id: string; name: string; email: string; phone: string; hash: string; since: number }
 
 const mem = (() => {
   const g = globalThis as any;
   g.__mgMem ||= { ws: new Map(), ai: new Map(), cache: new Map() };
   g.__mgMem.auth ||= new Map();
   g.__mgMem.sess ||= new Map();
+  g.__mgMem.cust ||= new Map();
   return g.__mgMem as {
     ws: Map<string, { v: number; data: any }>; ai: Map<string, number>; cache: Map<string, any>;
-    auth: Map<string, string>; sess: Map<string, { ws: string; staffId: string; expires: number }>;
+    auth: Map<string, string>; sess: Map<string, { ws: string; staffId: string; expires: number }>; cust: Map<string, Customer>;
   };
 })();
 
@@ -46,6 +54,10 @@ const memoryStore: Store = {
   async sessGet(k) { return mem.sess.get(k) ?? null; },
   async sessDel(k) { mem.sess.delete(k); },
   async sessDropStaff(ws, st, keep) { for (const [k, v] of mem.sess) if (v.ws === ws && v.staffId === st && k !== keep) mem.sess.delete(k); },
+  async custByEmail(ws, email) { for (const [k, c] of mem.cust) if (k.startsWith(ws + "|") && c.email === email) return c; return null; },
+  async custGet(ws, id) { return mem.cust.get(`${ws}|${id}`) ?? null; },
+  async custPut(ws, c) { mem.cust.set(`${ws}|${c.id}`, c); },
+  async list(limit) { return [...mem.ws.entries()].filter(([, r]) => !r.data.demo).reverse().slice(0, limit).map(([id, r]) => ({ id, data: r.data })); },
 };
 
 function neonStore(url: string): Store {
@@ -54,6 +66,7 @@ function neonStore(url: string): Store {
   const schema = () => (ready ||= Promise.all([
     sql`create table if not exists staff_auth (ws_id text not null, staff_id text not null, hash text not null, updated_at timestamptz not null default now(), primary key (ws_id, staff_id))`,
     sql`create table if not exists sessions (token text primary key, ws_id text not null, staff_id text not null, expires_at timestamptz not null)`,
+    sql`create table if not exists customers (ws_id text not null, id text not null, name text not null, email text not null, phone text not null, hash text not null, since bigint not null, primary key (ws_id, id), unique (ws_id, email))`,
   ]).catch((e) => { ready = null; throw e; }));
   return {
     async get(id) {
@@ -103,6 +116,26 @@ function neonStore(url: string): Store {
     async sessDropStaff(ws, st, keep) {
       await schema();
       await sql`delete from sessions where ws_id = ${ws} and staff_id = ${st} and token <> ${keep || ""}`;
+    },
+    async custByEmail(ws, email) {
+      await schema();
+      const r = (await sql`select id, name, email, phone, hash, since from customers where ws_id = ${ws} and email = ${email}`) as any[];
+      return r[0] ? { ...r[0], since: Number(r[0].since) } : null;
+    },
+    async custGet(ws, id) {
+      await schema();
+      const r = (await sql`select id, name, email, phone, hash, since from customers where ws_id = ${ws} and id = ${id}`) as any[];
+      return r[0] ? { ...r[0], since: Number(r[0].since) } : null;
+    },
+    async custPut(ws, c) {
+      await schema();
+      await sql`insert into customers (ws_id, id, name, email, phone, hash, since) values (${ws}, ${c.id}, ${c.name}, ${c.email}, ${c.phone}, ${c.hash}, ${c.since})
+        on conflict (ws_id, id) do update set name = excluded.name, phone = excluded.phone, hash = excluded.hash`;
+    },
+    async list(limit) {
+      const rows = (await sql`select id, jsonb_build_object('settings', data->'settings', 'site', jsonb_build_object('published', data->'site'->'published', 'logo', data->'site'->'logo', 'theme', data->'site'->'theme'), 'tables', jsonb_array_length(data->'tables'), 'floors', jsonb_array_length(data->'floors')) as data
+        from workspaces where coalesce(data->>'demo', 'false') <> 'true' order by updated_at desc nulls last limit ${limit}`) as any[];
+      return rows.map((r) => ({ id: r.id, data: r.data }));
     },
   };
 }

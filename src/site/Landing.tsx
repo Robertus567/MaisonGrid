@@ -30,7 +30,7 @@ export default function Landing() {
               <Link to="/coba" className="btn-shine ring-gold group inline-flex h-[52px] items-center gap-2 rounded-full bg-forest px-6 text-[1rem] font-semibold text-[#fff7ec] hover:brightness-110"><Crown size={18} className="text-[#e9c987]" />Coba sebagai pemilik<ArrowRight size={17} className="transition-transform group-hover:translate-x-1" /></Link>
               <Link to="/coba/staf" className="lift inline-flex h-[52px] items-center gap-2 rounded-full border border-[#dcc6aa] bg-[#fffaf2] px-6 text-[1rem] font-semibold text-[#4a0f24]"><UserCog size={18} />Coba sebagai karyawan</Link>
             </div>
-            <p className="mt-5 text-[0.875rem] text-ink-3">Mode coba memakai data contoh dan tidak mengubah apa pun. Siap memakai sungguhan? <Link to="/mulai" className="font-semibold text-forest underline decoration-[#d9b46c] decoration-2 underline-offset-4">Daftarkan rumah makan</Link>.</p>
+            <p className="mt-5 text-[0.875rem] text-ink-3">Mode coba memakai data contoh dan tidak mengubah apa pun. Siap memakai sungguhan? <Link to="/masuk?daftar=1" className="font-semibold text-forest underline decoration-[#d9b46c] decoration-2 underline-offset-4">Daftarkan rumah makan</Link>.</p>
           </div>
           <Preview />
         </div>
@@ -170,7 +170,7 @@ function Preview() {
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
         <div role="radiogroup" aria-label="Lihat sebagai" className="inline-flex rounded-full border border-[#e6d3bb] bg-[#fffaf2] p-1">
           {([["owner", "Pemilik"], ["guest", "Pelanggan"]] as const).map(([v, l]) => (
-            <button key={v} type="button" role="radio" aria-checked={viewer === v} onClick={() => { setViewer(v); setSpot(null); }} className={cx("h-9 rounded-full px-4 text-[0.875rem] font-semibold transition-all", viewer === v ? "bg-forest text-[#fff7ec] shadow-[0_6px_14px_-8px_rgba(122,31,58,.8)]" : "text-ink-2 hover:text-[#4a0f24]")}>Lihat sebagai {l}</button>
+            <button key={v} type="button" role="radio" aria-checked={viewer === v} onClick={() => { setViewer(v); setSpot(null); }} className={cx("h-9 whitespace-nowrap rounded-full px-3.5 text-[0.875rem] font-semibold transition-all sm:px-4", viewer === v ? "bg-forest text-[#fff7ec] shadow-[0_6px_14px_-8px_rgba(122,31,58,.8)]" : "text-ink-2 hover:text-[#4a0f24]")}><span className="hidden sm:inline">Lihat sebagai </span>{l}</button>
           ))}
         </div>
         <div role="radiogroup" aria-label="Lantai" className="inline-flex rounded-full border border-[#e6d3bb] bg-[#fffaf2] p-1">

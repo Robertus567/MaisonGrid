@@ -1,45 +1,41 @@
 import { useId } from "react";
 import { cx } from "../lib/format";
 
-/* Logo MaisonGrid — monogram "MG":
-   - huruf M bergaya Didone (garis tebal-tipis) di tengah,
-   - dililit lengkung G emas yang terbuka ke kanan dengan palang ke dalam,
-   - belah ketupat kecil di puncak sebagai batu kunci,
-   - di atas ubin bordeaux beludru dengan bingkai emas tipis. */
-export function LogoMark({ size = 32, className }: { size?: number; className?: string; invert?: boolean }) {
+/* Logo MaisonGrid:
+   - dua lengkung pintu "maison" yang membentuk huruf M,
+   - garis pintu tipis di dalam tiap lengkung (kesan pintu ganda bistro),
+   - berlian emas di puncak sebagai batu kunci,
+   di atas ubin bordeaux beludru berbingkai emas tipis.
+   Gradasi memakai koordinat ruang (userSpaceOnUse) agar garis lurus tetap terwarnai. */
+export function LogoMark({ size = 36, className }: { size?: number; className?: string; invert?: boolean }) {
   const id = useId().replace(/:/g, "");
   const g = `url(#g${id})`;
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" className={className} aria-hidden>
+    <svg width={size} height={size} viewBox="0 0 48 48" className={cx("shrink-0", className)} aria-hidden>
       <defs>
-        <linearGradient id={`b${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2a0b17" /><stop offset=".55" stopColor="#5b1328" /><stop offset="1" stopColor="#86233f" /></linearGradient>
-        <linearGradient id={`g${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fdf0cc" /><stop offset=".5" stopColor="#e2bf78" /><stop offset="1" stopColor="#b0813c" /></linearGradient>
-        <radialGradient id={`s${id}`} cx=".3" cy=".2" r=".9"><stop offset="0" stopColor="#fff" stopOpacity=".16" /><stop offset=".6" stopColor="#fff" stopOpacity="0" /></radialGradient>
+        <linearGradient id={`b${id}`} x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#3a0d1d" /><stop offset=".6" stopColor="#6d1830" /><stop offset="1" stopColor="#93294a" /></linearGradient>
+        <linearGradient id={`g${id}`} x1="10" y1="6" x2="38" y2="42" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#fff3d6" /><stop offset=".45" stopColor="#e8c47e" /><stop offset="1" stopColor="#b8853d" /></linearGradient>
+        <radialGradient id={`s${id}`} cx="14" cy="6" r="40" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#fff" stopOpacity=".22" /><stop offset=".6" stopColor="#fff" stopOpacity="0" /></radialGradient>
       </defs>
       <rect width="48" height="48" rx="13" fill={`url(#b${id})`} />
       <rect width="48" height="48" rx="13" fill={`url(#s${id})`} />
-      <rect x="2.6" y="2.6" width="42.8" height="42.8" rx="10.6" fill="none" stroke={g} strokeOpacity=".38" strokeWidth=".7" />
-      <path d="M34.6 15.2 A13.4 13.4 0 1 0 38.35 25.6" fill="none" stroke={g} strokeWidth="2.1" strokeLinecap="round" />
-      <rect x="31.6" y="24.55" width="7.8" height="2.1" rx="1.05" fill={g} />
-      <g fill={g}>
-        <path d="M16.3 17.2h1.05v12.6h-1.05z" />
-        <path d="M16.6 17.2h2.6l4.6 10.6-1.25 2.6z" />
-        <path d="M27.55 17.2h1.05l-5.25 12.6-.62-1.6z" />
-        <path d="M27.4 17.2h2.6v12.6h-2.6z" />
-        <path d="M14.9 29.6h3.85v.95h-3.85zM26.1 29.6h5.3v.95h-5.3zM14.9 16.6h2.9v.9h-2.9zM27.4 16.6h4v.9h-4z" />
+      <rect x="2.2" y="2.2" width="43.6" height="43.6" rx="11.2" fill="none" stroke={g} strokeOpacity=".4" strokeWidth=".6" />
+      <g transform="translate(24 24.4) scale(1.14) translate(-24 -20.3)">
+      <path d="M12.5 33V21a5.75 5.75 0 0 1 11.5 0v12M24 21a5.75 5.75 0 0 1 11.5 0v12" fill="none" stroke={g} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M15.6 33V21.6a2.65 2.65 0 0 1 5.3 0V33M27.1 33V21.6a2.65 2.65 0 0 1 5.3 0V33" fill="none" stroke={g} strokeWidth={size < 34 ? 0.9 : 0.7} strokeOpacity=".8" />
+      <path d="M24 7.6l1.7 2.6L24 12.8l-1.7-2.6z" fill={g} />
       </g>
-      <path d="M24 5.4l1.5 2.3L24 10l-1.5-2.3z" fill={g} />
     </svg>
   );
 }
 
-/** Logo lengkap: monogram + nama satu baris, satu jenis huruf. */
-export function Logo({ className, invert, size = 30 }: { className?: string; invert?: boolean; size?: number }) {
+/** Logo lengkap: monogram + nama satu baris. Teks diberi tinggi baris tetap agar sejajar tengah dengan monogram. */
+export function Logo({ className, invert, size = 38 }: { className?: string; invert?: boolean; size?: number }) {
   return (
     <span className={cx("inline-flex items-center gap-2.5", className)}>
       <LogoMark size={size} />
-      <span className={cx("font-display text-[1.34rem] leading-none font-semibold tracking-[-0.01em] whitespace-nowrap", invert ? "text-[#fbf1e2]" : "text-[#4a0f24]")}>
-        Maison<span className={invert ? "text-[#e2bf78]" : "text-[#a87a35]"}>Grid</span>
+      <span className={cx("flex h-[1.2em] items-center font-display text-[1.6rem] font-semibold tracking-[-0.012em] whitespace-nowrap", invert ? "text-[#fbf1e2]" : "text-[#4a0f24]")}>
+        <span className="leading-none">Maison</span><span className={cx("leading-none font-medium italic", invert ? "text-[#e6c27c]" : "text-[#a87a35]")}>Grid</span>
       </span>
     </span>
   );

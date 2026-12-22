@@ -5,13 +5,16 @@ import type {
 } from "./types.js";
 import {
   availabilityAll, billTotals, ingredientState, openBillOfTable, payBlockers, tableLabel, billPlace, staffName,
+  linesCharge, heldBooking, bookingClash, BOOK_GRACE_MIN,
 } from "./logic.js";
+import type { Booking } from "./types.js";
 import { money, qtyUnit } from "../lib/format.js";
 
 /* Semua perubahan data lewat sini. Aksi membawa id & waktu sendiri sehingga hasilnya
    sama persis saat dijalankan di browser (langsung terasa) maupun di server (sumber kebenaran). */
 
-export type Actor = { staffId: string; role: Role } | { guest: true; billId?: string };
+/** Pelaku aksi. Tamu yang masuk lewat akun pelanggan membawa customerId (diisi server dari sesi masuknya). */
+export type Actor = { staffId: string; role: Role } | { guest: true; billId?: string; customerId?: string; customer?: { name: string; phone: string; email: string } };
 
 type Base = { id: string; at: number; actor: Actor };
 
@@ -23,7 +26,11 @@ export type Action = Base &
     | { type: "bill/pay"; billId: string; method: PayMethod; discount: number; received: number }
     | { type: "bill/void"; billId: string; reason: string }
     | { type: "bill/leave"; billId: string }
-    | { type: "order/place"; orderId: string; billId: string; lines: { menuId: string; qty: number; note: string }[]; note: string }
+    | { type: "order/place"; orderId: string; billId: string; lines: { menuId: string; qty: number; note: string }[]; note: string; prepay?: "qris" | "debit" }
+    | { type: "booking/create"; bookingId: string; tableId: string; when: number; party: number; note: string; lines: { menuId: string; qty: number; note: string }[]; pay: "qris" | "debit" | "cash" }
+    | { type: "booking/cancel"; bookingId: string; reason: string }
+    | { type: "booking/arrive"; bookingId: string; billId: string; orderId: string }
+    | { type: "booking/noshow"; bookingId: string }
     | { type: "order/confirm"; orderId: string }
     | { type: "order/reject"; orderId: string; reason: string }
     | { type: "item/start"; orderId: string; itemId: string }
@@ -111,6 +118,53 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
     s.moves.unshift({ id: nid(), ingredientId: ingredient.id, type, delta, balance: ingredient.stock, note, ref, at: a.at, by });
   };
   const fin = (e: Omit<FinanceEntry, "id" | "at" | "by">) => s.finance.unshift({ id: nid(), at: a.at, by, ...e });
+  const guestA = "guest" in a.actor ? a.actor : null;
+  /** tamu pemilik tagihan: lewat billId perangkat, atau akun pelanggan yang membuka kunjungan itu */
+  const ownsBill = (b: Bill) => !!guestA && (guestA.billId === b.id || (!!b.customerId && b.customerId === guestA.customerId));
+  s.bookings = (prev.bookings || []).map((x) => ({ ...x }));
+  const booking = (id: string) => s.bookings!.find((x) => x.id === id) || fail("Booking tidak ditemukan.");
+  /** pesan dari daftar menu: cek menu ada, dijual, dan cukup porsi */
+  const checkLines = (lines: { menuId: string; qty: number }[]) => {
+    const avail = availabilityAll(s);
+    const want: Record<string, number> = {};
+    for (const l of lines) want[l.menuId] = (want[l.menuId] || 0) + l.qty;
+    for (const [mid, q] of Object.entries(want)) {
+      const m = menu(mid) || fail("Ada menu yang sudah dihapus. Periksa keranjang lagi.");
+      if (!m.active) fail(`${m.name} sedang tidak dijual.`);
+      if (q < 1 || q > 50) fail(`Jumlah ${m.name} harus 1 sampai 50.`);
+      const p = avail[mid]?.portions ?? 0;
+      if (p <= 0) fail(`${m.name} sedang habis. Hapus dari keranjang atau pilih menu lain.`);
+      if (q > p) fail(`${m.name} hanya tersisa ${p} porsi. Kurangi jumlahnya.`);
+    }
+  };
+  /** buat pesanan baru di tagihan (dipakai tamu, staf, dan saat tamu booking datang) */
+  const placeOrder = (orderId: string, b: Bill, lines: { menuId: string; qty: number; note: string }[], note: string, guest: boolean, prepaid?: Order["prepaid"]) => {
+    const autoConfirm = !guest || !s.settings.guestOrderNeedsConfirm || !!prepaid;
+    s.counters.order += 1;
+    const no = `P-${String(s.counters.order).padStart(3, "0")}`;
+    const items: OrderItem[] = lines.map((l, i) => {
+      const m = menu(l.menuId)!;
+      return { id: `${orderId}-${i}`, menuId: m.id, name: m.name, price: m.price, qty: l.qty, note: (l.note || "").trim().slice(0, 120), status: "queued", at: { queued: a.at } };
+    });
+    if (b.status === "requested") b.status = "open"; // tamu menambah pesanan setelah minta tagihan
+    const o: Order = {
+      id: orderId, no, billId: b.id, source: guest ? "guest" : "staff", createdBy: by, status: autoConfirm ? "confirmed" : "pending",
+      createdAt: a.at, confirmedAt: autoConfirm ? a.at : undefined, confirmedBy: autoConfirm ? by : undefined, note: note.trim().slice(0, 200), items, prepaid,
+    };
+    s.orders.unshift(o);
+    const count = items.reduce((x, i) => x + i.qty, 0);
+    const place = billPlace(s, b);
+    const paidTxt = prepaid ? ` Sudah dibayar ${PAY_LABEL[prepaid.method]} ${money(prepaid.amount)}.` : "";
+    if (autoConfirm) {
+      notify("kitchen-new", "info", ["chef"], `Pesanan baru ${no} · ${place}`, items.map((i) => `${i.qty}× ${i.name}${i.note ? ` (${i.note})` : ""}`).join(", "), { link: "/app/dapur" });
+      if (guest) notify("order-new", "info", ["waiter", "cashier"], `${place} memesan sendiri (${no})`, `${count} item langsung masuk dapur.${paidTxt}`, { link: "/app/pesanan" });
+      notify("order-confirmed", "good", ["guest"], `Pesanan ${no} diterima dapur`, `${count} item masuk antrean masak.${paidTxt} Kamu akan dikabari saat mulai dimasak.`, { billId: b.id, link: "/tamu/pesanan" });
+    } else {
+      notify("order-new", "warn", ["waiter", "cashier"], `Pesanan baru menunggu dicek · ${place}`, `${no}: ${count} item. Pastikan pesanan benar lalu teruskan ke dapur.`, { link: "/app/pesanan" });
+      notify("order-new", "info", ["guest"], `Pesanan ${no} terkirim`, "Pelayan sedang mengecek pesananmu sebelum diteruskan ke dapur.", { billId: b.id, link: "/tamu/pesanan" });
+    }
+    return o;
+  };
 
   switch (a.type) {
     /* ---------- Tagihan / meja ---------- */
@@ -121,18 +175,25 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
         const t = s.tables.find((x) => x.id === a.tableId) || fail("Meja tidak ditemukan.");
         if (openBillOfTable(s, t.id)) fail(`Meja ${t.code} sedang dipakai tamu lain. Pilih meja lain.`);
         if (t.needsCleaning && "guest" in a.actor) fail(`Meja ${t.code} sedang dibersihkan. Pilih meja lain atau tunggu sebentar.`);
+        const hb = heldBooking(s, t.id, a.at);
+        if (hb && !(guestA && guestA.customerId === hb.customerId)) {
+          if (guestA) fail(`Meja ${t.code} sudah dipesan untuk jam ${hhmm(hb.at)}. Pilih meja lain.`);
+        }
         if (a.guests > t.seats + 2) fail(`Meja ${t.code} hanya muat ${t.seats} orang. Pilih meja yang lebih besar.`);
         t.needsCleaning = false;
-      } else need(a.actor, ["owner", "deputy", "cashier", "waiter"], "membuat pesanan bungkus");
+      } else if (!guestA) need(a.actor, ["owner", "deputy", "cashier", "waiter"], "membuat pesanan bungkus");
+      if (guestA && !guestA.customerId) fail("Masuk atau daftar akun pelanggan dulu untuk memesan.");
       if (a.guests < 1) fail("Jumlah tamu minimal 1 orang.");
       s.counters.bill += 1;
       const no = `T-${String(s.counters.bill).padStart(4, "0")}`;
       s.bills.unshift({
         id: a.billId, no, type: a.service, tableId: a.service === "dinein" ? a.tableId : null, guestName: a.guestName.trim(),
-        guests: a.guests, status: "open", openedAt: a.at, openedBy: by,
+        guests: a.guests, status: "open", openedAt: a.at, openedBy: by, customerId: guestA?.customerId,
       });
-      if ("guest" in a.actor && a.tableId) {
+      if (guestA && a.tableId) {
         notify("order-new", "info", ["waiter"], `Tamu duduk di ${tableLabel(s, a.tableId)}`, `${a.guests} orang${a.guestName ? ` atas nama ${a.guestName}` : ""}. Sapa dan bantu bila perlu.`, { link: "/app/meja" });
+      } else if (guestA) {
+        notify("order-new", "info", ["cashier"], `Pesanan bungkus dari HP: ${a.guestName || "tamu"}`, "Tamu akan mengambil pesanan di kasir.", { link: "/app/pesanan" });
       }
       break;
     }
@@ -154,7 +215,7 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
     }
     case "bill/request": {
       const b = bill(a.billId);
-      if ("guest" in a.actor && a.actor.billId !== b.id) fail("Ini bukan tagihanmu.");
+      if (guestA && !ownsBill(b)) fail("Ini bukan tagihanmu.");
       if (b.status !== "open") break;
       b.status = "requested";
       b.requestedAt = a.at;
@@ -171,11 +232,14 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       const blockers = payBlockers(s, b);
       if (blockers.length) fail(blockers[0]);
       const t = billTotals(s, b, a.discount);
-      if (a.method === "cash" && a.received < t.total) fail(`Uang diterima kurang ${money(t.total - a.received)}.`);
-      const received = a.method === "cash" ? a.received : t.total;
+      // yang ditagih kasir hanya sisa setelah pembayaran di muka dari HP tamu
+      const due = Math.max(0, t.total - t.paid);
+      if (a.method === "cash" && a.received < due) fail(`Uang diterima kurang ${money(due - a.received)}.`);
+      const received = a.method === "cash" ? a.received : due;
       b.status = "paid";
-      b.payment = { method: a.method, ...t, received, change: received - t.total, paidAt: a.at, cashierId: by };
-      fin({ type: "in", category: "Penjualan", amount: t.total, method: a.method, note: `${b.no} · ${billPlace(s, b)}`, ref: b.id, auto: true });
+      b.payment = { method: a.method, subtotal: t.subtotal, discount: t.discount, service: t.service, tax: t.tax, total: t.total, received, change: received - due, paidAt: a.at, cashierId: by };
+      if (due > 0) fin({ type: "in", category: "Penjualan", amount: due, method: a.method, note: `${b.no} · ${billPlace(s, b)}${t.paid ? " (sisa setelah bayar di muka)" : ""}`, ref: b.id, auto: true });
+      if (t.paid > t.total + 2) fin({ type: "out", category: "Penjualan", amount: t.paid - t.total, method: (b.prepayments?.[0]?.method || "qris"), note: `Pengembalian ke tamu ${b.no} (item dibatalkan setelah dibayar)`, ref: b.id, auto: true });
       if (!b.tableId) { b.leftAt = a.at; b.leftBy = by; } // bungkus: tamu langsung pergi
       else notify("bill-paid", "info", ["waiter", "cashier"], `${tableLabel(s, b.tableId)} sudah bayar`, "Tamu masih di meja. Tandai \"Tamu pulang\" saat mereka meninggalkan meja, lalu rapikan mejanya.", { link: "/app/meja" });
       notify("bill-paid", "good", ["guest"], "Pembayaran diterima. Terima kasih!", `Lunas ${money(t.total)} via ${PAY_LABEL[a.method]}. Struk bisa dilihat di halaman tagihan.`, { billId: b.id, link: "/tamu/tagihan" });
@@ -209,7 +273,16 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       need(a.actor, ["owner", "deputy", "cashier", "waiter"], "menandai tamu pulang");
       const b = bill(a.billId);
       if (b.leftAt) break;
-      if (b.status === "open" || b.status === "requested") fail("Tagihan ini belum dibayar. Terima pembayaran dulu di kasir sebelum tamu pulang.");
+      if (b.status === "open" || b.status === "requested") {
+        const t = billTotals(s, b);
+        const blockers = payBlockers(s, b);
+        // semua pesanan sudah dibayar di muka lewat HP: tutup otomatis tanpa ke kasir
+        if (t.paid > 0 && t.due === 0 && !blockers.length) {
+          b.status = "paid";
+          b.payment = { method: b.prepayments![b.prepayments!.length - 1].method, subtotal: t.subtotal, discount: 0, service: t.service, tax: t.tax, total: t.total, received: t.paid, change: 0, paidAt: a.at, cashierId: by };
+          if (t.refund) fin({ type: "out", category: "Penjualan", amount: t.refund, method: b.payment.method, note: `Pengembalian ke tamu ${b.no} (item dibatalkan setelah dibayar)`, ref: b.id, auto: true });
+        } else fail(blockers.length && t.due === 0 ? blockers[0] : "Tagihan ini belum dibayar. Terima pembayaran dulu di kasir sebelum tamu pulang.");
+      }
       b.leftAt = a.at;
       b.leftBy = by;
       if (b.tableId) {
@@ -224,44 +297,117 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
     case "order/place": {
       if (s.orders.some((o) => o.id === a.orderId)) break;
       const b = bill(a.billId);
-      if ("guest" in a.actor && a.actor.billId !== b.id) fail("Ini bukan tagihanmu.");
+      if (guestA && !ownsBill(b)) fail("Ini bukan tagihanmu.");
       if (b.status === "paid" || b.status === "void" || b.leftAt) fail("Tagihan ini sudah ditutup. Mulai kunjungan baru untuk memesan lagi.");
       if (!a.lines.length) fail("Keranjang masih kosong.");
-      const avail = availabilityAll(s);
-      const want: Record<string, number> = {};
-      for (const l of a.lines) want[l.menuId] = (want[l.menuId] || 0) + l.qty;
-      for (const [mid, q] of Object.entries(want)) {
-        const m = menu(mid) || fail("Ada menu yang sudah dihapus. Periksa keranjang lagi.");
-        if (!m.active) fail(`${m.name} sedang tidak dijual.`);
-        if (q < 1 || q > 50) fail(`Jumlah ${m.name} harus 1 sampai 50.`);
-        const p = avail[mid]?.portions ?? 0;
-        if (p <= 0) fail(`${m.name} sedang habis. Hapus dari keranjang atau pilih menu lain.`);
-        if (q > p) fail(`${m.name} hanya tersisa ${p} porsi. Kurangi jumlahnya.`);
+      checkLines(a.lines);
+      let prepaid: Order["prepaid"];
+      if (a.prepay) {
+        if (!guestA) need(a.actor, ["owner", "deputy", "cashier"], "menerima pembayaran");
+        const c = linesCharge(s, a.lines);
+        prepaid = { method: a.prepay, amount: c.total, at: a.at };
+        b.prepayments = [...(b.prepayments || []), { method: a.prepay, amount: c.total, at: a.at, ref: a.orderId }];
       }
-      const guest = "guest" in a.actor;
-      const autoConfirm = !guest || !s.settings.guestOrderNeedsConfirm;
-      s.counters.order += 1;
-      const no = `P-${String(s.counters.order).padStart(3, "0")}`;
-      const items: OrderItem[] = a.lines.map((l, i) => {
-        const m = menu(l.menuId)!;
-        return { id: `${a.orderId}-${i}`, menuId: m.id, name: m.name, price: m.price, qty: l.qty, note: l.note.trim().slice(0, 120), status: "queued", at: { queued: a.at } };
-      });
-      if (b.status === "requested") b.status = "open"; // tamu menambah pesanan setelah minta tagihan
-      const o: Order = {
-        id: a.orderId, no, billId: b.id, source: guest ? "guest" : "staff", createdBy: by, status: autoConfirm ? "confirmed" : "pending",
-        createdAt: a.at, confirmedAt: autoConfirm ? a.at : undefined, confirmedBy: autoConfirm ? by : undefined, note: a.note.trim().slice(0, 200), items,
+      const o = placeOrder(a.orderId, b, a.lines, a.note, !!guestA, prepaid);
+      if (prepaid) {
+        fin({ type: "in", category: "Penjualan", amount: prepaid.amount, method: prepaid.method, note: `${o.no} · ${billPlace(s, b)} (dibayar dari HP tamu)`, ref: b.id, auto: true });
+        notify("income", "good", MGMT, `Pemasukan ${money(prepaid.amount)}`, `${o.no} · ${billPlace(s, b)} dibayar ${PAY_LABEL[prepaid.method]} dari HP tamu.`, { link: "/app/keuangan" });
+      }
+      break;
+    }
+
+    /* ---------- Booking meja dari website / HP pelanggan ---------- */
+    case "booking/create": {
+      if (s.bookings!.some((x) => x.id === a.bookingId)) break;
+      if (!guestA?.customerId || !guestA.customer) fail("Masuk atau daftar akun pelanggan dulu untuk booking meja.");
+      const cu = guestA!.customer!;
+      const t = s.tables.find((x) => x.id === a.tableId) || fail("Meja tidak ditemukan.");
+      if (a.party < 1) fail("Jumlah tamu minimal 1 orang.");
+      if (a.party > t.seats + 2) fail(`Meja ${t.code} hanya muat ${t.seats} orang. Pilih meja yang lebih besar.`);
+      if (a.when < a.at + 10 * 60000) fail("Pilih jam kedatangan minimal 10 menit dari sekarang.");
+      if (a.when > a.at + 30 * 864e5) fail("Booking paling jauh 30 hari ke depan.");
+      const d = wib(a.when);
+      const day = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"][d.getUTCDay()];
+      const h = s.settings.hours.find((x) => x.day === day);
+      if (h) {
+        if (h.closed) fail(`Rumah makan tutup hari ${day}. Pilih hari lain.`);
+        const mins = d.getUTCHours() * 60 + d.getUTCMinutes();
+        const toMin = (x: string) => { const [hh, mm] = x.split(":").map(Number); return hh * 60 + (mm || 0); };
+        const last = toMin(h.close) - 60;
+        if (mins < toMin(h.open) || mins > last) fail(`Booking hari ${day} bisa pukul ${h.open.replace(":", ".")}–${pad2(Math.floor(last / 60))}.${pad2(last % 60)} (tutup ${h.close.replace(":", ".")}).`);
+      }
+      const clash = bookingClash(s, t.id, a.when);
+      if (clash) fail(`Meja ${t.code} sudah dipesan pukul ${hhmm(clash.at)}. Pilih jam lain (beda minimal 2 jam) atau meja lain.`);
+      if (a.lines.length) checkLines(a.lines);
+      s.counters.booking = (s.counters.booking || 0) + 1;
+      const no = `R-${String(s.counters.booking).padStart(3, "0")}`;
+      const bk: Booking = {
+        id: a.bookingId, no, customerId: guestA!.customerId!, name: cu.name, phone: cu.phone, email: cu.email, tableId: t.id, party: a.party,
+        at: a.when, note: a.note.trim().slice(0, 200), status: "booked", createdAt: a.at, lines: a.lines, pay: a.lines.length ? a.pay : "cash",
       };
-      s.orders.unshift(o);
-      const count = items.reduce((x, i) => x + i.qty, 0);
-      const place = billPlace(s, b);
-      if (autoConfirm) {
-        notify("kitchen-new", "info", ["chef"], `Pesanan baru ${no} · ${place}`, items.map((i) => `${i.qty}× ${i.name}${i.note ? ` (${i.note})` : ""}`).join(", "), { link: "/app/dapur" });
-        if (guest) notify("order-new", "info", ["waiter", "cashier"], `${place} memesan sendiri (${no})`, `${count} item langsung masuk dapur.`, { link: "/app/pesanan" });
-        notify("order-confirmed", "good", ["guest"], `Pesanan ${no} diterima dapur`, `${count} item masuk antrean masak. Kamu akan dikabari saat mulai dimasak.`, { billId: b.id, link: "/tamu/pesanan" });
-      } else {
-        notify("order-new", "warn", ["waiter", "cashier"], `Pesanan baru menunggu dicek · ${place}`, `${no}: ${count} item. Pastikan pesanan benar lalu teruskan ke dapur.`, { link: "/app/pesanan" });
-        notify("order-new", "info", ["guest"], `Pesanan ${no} terkirim`, "Pelayan sedang mengecek pesananmu sebelum diteruskan ke dapur.", { billId: b.id, link: "/tamu/pesanan" });
+      if (a.lines.length && a.pay !== "cash") {
+        const c = linesCharge(s, a.lines);
+        bk.paid = { method: a.pay, amount: c.total, at: a.at };
+        fin({ type: "in", category: "Penjualan", amount: c.total, method: a.pay, note: `Booking ${no} · ${tableLabel(s, t.id)} (pesanan dibayar di muka)`, ref: bk.id, auto: true });
       }
+      s.bookings!.unshift(bk);
+      const when = `${dayDate(a.when)} pukul ${hhmm(a.when)}`;
+      const pre = a.lines.length ? ` Pesanan di muka: ${a.lines.reduce((x, l) => x + l.qty, 0)} item${bk.paid ? `, lunas ${PAY_LABEL[bk.paid.method]}` : ", bayar di kasir"}.` : "";
+      notify("booking", "info", ["owner", "deputy", "cashier", "waiter"], `Booking baru ${no} · ${tableLabel(s, t.id)}`, `${cu.name} (${a.party} orang) ${when}.${pre}`, { link: "/app/meja" });
+      notify("booking", "good", ["guest"], `Booking ${no} berhasil`, `${tableLabel(s, t.id)} untuk ${a.party} orang, ${when}. Tunjukkan halaman ini saat datang.`, { customerId: bk.customerId, link: "/tamu/booking" });
+      break;
+    }
+    case "booking/cancel": {
+      const bk = booking(a.bookingId);
+      if (guestA) { if (guestA.customerId !== bk.customerId) fail("Ini bukan booking milikmu."); }
+      else need(a.actor, ["owner", "deputy", "cashier", "waiter"], "membatalkan booking");
+      if (bk.status !== "booked") fail("Booking ini sudah tidak aktif.");
+      bk.status = "cancelled";
+      bk.cancelReason = (a.reason || "").trim() || (guestA ? "Dibatalkan pelanggan" : "Dibatalkan rumah makan");
+      if (bk.paid) {
+        bk.refunded = bk.paid.amount;
+        fin({ type: "out", category: "Penjualan", amount: bk.paid.amount, method: bk.paid.method, note: `Pengembalian booking ${bk.no}`, ref: bk.id, auto: true });
+      }
+      const refundTxt = bk.paid ? ` Uang ${money(bk.paid.amount)} dikembalikan lewat ${PAY_LABEL[bk.paid.method]}.` : "";
+      if (guestA) notify("booking", "warn", ["owner", "deputy", "cashier", "waiter"], `Booking ${bk.no} dibatalkan tamu`, `${bk.name} · ${tableLabel(s, bk.tableId)} ${dayDate(bk.at)} ${hhmm(bk.at)}.${refundTxt}`, { link: "/app/meja" });
+      notify("booking", guestA ? "info" : "warn", ["guest"], `Booking ${bk.no} dibatalkan`, `${bk.cancelReason}.${refundTxt}`, { customerId: bk.customerId, link: "/tamu/booking" });
+      break;
+    }
+    case "booking/arrive": {
+      const bk = booking(a.bookingId);
+      if (guestA) { if (guestA.customerId !== bk.customerId) fail("Ini bukan booking milikmu."); }
+      else need(a.actor, ["owner", "deputy", "cashier", "waiter"], "mendudukkan tamu booking");
+      if (bk.status !== "booked") fail("Booking ini sudah tidak aktif.");
+      if (a.at < bk.at - 60 * 60000) fail(`Booking ini untuk ${dayDate(bk.at)} pukul ${hhmm(bk.at)}. Check-in dibuka 1 jam sebelumnya.`);
+      const t = s.tables.find((x) => x.id === bk.tableId) || fail("Meja booking sudah dihapus. Minta staf memilihkan meja lain.");
+      const other = openBillOfTable(s, t.id);
+      if (other) fail(`Meja ${t.code} masih dipakai tamu sebelumnya. Minta pelayan merapikan meja dulu.`);
+      t.needsCleaning = false;
+      s.counters.bill += 1;
+      const b: Bill = {
+        id: a.billId, no: `T-${String(s.counters.bill).padStart(4, "0")}`, type: "dinein", tableId: t.id, guestName: bk.name, guests: bk.party,
+        status: "open", openedAt: a.at, openedBy: by, customerId: bk.customerId, bookingId: bk.id,
+        prepayments: bk.paid ? [{ method: bk.paid.method, amount: bk.paid.amount, at: bk.paid.at, ref: bk.id }] : undefined,
+      };
+      s.bills.unshift(b);
+      bk.status = "seated";
+      bk.billId = b.id;
+      // pesanan booking dimasak sekarang; bahan yang sudah habis dilewati dan dikabarkan
+      const avail = availabilityAll(s);
+      const ok = bk.lines.filter((l) => { const m = menu(l.menuId); return m && m.active && (avail[l.menuId]?.portions ?? 0) >= l.qty; });
+      if (ok.length) placeOrder(a.orderId, b, ok, `Pesanan booking ${bk.no}`, true, bk.paid ? { method: bk.paid.method, amount: bk.paid.amount, at: bk.paid.at } : undefined);
+      const skipped = bk.lines.length - ok.length;
+      notify("order-new", "info", ["waiter"], `Tamu booking datang: ${tableLabel(s, t.id)}`, `${bk.name} (${bk.party} orang), booking ${bk.no}.${ok.length ? " Pesanan di muka sudah masuk dapur." : ""}`, { link: "/app/meja" });
+      notify("booking", "good", ["guest"], `Selamat datang, ${bk.name.split(" ")[0]}`, `${tableLabel(s, t.id)} siap.${ok.length ? " Pesananmu sudah masuk dapur." : " Silakan pilih menu dari HP."}${skipped ? ` ${skipped} menu sedang habis dan tidak ikut dimasak; staf akan menawarkan pengganti.` : ""}`, { billId: b.id, customerId: bk.customerId, link: "/tamu/pesanan" });
+      break;
+    }
+    case "booking/noshow": {
+      need(a.actor, ["owner", "deputy", "cashier", "waiter"], "menandai tamu tidak datang");
+      const bk = booking(a.bookingId);
+      if (bk.status !== "booked") fail("Booking ini sudah tidak aktif.");
+      if (a.at < bk.at + BOOK_GRACE_MIN * 60000) fail(`Tunggu sampai ${hhmm(bk.at + BOOK_GRACE_MIN * 60000)} (30 menit setelah jam booking) sebelum menandai tamu tidak datang.`);
+      bk.status = "noshow";
+      notify("booking", "warn", ["guest"], `Booking ${bk.no} hangus`, `Kamu tidak datang sampai 30 menit setelah jam booking. ${bk.paid ? "Hubungi rumah makan untuk pengembalian uang." : ""}`.trim(), { customerId: bk.customerId, link: "/tamu/booking" });
       break;
     }
     case "order/confirm": {
@@ -337,7 +483,7 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
     case "item/void": {
       if ("guest" in a.actor) {
         const o = order(a.orderId);
-        if (a.actor.billId !== o.billId) fail("Ini bukan pesananmu.");
+        if (!ownsBill(bill(o.billId))) fail("Ini bukan pesananmu.");
         const it = item(o, a.itemId);
         if (it.status !== "queued") fail("Item ini sudah mulai dimasak, jadi tidak bisa dibatalkan sendiri. Hubungi pelayan.");
         it.status = "void"; it.at.void = a.at; it.voidReason = "Dibatalkan tamu";
@@ -356,7 +502,7 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       it.wasted = wasted;
       const b = bill(o.billId);
       notify("item-void", "warn", ["chef", "waiter", ...(wasted ? MGMT : [])], `${it.qty}× ${it.name} dibatalkan`, `${o.no} · ${billPlace(s, b)}. Alasan: ${it.voidReason}.${wasted ? " Bahan sudah terpakai dan tercatat sebagai terbuang." : ""}`, { link: "/app/pesanan" });
-      notify("item-void", "warn", ["guest"], `${it.name} dibatalkan`, `${it.voidReason}. Item ini tidak ditagihkan.`, { billId: b.id, link: "/tamu/pesanan" });
+      notify("item-void", "warn", ["guest"], `${it.name} dibatalkan`, `${it.voidReason}. ${o.prepaid ? "Uangnya dikembalikan saat kamu selesai di kasir." : "Item ini tidak ditagihkan."}`, { billId: b.id, link: "/tamu/pesanan" });
       break;
     }
     case "table/clean": {
@@ -693,11 +839,21 @@ function addTables(s: WorkspaceState, floorId: string, count: number, seats: num
   }
 }
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
+/** jam:menit dalam WIB supaya sama di server (UTC) dan di HP tamu */
+function wib(ms: number) { return new Date(ms + 7 * 3600e3); }
+export const hhmm = (ms: number) => { const d = wib(ms); return `${pad2(d.getUTCHours())}.${pad2(d.getUTCMinutes())}`; };
+export const dayDate = (ms: number) => { const d = wib(ms); return `${["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"][d.getUTCDay()]}, ${d.getUTCDate()} ${["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"][d.getUTCMonth()]}`; };
+
 export const PAY_LABEL: Record<PayMethod, string> = { cash: "Tunai", qris: "QRIS", debit: "Kartu debit", transfer: "Transfer bank" };
 const ROLE_TXT: Record<Role, string> = { owner: "pemilik", deputy: "wakil pemilik", cashier: "kasir", chef: "koki", waiter: "pelayan" };
 
 /** Siapa yang melihat notifikasi ini */
-export function noticeFor(n: Notice, viewer: { role?: Role; billId?: string }) {
-  if (viewer.billId) return n.to.includes("guest") && n.billId === viewer.billId;
+export function noticeFor(n: Notice, viewer: { role?: Role; billId?: string; billIds?: string[]; customerId?: string }) {
+  if (viewer.billId || viewer.billIds || viewer.customerId) {
+    if (!n.to.includes("guest")) return false;
+    if (n.customerId && n.customerId === viewer.customerId) return true;
+    return !!n.billId && (n.billId === viewer.billId || !!viewer.billIds?.includes(n.billId));
+  }
   return !!viewer.role && n.to.includes(viewer.role);
 }

@@ -236,7 +236,7 @@ function Devices() {
         {qr && <div className="grid justify-items-center gap-3 py-2" id="qr-print"><QR text={origin() + guestUrl(ws.id, qr.id)} size={220} /><p className="font-display text-[1.5rem]">Meja {qr.code}</p><p className="text-center text-[0.875rem] text-ink-2">Pindai untuk melihat menu & memesan<br />{ws.settings.name}</p><Button variant="secondary" onClick={() => window.print()}>Cetak</Button></div>}
       </Modal>
       <Modal open={confirm} onClose={() => setConfirm(false)} size="sm" title="Keluar dari perangkat ini?" desc={mode === "cloud" ? "Data tetap aman di server. Masuk lagi kapan saja dengan tautan staf di atas." : "Data mode lokal tetap ada di peramban ini dan bisa dibuka lagi."}
-        footer={<><Button variant="ghost" onClick={() => setConfirm(false)}>Batal</Button><Button onClick={() => { leave(); nav("/mulai"); }}>Keluar</Button></>}><span /></Modal>
+        footer={<><Button variant="ghost" onClick={() => setConfirm(false)}>Batal</Button><Button onClick={() => { leave(); nav("/masuk"); }}>Keluar</Button></>}><span /></Modal>
     </Card>
   );
 }

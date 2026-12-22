@@ -124,8 +124,8 @@ export function Switch({ checked, onChange, label, desc, disabled }: { checked: 
         {desc && <span className="text-[0.8125rem] text-ink-3">{desc}</span>}
       </label>
       <button id={id} type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}
-        className={cx("relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50", checked ? "bg-forest" : "bg-line-2")}>
-        <span className={cx("absolute top-0.5 size-5 rounded-full bg-white shadow transition-transform", checked ? "translate-x-[22px]" : "translate-x-0.5")} />
+        className={cx("mg-switch relative mt-0.5 block h-[26px] w-[46px] shrink-0 rounded-full p-0 transition-[background,box-shadow] duration-300 disabled:opacity-50", checked ? "is-on" : "")}>
+        <span aria-hidden className="mg-switch-thumb absolute top-[3px] left-[3px] block size-5 rounded-full transition-transform duration-300 ease-[cubic-bezier(.3,1.4,.5,1)]" style={{ transform: `translateX(${checked ? 20 : 0}px)` }} />
       </button>
     </div>
   );

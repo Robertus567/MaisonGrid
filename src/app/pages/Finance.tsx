@@ -139,7 +139,7 @@ function EntryDialog({ kind, onClose }: { kind: "in" | "out"; onClose: () => voi
     const e: Record<string, string> = {};
     if (!(amount >= 1000)) e.amount = "Jumlah minimal Rp 1.000.";
     if (amount > 1_000_000_000) e.amount = "Jumlah terlalu besar. Periksa lagi angkanya.";
-    if (!note.trim()) e.note = "Tulis keterangan singkat, misalnya “Gaji Robert minggu ke-2”.";
+    if (!note.trim()) e.note = "Tulis keterangan singkat, misalnya “Gaji Kenneth minggu ke-2”.";
     setErr(e);
     if (Object.keys(e).length) return;
     if (act({ type: "finance/add", entryId: uid("f"), kind, category: cat, amount, method, note: note.trim() } as any).ok) { toast({ tone: "good", title: kind === "in" ? "Uang masuk dicatat" : "Uang keluar dicatat", body: `${cat} · ${money(amount)}` }); onClose(); }
