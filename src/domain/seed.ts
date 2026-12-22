@@ -1,4 +1,4 @@
-import type { Ingredient, MenuItem, WorkspaceState, Staff, Floor, Table, Bill, Order, FinanceEntry, Purchase, Settings, Site } from "./types.js";
+import type { Ingredient, MenuItem, WorkspaceState, Staff, Floor, Table, Bill, Order, FinanceEntry, Purchase, Settings, Site, PayMethod } from "./types.js";
 import { defaultSite } from "./site-default.js";
 
 const H = 3600000, M = 60000, D = 86400000;
@@ -6,7 +6,7 @@ const H = 3600000, M = 60000, D = 86400000;
 export const DEMO_NAME = "Maison Céleste";
 export const DEMO_DOMAIN = "maisonceleste.id";
 /** Versi data contoh. Naikkan bila isi contoh berubah, supaya demo lama di perangkat diganti yang baru. */
-export const SEED_REV = 2;
+export const SEED_REV = 3;
 /** Awal hari dalam WIB (UTC+7), dalam milidetik UTC: sama di server (UTC) maupun di HP. */
 const wibDayStart = (t: number) => t - ((t + 7 * 3_600_000) % 86_400_000);
 
@@ -317,6 +317,62 @@ export function seedDemo(id: string, now = Date.now()): WorkspaceState {
     ...extra,
   });
 
+  // Pola jam ramai (WIB): makan siang dan makan malam. Dipakai untuk rekap kemarin per jam dan tagihan hari ini,
+  // supaya "dibanding jam yang sama kemarin" membandingkan hal yang setara.
+  const HOURS: [number, number][] = [[10, 0.5], [11, 1.1], [12, 1.6], [13, 1.2], [14, 0.6], [15, 0.5], [16, 0.6], [17, 0.9], [18, 1.5], [19, 1.6], [20, 1.1], [21, 0.4]];
+  const WSUM = HOURS.reduce((a, [, w]) => a + w, 0);
+  const isWeekend = (d: number) => [0, 6].includes(new Date(wibDayStart(now) - d * D + 19 * H).getUTCDay());
+  const daySales = (d: number) => Math.round((isWeekend(d) ? 3_600_000 : 2_300_000) * (0.85 + ((d * 37) % 30) / 100) / 1000) * 1000;
+  const costRate = (d: number) => 0.31 + ((d * 7) % 6) / 100;
+  const yAmts = (() => { let left = daySales(1); return HOURS.map(([, w], i) => { const a = i === HOURS.length - 1 ? left : Math.round((daySales(1) * w) / WSUM / 1000) * 1000; left -= a; return a; }); })();
+  // tiap jam kemarin dicatat dua rekap (menit 15 & 45) supaya perbandingan per jam halus
+  const yAt = (hr: number, half: number) => wibDayStart(now) - D + hr * H + (half ? 45 : 15) * M;
+  const yPart = (i: number, half: number) => (half ? yAmts[i] - Math.round(yAmts[i] / 2000) * 1000 : Math.round(yAmts[i] / 2000) * 1000);
+  /** penjualan kemarin s.d. jam t (t = waktu hari ini) */
+  const yCum = (t: number) => HOURS.reduce((a, [hr], i) => a + (yAt(hr, 0) + D <= t ? yPart(i, 0) : 0) + (yAt(hr, 1) + D <= t ? yPart(i, 1) : 0), 0);
+  const B5_SUB = price("m-migor") * 2 + price("m-sate") + price("m-esteh") * 3, B5_TOTAL = B5_SUB + B5_SUB / 10;
+
+  // Hari ini: tagihan lunas sejak buka jam 10.00 WIB sampai ±20 menit lalu, sedikit di atas kemarin pada jam yang sama
+  {
+    const t0 = wibDayStart(now);
+    const MAINS = ["m-rendang", "m-nasgor", "m-migor", "m-kremes", "m-bakar", "m-soto", "m-sate", "m-rendang", "m-kremes", "m-nasgor"];
+    const SIDES = ["m-dadar", "m-kangkung", "m-tahutempe", "m-pisgor", "m-kolak", "m-nasi"];
+    const DRINKS = ["m-esteh", "m-esjeruk", "m-kopi", "m-esteh"];
+    const NAMES = ["Bu Rina", "Pak Dodi", "Mbak Sari", "Keluarga Yusuf", "Kevin", "Bu Ani", "Pak Hari", "Nadia", "Rombongan kantor", "Pak Budi", "Laras", "Om Tjahjo"];
+    const TABLES = ["t-A3", "t-A4", "t-A5", "t-A6", "t-B1", "t-B2", "t-B4", "t-B6", "t-A1", "t-B3"];
+    const METHODS: PayMethod[] = ["cash", "qris", "qris", "debit", "cash", "transfer", "qris"];
+    let k = 0, got = 0;
+    for (const [hr, w] of HOURS) {
+      const n = Math.max(2, Math.round((daySales(1) * w) / WSUM / 80_000));
+      for (let i = 0; i < n; i++) {
+        const paidAt = t0 + hr * H + Math.round(((i + 0.7) / n) * 55) * M;
+        if (paidAt > now - 20 * M) break;
+        const budget = yCum(Math.min(paidAt + 20 * M, now)) * 1.03 + 30_000;
+        k++;
+        const guests = 1 + ((k * 5) % 4);
+        const lines: [string, number][] = [];
+        const add = (mid: string, q: number) => { const e = lines.find((l) => l[0] === mid); if (e) e[1] += q; else lines.push([mid, q]); };
+        for (let g = 0; g < guests; g++) { add(MAINS[(k * 3 + g * 7) % MAINS.length], 1); add(DRINKS[(k + g * 3) % DRINKS.length], 1); }
+        if (k % 2 === 0) add(SIDES[(k * 5) % SIDES.length], 1);
+        const subtotal = lines.reduce((a, [mid, q]) => a + price(mid) * q, 0);
+        const tax = Math.round(subtotal * 0.1), total = subtotal + tax;
+        if (got + total > budget) { k--; continue; }
+        const method = METHODS[k % METHODS.length];
+        const takeaway = k % 6 === 0;
+        const opened = paidAt - (takeaway ? 25 : 55) * M;
+        const id = `b-h${k}`, oid = `o-h${k}`, no = `T-${String(++billNo).padStart(4, "0")}`;
+        const tableId = takeaway ? null : TABLES[k % TABLES.length];
+        const received = method === "cash" ? Math.ceil(total / 10_000) * 10_000 : total;
+        bills.push({ id, no, type: takeaway ? "takeaway" : "dinein", tableId, guestName: takeaway ? `Bungkus · ${NAMES[k % NAMES.length]}` : NAMES[k % NAMES.length], guests, status: "paid", openedAt: opened, openedBy: takeaway ? "s-cashier" : "s-waiter",
+          payment: { method, subtotal, discount: 0, service: 0, tax, total, received, change: received - total, paidAt, cashierId: "s-cashier" }, ...(takeaway ? {} : { leftAt: paidAt + 6 * M, leftBy: "s-waiter" }) });
+        orders.push({ id: oid, no: `P-${++orderNo}`, billId: id, source: k % 3 === 0 ? "guest" : "staff", createdBy: k % 3 === 0 ? "guest" : takeaway ? "s-cashier" : "s-waiter", status: "confirmed", createdAt: opened + 2 * M, confirmedAt: opened + 2 * M, note: "",
+          items: lines.map(([mid, q], j) => mkItem(oid, j, mid, q, "served", opened + 2 * M, { chefId: j % 2 ? "s-chef2" : "s-chef", ...(takeaway ? {} : { waiterId: "s-waiter" }) })) });
+        finance.push({ id: `f-h${k}`, type: "in", category: "Penjualan", amount: total, method, note: `${no} · ${takeaway ? "Bungkus" : tableId!.replace("t-", "Meja ")}`, ref: id, at: paidAt, by: "s-cashier", auto: true });
+        got += total;
+      }
+    }
+  }
+
   // Meja A2: sedang makan, satu item masih dimasak
   bills.push({ id: "b-a2", no: `T-${String(++billNo).padStart(4, "0")}`, type: "dinein", tableId: "t-A2", guestName: "Keluarga Hendra", guests: 4, status: "open", openedAt: now - 28 * M, openedBy: "s-waiter" });
   orders.push({ id: "o-a2", no: `P-${++orderNo}`, billId: "b-a2", source: "staff", createdBy: "s-waiter", status: "confirmed", createdAt: now - 26 * M, confirmedAt: now - 26 * M, note: "",
@@ -338,9 +394,15 @@ export function seedDemo(id: string, now = Date.now()): WorkspaceState {
   for (let d = 14; d >= 1; d--) {
     // tengah hari WIB pada hari ke-d sebelum hari ini (bukan jam server, supaya rekap tidak bergeser ke hari berikutnya)
     const day = new Date(wibDayStart(now) - d * D + 12 * H);
-    const weekend = [0, 6].includes(new Date(day.getTime() + 7 * H).getUTCDay());
-    const sales = Math.round((weekend ? 3_600_000 : 2_300_000) * (0.85 + ((d * 37) % 30) / 100) / 1000) * 1000;
-    finance.push({ id: `f-s${d}`, type: "in", category: "Penjualan", amount: sales, method: "cash", note: `Rekap penjualan ${weekend ? "akhir pekan" : "harian"} (${Math.round(sales / 52000)} tagihan)`, at: day.getTime() + 9 * H, by: "s-cashier", auto: true, cost: Math.round(sales * (0.31 + ((d * 7) % 6) / 100)) });
+    const weekend = isWeekend(d);
+    const sales = daySales(d);
+    if (d === 1) {
+      // kemarin: rekap per jam, supaya bisa dibandingkan dengan jam yang sama hari ini
+      HOURS.forEach(([hr], i) => [0, 1].forEach((half) => {
+        const amt = yPart(i, half);
+        finance.push({ id: `f-s1-${hr}-${half}`, type: "in", category: "Penjualan", amount: amt, method: "cash", note: `Rekap penjualan jam ${hr}.${half ? "30" : "00"}–${half ? hr + 1 : hr}.${half ? "00" : "30"} (${Math.max(1, Math.round(amt / 52000))} tagihan)`, at: yAt(hr, half), by: "s-cashier", auto: true, cost: Math.round(amt * costRate(d)) });
+      }));
+    } else finance.push({ id: `f-s${d}`, type: "in", category: "Penjualan", amount: sales, method: "cash", note: `Rekap penjualan ${weekend ? "akhir pekan" : "harian"} (${Math.round(sales / 52000)} tagihan)`, at: day.getTime() + 9 * H, by: "s-cashier", auto: true, cost: Math.round(sales * costRate(d)) });
     if (d % 3 === 0) {
       const total = 640_000 + ((d * 53) % 9) * 45_000;
       purchases.push({ id: `pu-${d}`, no: `B-${String(++purchaseNo).padStart(4, "0")}`, supplier: "Grand Pangan Market", lines: [{ ingredientId: "i-ayam", packs: 6, packSize: 1000, packPrice: 38000 }, { ingredientId: "i-beras", packs: 2, packSize: 5000, packPrice: 70000 }], total, method: "transfer", at: day.getTime() - 3 * H, by: "s-owner", via: "supermarket" });
@@ -349,19 +411,12 @@ export function seedDemo(id: string, now = Date.now()): WorkspaceState {
     if (d === 10) finance.push({ id: "f-listrik", type: "out", category: "Listrik & air", amount: 1_250_000, method: "transfer", note: "Token listrik dan PDAM bulan ini", at: day.getTime(), by: "s-owner", auto: false });
     if (d === 7) finance.push({ id: "f-gas", type: "out", category: "Gas", amount: 420_000, method: "cash", note: "Isi ulang 2 tabung gas 12 kg", at: day.getTime(), by: "s-deputy", auto: false });
   }
-  // pagi ini: dua tagihan lunas
-  const t0 = Math.min(now - 70 * M, Math.max(wibDayStart(now) + 9 * H, now - 3 * H));
-  bills.push({ id: "b-p1", no: `T-${String(++billNo).padStart(4, "0")}`, type: "dinein", tableId: "t-A1", guestName: "Bu Wati", guests: 3, status: "paid", openedAt: t0, openedBy: "s-waiter",
-    payment: { method: "qris", subtotal: 101000, discount: 0, service: 0, tax: 10100, total: 111100, received: 111100, change: 0, paidAt: t0 + 50 * M, cashierId: "s-cashier" }, leftAt: t0 + 58 * M, leftBy: "s-waiter" });
-  orders.push({ id: "o-p1", no: `P-${++orderNo}`, billId: "b-p1", source: "staff", createdBy: "s-waiter", status: "confirmed", createdAt: t0 + M, confirmedAt: t0 + M, note: "",
-    items: [mkItem("o-p1", 0, "m-kremes", 2, "served", t0 + M, { chefId: "s-chef", waiterId: "s-waiter" }), mkItem("o-p1", 1, "m-esteh", 3, "served", t0 + M, { chefId: "s-chef2", waiterId: "s-waiter" }), mkItem("o-p1", 2, "m-kangkung", 1, "served", t0 + M, { chefId: "s-chef", waiterId: "s-waiter" })] });
-  finance.push({ id: "f-today1", type: "in", category: "Penjualan", amount: 111100, method: "qris", note: `T-${String(billNo).padStart(4, "0")} · Meja A1`, ref: "b-p1", at: t0 + 50 * M, by: "s-cashier", auto: true });
   // Meja B5: baru saja lunas, tamu masih di meja (tinggal ditandai pulang)
   bills.push({ id: "b-b5", no: `T-${String(++billNo).padStart(4, "0")}`, type: "dinein", tableId: "t-B5", guestName: "Clarissa", guests: 3, status: "paid", openedAt: now - 64 * M, openedBy: "s-waiter2",
-    payment: { method: "debit", subtotal: 98000, discount: 0, service: 0, tax: 9800, total: 107800, received: 107800, change: 0, paidAt: now - 3 * M, cashierId: "s-cashier" } });
+    payment: { method: "debit", subtotal: B5_SUB, discount: 0, service: 0, tax: B5_SUB / 10, total: B5_TOTAL, received: B5_TOTAL, change: 0, paidAt: now - 3 * M, cashierId: "s-cashier" } });
   orders.push({ id: "o-b5", no: `P-${++orderNo}`, billId: "b-b5", source: "guest", createdBy: "guest", status: "confirmed", createdAt: now - 62 * M, confirmedAt: now - 62 * M, note: "",
     items: [mkItem("o-b5", 0, "m-migor", 2, "served", now - 62 * M, { chefId: "s-chef2", waiterId: "s-waiter2" }), mkItem("o-b5", 1, "m-sate", 1, "served", now - 62 * M, { chefId: "s-chef", waiterId: "s-waiter2" }), mkItem("o-b5", 2, "m-esteh", 3, "served", now - 62 * M, { chefId: "s-chef2", waiterId: "s-waiter2" })] });
-  finance.push({ id: "f-today2", type: "in", category: "Penjualan", amount: 107800, method: "debit", note: `T-${String(billNo).padStart(4, "0")} · Meja B5`, ref: "b-b5", at: now - 3 * M, by: "s-cashier", auto: true });
+  finance.push({ id: "f-today2", type: "in", category: "Penjualan", amount: B5_TOTAL, method: "debit", note: `T-${String(billNo).padStart(4, "0")} · Meja B5`, ref: "b-b5", at: now - 3 * M, by: "s-cashier", auto: true });
 
   const s: WorkspaceState = {
     demo: true, seedRev: SEED_REV,
@@ -379,7 +434,7 @@ export function seedDemo(id: string, now = Date.now()): WorkspaceState {
     { id: "n-seed4", kind: "kitchen-new", tone: "info", to: ["chef"], title: "Pesanan baru P-122 · Meja A5", body: "1× Nasi Goreng Kampung (tidak pedas), 1× Ayam Goreng Kremes, 2× Es Jeruk Peras", link: "/app/dapur", at: now - 4 * M, readBy: [] },
     { id: "n-seed5", kind: "bill-requested", tone: "warn", to: ["cashier", "waiter"], title: "Meja B3 · Lt 2 minta tagihan", body: "Total sementara Rp 92.400. Siapkan pembayaran di kasir.", link: "/app/kasir", at: now - 2 * M, readBy: [] },
     { id: "n-seed6", kind: "item-ready", tone: "good", to: ["waiter"], title: "Siap diantar: 2× Es Jeruk Peras", body: "Meja A5 · P-122. Ambil di konter saji.", link: "/app/meja", at: now - M, readBy: [] },
-    { id: "n-seed7", kind: "income", tone: "good", to: ["owner", "deputy"], title: "Pemasukan Rp 111.100", body: "Meja A1 dibayar QRIS oleh Kevin Hartono.", link: "/app/keuangan", at: t0 + 50 * M, readBy: [] },
+    { id: "n-seed7", kind: "income", tone: "good", to: ["owner", "deputy"], title: `Pemasukan Rp ${B5_TOTAL.toLocaleString("id-ID")}`, body: "Meja B5 · Lt 2 dibayar Kartu debit oleh Kevin Hartono.", link: "/app/keuangan", at: now - 3 * M, readBy: [] },
   ];
   return s;
 }
