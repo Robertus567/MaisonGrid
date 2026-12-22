@@ -114,10 +114,10 @@ export default function Kitchen() {
   const lateCount = cooking.reduce((a, t) => a + (t.items.some((i) => minutesSince(i.at.cooking || now, now) > (menuOf(i.menuId)?.prepMin || 10) + ws.settings.lateAfterMin) ? 1 : 0), 0);
   // tahap yang dibuka: pilihan koki, atau otomatis tahap pertama yang ada isinya
   const col: Col = pick || (counts.antre ? "antre" : counts.masak ? "masak" : counts.siap ? "siap" : "antre");
-  const STAGES: { c: Col; label: string; hint: string; icon: typeof Timer; dot: string }[] = [
-    { c: "antre", label: "Antre", hint: "Belum mulai dimasak", icon: LogIn, dot: "bg-ink-3" },
-    { c: "masak", label: "Sedang dimasak", hint: lateCount ? `${lateCount} pesanan terlambat` : "Di atas kompor", icon: Flame, dot: "bg-forest" },
-    { c: "siap", label: "Siap di konter", hint: "Menunggu diantar pelayan", icon: CheckCircle2, dot: "bg-brass" },
+  const STAGES: { c: Col; label: string; short: string; hint: string; icon: typeof Timer; dot: string }[] = [
+    { c: "antre", label: "Antre", short: "Antre", hint: "Belum mulai dimasak", icon: LogIn, dot: "bg-ink-3" },
+    { c: "masak", label: "Sedang dimasak", short: "Masak", hint: lateCount ? `${lateCount} pesanan terlambat` : "Di atas kompor", icon: Flame, dot: "bg-forest" },
+    { c: "siap", label: "Siap di konter", short: "Siap", hint: "Menunggu diantar pelayan", icon: CheckCircle2, dot: "bg-brass" },
   ];
   const GRID = "grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))]";
   const Column = ({ c }: { c: Col }) => (
@@ -160,7 +160,7 @@ export default function Kitchen() {
               className={cx("relative flex min-w-0 items-center gap-2.5 rounded-[14px] px-2.5 py-2.5 text-left transition-colors sm:px-3.5", on ? "bg-forest text-white shadow-[0_10px_24px_-16px_rgba(122,31,58,.9)]" : "text-ink-2 hover:bg-paper-2")}>
               <span className={cx("hidden size-9 shrink-0 place-items-center rounded-xl sm:grid", on ? "bg-white/15" : "bg-paper-2")}><st.icon size={17} /></span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 text-[0.8125rem] font-semibold sm:text-[0.9rem]"><span className={cx("size-2 shrink-0 rounded-full sm:hidden", st.dot)} /><span className="truncate">{st.label}</span></span>
+                <span className="flex items-center gap-1.5 text-[0.8125rem] font-semibold sm:text-[0.9rem]"><span className={cx("size-2 shrink-0 rounded-full sm:hidden", st.dot)} /><span className="truncate sm:hidden">{st.short}</span><span className="hidden truncate sm:inline">{st.label}</span></span>
                 <span className={cx("hidden truncate text-[0.72rem] md:block", on ? "text-white/75" : st.c === "masak" && lateCount ? "font-semibold text-bad" : "text-ink-3")}>{st.hint}</span>
               </span>
               <span className={cx("grid h-7 min-w-7 shrink-0 place-items-center rounded-full px-2 text-[0.8125rem] font-bold num", on ? "bg-white/20" : st.c === "masak" && lateCount ? "bg-bad text-white" : "bg-paper-2 text-ink")}>{counts[st.c]}</span>

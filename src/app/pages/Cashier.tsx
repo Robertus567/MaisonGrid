@@ -125,8 +125,8 @@ export default function Cashier() {
   const List = (
     <div className="grid gap-3">
       <div role="tablist" aria-label="Daftar tagihan" className="grid grid-cols-2 gap-1.5 rounded-2xl border border-line bg-paper-2 p-1.5">
-        {([["tagih", "Minta bayar", HandCoins], ["makan", "Masih makan", Utensils], ["bungkus", "Bungkus", ShoppingBag], ["lunas", "Lunas, belum pulang", DoorOpen]] as const).map(([v, l, I]) => (
-          <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={cx("flex h-10 min-w-0 items-center gap-2 rounded-xl px-3 text-left text-[0.8125rem] font-semibold transition-colors", tab === v ? "bg-card text-ink shadow-[var(--shadow-1)]" : "text-ink-2 hover:bg-card/60")}>
+        {([["tagih", "Minta bayar", HandCoins], ["makan", "Masih makan", Utensils], ["bungkus", "Bungkus", ShoppingBag], ["lunas", "Lunas", DoorOpen]] as const).map(([v, l, I]) => (
+          <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)} title={v === "lunas" ? "Sudah lunas, tamu belum pulang" : undefined} className={cx("flex h-10 min-w-0 items-center gap-2 rounded-xl px-3 text-left text-[0.8125rem] font-semibold transition-colors", tab === v ? "bg-card text-ink shadow-[var(--shadow-1)]" : "text-ink-2 hover:bg-card/60")}>
             <I size={15} className={tab === v ? "text-forest" : "text-ink-3"} /><span className="min-w-0 flex-1 truncate">{l}</span>
             <span className={cx("rounded-full px-1.5 text-[11px] num", tab === v ? "bg-forest text-white" : "bg-paper-3 text-ink-2")}>{lists[v].length}</span>
           </button>
