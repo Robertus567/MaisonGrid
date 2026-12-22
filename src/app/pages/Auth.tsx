@@ -216,6 +216,8 @@ function Directory({ guest, onPick, opening }: { guest: boolean; onPick: (e: Dir
     const rest = l.filter((x) => !x.demo);
     return [mine ? { ...DEMO, ...mine, id: "__demo" } : DEMO, ...rest];
   }, [list]);
+  // nama + kota yang sama persis: tampilkan potongan kode supaya tetap bisa dibedakan
+  const twin = useMemo(() => { const c = new Map<string, number>(); all.forEach((x) => { const k = `${x.name}|${x.city}`.toLowerCase(); c.set(k, (c.get(k) || 0) + 1); }); return (x: DirEntry) => (c.get(`${x.name}|${x.city}`.toLowerCase()) || 0) > 1; }, [all]);
   const shown = all.filter((x) => !q.trim() || `${x.name} ${x.city}`.toLowerCase().includes(q.trim().toLowerCase()));
 
   const join = (e: React.FormEvent) => {
@@ -253,6 +255,7 @@ function Directory({ guest, onPick, opening }: { guest: boolean; onPick: (e: Dir
                   {e.city && <span className="inline-flex items-center gap-1 truncate"><MapPin size={13} />{e.city}</span>}
                   {e.tables > 0 && <span className="inline-flex shrink-0 items-center gap-1"><Hash size={13} />{e.tables} meja</span>}
                   {guest && !e.published && <span className="shrink-0">Pesan dari HP</span>}
+                  {twin(e) && !e.demo && <span className="shrink-0 font-mono text-[0.75rem]">#{e.id.slice(-4)}</span>}
                 </span>
               </span>
               {opening === e.id ? <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-forest border-t-transparent" /> : <ArrowRight size={18} className="shrink-0 text-ink-3 transition group-hover:translate-x-0.5 group-hover:text-forest" />}

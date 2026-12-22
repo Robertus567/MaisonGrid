@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Sparkles, AlertTriangle, Clock, PackageX, Armchair, ArrowRight, TrendingUp, TrendingDown } from "lucide-react";
 import { useWs, useMe } from "../../store/ws";
-import { availabilityAll, ingredientState, tableState, kitchenTickets, billPlace } from "../../domain/logic";
+import { availabilityAll, ingredientState, tableState, kitchenTickets, billPlace, salesNet } from "../../domain/logic";
 import type { DailyInput, DailyOutput } from "../../domain/ai-shared";
 import { askAi, AI_SOURCE_LABEL } from "../../lib/ai";
 import { Button, Card, CardHead, PageHead, Badge } from "../../ui/kit";
@@ -18,9 +18,10 @@ export default function Dashboard() {
   const today = startOfDay(now);
   const paid = (from: number, to: number) => ws.bills.filter((b) => b.status === "paid" && b.payment && b.payment.paidAt >= from && b.payment.paidAt < to);
   const tBills = paid(today, today + DAY);
-  const yBills = paid(today - DAY, now - DAY);
-  const sales = tBills.reduce((t, b) => t + b.payment!.total, 0);
-  const salesY = yBills.reduce((t, b) => t + b.payment!.total, 0);
+  // angka penjualan diambil dari buku Keuangan (sama persis dengan Keuangan → Penjualan bersih)
+  const sales = salesNet(ws, today, today + DAY);
+  const salesY = salesNet(ws, today - DAY, now - DAY);
+  const salesYFull = salesNet(ws, today - DAY, today);
   const diff = salesY ? Math.round(((sales - salesY) / salesY) * 100) : null;
   const avail = useMemo(() => availabilityAll(ws), [ws]);
   const soldOut = ws.menu.filter((m) => m.active && (avail[m.id]?.portions ?? 0) <= 0);
@@ -38,7 +39,7 @@ export default function Dashboard() {
   const avgCook = cookTimes.length ? Math.round(cookTimes.reduce((a, b) => a + b, 0) / cookTimes.length) : 0;
   const chart = Array.from({ length: 14 }, (_, k) => {
     const d0 = today - (13 - k) * DAY;
-    const v = ws.finance.filter((f) => f.type === "in" && f.category === "Penjualan" && f.at >= d0 && f.at < d0 + DAY).reduce((t, f) => t + f.amount, 0);
+    const v = salesNet(ws, d0, d0 + DAY);
     return { label: k === 13 ? "Hari ini" : String(new Date(d0).getDate()), full: dateShort(d0), values: [v] };
   });
   const hour = new Date(now).getHours();
@@ -48,8 +49,8 @@ export default function Dashboard() {
     <div>
       <PageHead eyebrow={dateLong(now)} title={`${greet}, ${shortName(me.name)}.`} desc={`Ini keadaan ${ws.settings.name} sekarang. Hal yang mendesak dikumpulkan di bagian “Perlu ditangani”.`} />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Penjualan hari ini" value={money(sales)} sub={diff === null ? "Belum ada pembanding kemarin" : <span className={cx("inline-flex items-center gap-1", diff >= 0 ? "text-ok" : "text-bad")}>{diff >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}{Math.abs(diff)}% dibanding jam yang sama kemarin</span>} />
-        <Kpi label="Tagihan lunas" value={String(tBills.length)} sub={tBills.length ? `Rata-rata ${money(sales / tBills.length)}` : "Belum ada"} />
+        <Kpi label="Penjualan hari ini" value={money(sales)} sub={diff === null ? (salesYFull ? `Kemarin seharian ${money(salesYFull)}` : "Kemarin belum ada penjualan") : <span className={cx("inline-flex items-center gap-1", diff >= 0 ? "text-ok" : "text-bad")}>{diff >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}{Math.abs(diff)}% dibanding jam yang sama kemarin</span>} />
+        <Kpi label="Tagihan lunas" value={String(tBills.length)} sub={tBills.length ? `Rata-rata ${money(tBills.reduce((t, b) => t + b.payment!.total, 0) / tBills.length)}` : "Belum ada"} />
         <Kpi label="Tamu sedang dilayani" value={String(openBills.length)} sub={`${ws.tables.filter((t) => tableState(ws, t) !== "free").length} dari ${ws.tables.length} meja terpakai`} />
         <Kpi label="Rata-rata masak" value={avgCook ? `${avgCook} menit` : "–"} sub={late.length ? <span className="text-bad">{late.length} pesanan lewat {ws.settings.lateAfterMin} menit</span> : "Tidak ada yang terlambat"} />
       </div>

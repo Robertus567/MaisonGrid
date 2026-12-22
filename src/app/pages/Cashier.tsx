@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Receipt as ReceiptIcon, Banknote, QrCode, CreditCard, Landmark, ShoppingBag, Printer, AlertCircle, CheckCircle2, ChevronRight, DoorOpen, HandCoins, Utensils } from "lucide-react";
-import { useWs, act } from "../../store/ws";
+import { useWs, act, useMe } from "../../store/ws";
 import type { Bill, PayMethod } from "../../domain/types";
 import { billPlace, billStage, BILL_STAGE_LABEL, billTotals, payBlockers, readyToServe } from "../../domain/logic";
 import { PAY_LABEL } from "../../domain/reducer";
@@ -32,7 +32,10 @@ function PayPanel({ bill, onPaid }: { bill: Bill; onPaid: (b: Bill) => void }) {
   const received = Number(recv.replace(/\D/g, "")) || 0;
   const blockers = payBlockers(ws, bill);
   const ready = readyToServe(ws).filter((r) => r.bill.id === bill.id);
-  const discErr = discount > t.subtotal ? "Diskon tidak boleh melebihi subtotal." : null;
+  const me = useMe()!;
+  const boss = me.role === "owner" || me.role === "deputy";
+  // diskon penuh = makan gratis: hanya pemilik/wakil, dan tombolnya tidak boleh berbunyi "lunas" bila tidak ada uang masuk
+  const discErr = discount > t.subtotal ? "Diskon tidak boleh melebihi subtotal." : discount > 0 && discount >= t.subtotal && !boss ? "Diskon penuh (gratis) hanya bisa diberikan pemilik atau wakil pemilik." : null;
   // tamu yang sudah membayar sebagian dari HP: kasir hanya menagih sisanya
   const due = Math.max(0, t.total - t.paid);
   const pay = () => {
@@ -40,7 +43,7 @@ function PayPanel({ bill, onPaid }: { bill: Bill; onPaid: (b: Bill) => void }) {
     if (method === "cash" && received < due) { setErr(received ? `Uang kurang ${money(due - received)}.` : "Isi uang yang diterima dari tamu."); return; }
     const r = act({ type: "bill/pay", billId: bill.id, method, discount, received: method === "cash" ? received : due } as any);
     if (r.ok) {
-      toast({ tone: "good", title: `Lunas ${money(due)}`, body: `${billPlace(ws, bill)} · ${PAY_LABEL[method]}${method === "cash" && received > due ? ` · kembalian ${money(received - due)}` : ""}` });
+      toast({ tone: "good", title: due > 0 ? `Lunas ${money(due)}` : t.paid > 0 ? "Tagihan ditutup, sudah dibayar dari HP" : "Tagihan ditutup tanpa pembayaran", body: `${billPlace(ws, bill)} · ${PAY_LABEL[method]}${method === "cash" && received > due ? ` · kembalian ${money(received - due)}` : ""}` });
       onPaid(bill);
     }
   };
@@ -77,7 +80,7 @@ function PayPanel({ bill, onPaid }: { bill: Bill; onPaid: (b: Bill) => void }) {
           )}
           {method === "cash" && due > 0 && received >= due && <p className="flex items-baseline justify-between rounded-md bg-ok-soft px-3 py-2.5 text-ok"><span className="font-semibold">Kembalian</span><span className="font-display text-[1.35rem] font-semibold num">{money(received - due)}</span></p>}
           {method === "qris" && <p className="rounded-md bg-paper px-3 py-2.5 text-[0.875rem] text-ink-2">Arahkan tamu memindai QRIS di meja kasir, lalu cek notifikasi dana masuk sebelum menekan tombol di bawah.</p>}
-          <Button size="lg" icon={<CheckCircle2 size={18} />} onClick={pay} disabled={!!discErr}>{due > 0 ? `Terima ${money(due)}` : "Tutup tagihan (sudah lunas dari HP)"}</Button>
+          <Button size="lg" icon={<CheckCircle2 size={18} />} onClick={pay} disabled={!!discErr}>{due > 0 ? `Terima ${money(due)}` : t.paid > 0 ? "Tutup tagihan (sudah lunas dari HP)" : t.subtotal > 0 ? "Tutup tagihan tanpa bayar (diskon penuh)" : "Tutup tagihan (Rp 0)"}</Button>
         </div>
       )}
     </div>

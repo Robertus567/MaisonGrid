@@ -130,6 +130,8 @@ export interface Payment {
   change: number;
   paidAt: number;
   cashierId: string;
+  /** modal bahan (HPP) dari menu di tagihan ini, dihitung dari resep saat dibayar */
+  cost?: number;
 }
 
 export type BillStatus = "open" | "requested" | "paid" | "void";
@@ -230,6 +232,8 @@ export interface FinanceEntry {
   at: number;
   by: string;
   auto: boolean; // dicatat otomatis oleh sistem
+  /** khusus rekap penjualan tanpa rincian tagihan: modal bahan dari penjualan itu */
+  cost?: number;
 }
 
 export type NoticeKind =

@@ -335,7 +335,7 @@ export function seedDemo(id: string, now = Date.now()): WorkspaceState {
     const day = new Date(now - d * D); day.setHours(12, 0, 0, 0);
     const weekend = [0, 6].includes(day.getDay());
     const sales = Math.round((weekend ? 3_600_000 : 2_300_000) * (0.85 + ((d * 37) % 30) / 100) / 1000) * 1000;
-    finance.push({ id: `f-s${d}`, type: "in", category: "Penjualan", amount: sales, method: "cash", note: `Rekap penjualan ${weekend ? "akhir pekan" : "harian"} (${Math.round(sales / 52000)} tagihan)`, at: day.getTime() + 9 * H, by: "s-cashier", auto: true });
+    finance.push({ id: `f-s${d}`, type: "in", category: "Penjualan", amount: sales, method: "cash", note: `Rekap penjualan ${weekend ? "akhir pekan" : "harian"} (${Math.round(sales / 52000)} tagihan)`, at: day.getTime() + 9 * H, by: "s-cashier", auto: true, cost: Math.round(sales * (0.31 + ((d * 7) % 6) / 100)) });
     if (d % 3 === 0) {
       const total = 640_000 + ((d * 53) % 9) * 45_000;
       purchases.push({ id: `pu-${d}`, no: `B-${String(++purchaseNo).padStart(4, "0")}`, supplier: "Grand Pangan Market", lines: [{ ingredientId: "i-ayam", packs: 6, packSize: 1000, packPrice: 38000 }, { ingredientId: "i-beras", packs: 2, packSize: 5000, packPrice: 70000 }], total, method: "transfer", at: day.getTime() - 3 * H, by: "s-owner", via: "supermarket" });

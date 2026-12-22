@@ -4,7 +4,7 @@ import { useWs, act, useMe } from "../../store/ws";
 import type { FinanceCategory, PayMethod } from "../../domain/types";
 import { canEdit } from "../../domain/roles";
 import { PAY_LABEL } from "../../domain/reducer";
-import { staffName } from "../../domain/logic";
+import { staffName, salesNet, cogs } from "../../domain/logic";
 import { Badge, Button, Card, CardHead, Field, Input, Modal, PageHead, Segmented, Select, Empty } from "../../ui/kit";
 import { Bars, SERIES } from "../../ui/Bars";
 import { DAY, cx, dateShort, money, startOfDay, time, uid } from "../../lib/format";
@@ -27,6 +27,10 @@ export default function Finance() {
   const entries = useMemo(() => ws.finance.filter((f) => f.at >= from), [ws.finance, from]);
   const inSum = entries.filter((e) => e.type === "in").reduce((t, e) => t + e.amount, 0);
   const outSum = entries.filter((e) => e.type === "out").reduce((t, e) => t + e.amount, 0);
+  const sales = salesNet(ws, from, today + DAY);
+  const hpp = cogs(ws, from, today + DAY);
+  const gross = sales - hpp;
+  const cash = inSum - outSum;
   const byCat = useMemo(() => {
     const m = new Map<string, number>();
     entries.filter((e) => e.type === "out").forEach((e) => m.set(e.category, (m.get(e.category) || 0) + e.amount));
@@ -60,13 +64,18 @@ export default function Finance() {
       <PageHead how={["Penjualan dari kasir dan pembayaran dari HP tamu tercatat otomatis.", "Belanja bahan dari Persediaan tercatat sebagai uang keluar.", "Catat gaji, listrik, atau sewa lewat tombol Uang keluar."]} eyebrow="Usaha" title="Keuangan" desc="Penjualan dan belanja bahan tercatat sendiri. Pengeluaran lain seperti gaji atau listrik dicatat manual di sini."
         actions={edit && <><Button variant="secondary" icon={<ArrowDownLeft size={17} />} onClick={() => setAdding("in")}>Uang masuk</Button><Button icon={<ArrowUpRight size={17} />} onClick={() => setAdding("out")}>Uang keluar</Button></>} />
       <div className="mb-5"><Segmented label="Periode" value={period} onChange={setPeriod} options={[{ value: "today", label: "Hari ini" }, { value: "7", label: "7 hari" }, { value: "30", label: "30 hari" }]} /></div>
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
-        <Tile label="Uang masuk" value={money(inSum)} color={SERIES.in} />
-        <Tile label="Uang keluar" value={money(outSum)} color={SERIES.out} />
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Tile label="Uang masuk" value={money(inSum)} color={SERIES.in} sub={`Penjualan bersih ${money(sales)}${inSum - sales > 0 ? ` · lainnya ${money(inSum - sales)}` : ""}`} />
+        <Tile label="Uang keluar" value={money(outSum)} color={SERIES.out} sub={outSum ? `Terbesar: ${byCat[0]?.[0] || "-"}` : "Belum ada pengeluaran"} />
         <div className="card px-5 py-4">
-          <p className="text-[0.8125rem] font-semibold text-ink-2">Selisih (laba kotor)</p>
-          <p className={cx("mt-1 font-display text-[1.75rem] leading-tight num", inSum - outSum < 0 && "text-bad")}>{inSum - outSum < 0 ? "−" : ""}{money(Math.abs(inSum - outSum))}</p>
-          <p className="text-[0.75rem] text-ink-3">{inSum ? `Margin ${Math.round(((inSum - outSum) / inSum) * 100)}%` : "Belum ada pemasukan"}</p>
+          <p className="text-[0.8125rem] font-semibold text-ink-2">Laba kotor</p>
+          <p className={cx("mt-1 font-display text-[1.75rem] leading-tight num", gross < 0 && "text-bad")}>{gross < 0 ? "−" : ""}{money(Math.abs(gross))}</p>
+          <p className="text-[0.75rem] text-ink-3">{sales ? `Penjualan ${money(sales)} − modal bahan ${money(hpp)} · margin ${Math.round((gross / sales) * 100)}%` : "Belum ada penjualan"}</p>
+        </div>
+        <div className="card px-5 py-4">
+          <p className="text-[0.8125rem] font-semibold text-ink-2">Selisih kas</p>
+          <p className={cx("mt-1 font-display text-[1.75rem] leading-tight num", cash < 0 && "text-bad")}>{cash < 0 ? "−" : ""}{money(Math.abs(cash))}</p>
+          <p className="text-[0.75rem] text-ink-3">Uang masuk dikurangi uang keluar. Bukan laba: belanja stok yang belum terpakai ikut terhitung.</p>
         </div>
       </div>
       <div className="mb-5 grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -124,8 +133,8 @@ export default function Finance() {
   );
 }
 
-function Tile({ label, value, color }: { label: string; value: string; color: string }) {
-  return <div className="card px-5 py-4"><p className="flex items-center gap-2 text-[0.8125rem] font-semibold text-ink-2"><span className="size-2.5 rounded-sm" style={{ background: color }} />{label}</p><p className="mt-1 font-display text-[1.75rem] leading-tight num">{value}</p></div>;
+function Tile({ label, value, color, sub }: { label: string; value: string; color: string; sub?: string }) {
+  return <div className="card px-5 py-4"><p className="flex items-center gap-2 text-[0.8125rem] font-semibold text-ink-2"><span className="size-2.5 rounded-sm" style={{ background: color }} />{label}</p><p className="mt-1 font-display text-[1.75rem] leading-tight num">{value}</p>{sub && <p className="text-[0.75rem] text-ink-3">{sub}</p>}</div>;
 }
 
 function EntryDialog({ kind, onClose }: { kind: "in" | "out"; onClose: () => void }) {

@@ -57,7 +57,7 @@ const memoryStore: Store = {
   async custByEmail(ws, email) { for (const [k, c] of mem.cust) if (k.startsWith(ws + "|") && c.email === email) return c; return null; },
   async custGet(ws, id) { return mem.cust.get(`${ws}|${id}`) ?? null; },
   async custPut(ws, c) { mem.cust.set(`${ws}|${c.id}`, c); },
-  async list(limit) { return [...mem.ws.entries()].filter(([, r]) => !r.data.demo).reverse().slice(0, limit).map(([id, r]) => ({ id, data: r.data })); },
+  async list(limit) { return [...mem.ws.entries()].filter(([, r]) => !r.data.demo && (r.data.staff || []).some((x: any) => x.email && !x.removed)).reverse().slice(0, limit).map(([id, r]) => ({ id, data: r.data })); },
 };
 
 function neonStore(url: string): Store {
@@ -134,7 +134,9 @@ function neonStore(url: string): Store {
     },
     async list(limit) {
       const rows = (await sql`select id, jsonb_build_object('settings', data->'settings', 'site', jsonb_build_object('published', data->'site'->'published', 'logo', data->'site'->'logo', 'theme', data->'site'->'theme'), 'tables', jsonb_array_length(data->'tables'), 'floors', jsonb_array_length(data->'floors')) as data
-        from workspaces where coalesce(data->>'demo', 'false') <> 'true' order by updated_at desc nulls last limit ${limit}`) as any[];
+        from workspaces where coalesce(data->>'demo', 'false') <> 'true'
+          and exists (select 1 from jsonb_array_elements(data->'staff') st where coalesce(st->>'email', '') <> '' and coalesce(st->>'removed', 'false') <> 'true')
+          order by updated_at desc nulls last limit ${limit}`) as any[];
       return rows.map((r) => ({ id: r.id, data: r.data }));
     },
   };

@@ -297,3 +297,30 @@ export const activeStaff = (s: WorkspaceState) => s.staff.filter((x) => x.active
 export const teamOf = (s: WorkspaceState) => s.staff.filter((x) => !x.removed);
 export const staffName = (s: WorkspaceState, id?: string) =>
   !id ? "—" : id === "guest" ? "Tamu" : id === "system" ? "Sistem" : s.staff.find((x) => x.id === id)?.name || "Staf";
+
+
+/* ============ Angka penjualan & laba (satu sumber untuk Ringkasan dan Keuangan) ============ */
+/** Penjualan bersih = uang masuk kategori Penjualan dikurangi pengembalian (uang keluar kategori Penjualan). */
+export function salesNet(s: Pick<WorkspaceState, "finance">, from: number, to: number) {
+  let v = 0;
+  for (const f of s.finance) if (f.category === "Penjualan" && f.at >= from && f.at < to) v += f.type === "in" ? f.amount : -f.amount;
+  return v;
+}
+/** Modal bahan (HPP) satu tagihan: porsi yang benar-benar disajikan × biaya resep. */
+export function billCost(s: Pick<WorkspaceState, "orders" | "menu" | "ingredients">, billId: string) {
+  const ings = new Map(s.ingredients.map((i) => [i.id, i]));
+  let c = 0;
+  for (const o of s.orders) if (o.billId === billId && o.status === "confirmed") for (const it of o.items) {
+    if (it.status === "void") continue;
+    const m = s.menu.find((x) => x.id === it.menuId);
+    if (m) c += recipeCost(m, ings) * it.qty;
+  }
+  return Math.round(c);
+}
+/** Modal bahan dari penjualan dalam periode: tagihan yang lunas + rekap penjualan lama yang membawa angka modal. */
+export function cogs(s: WorkspaceState, from: number, to: number) {
+  let c = 0;
+  for (const b of s.bills) if (b.status === "paid" && b.payment && b.payment.paidAt >= from && b.payment.paidAt < to) c += b.payment.cost ?? billCost(s, b.id);
+  for (const f of s.finance) if (f.type === "in" && f.category === "Penjualan" && f.cost && f.at >= from && f.at < to) c += f.cost;
+  return c;
+}

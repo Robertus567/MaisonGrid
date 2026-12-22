@@ -122,8 +122,10 @@ export async function handle(path: string, method: string, query: Record<string,
 
     if (path === "/api/dir" && method === "GET") {
       // direktori rumah makan: yang terdaftar sungguhan + rumah makan yang pernah dibuka perangkat ini
-      const rows = await store().list(60);
-      const extra = String(query.ids || "").split(",").filter((x) => ID_RE.test(x) && !rows.some((r) => r.id === x)).slice(0, 5);
+      // rumah makan contoh (mode coba) milik pengunjung lain tidak ikut tampil: itu yang membuat daftar penuh nama kembar
+      const mine = new Set(String(query.ids || "").split(",").filter((x) => ID_RE.test(x)).slice(0, 5));
+      const rows = (await store().list(120)).filter((r) => !r.data?.demo || mine.has(r.id)).slice(0, 60);
+      const extra = [...mine].filter((x) => !rows.some((r) => r.id === x));
       for (const x of extra) { const r = await store().get(x); if (r) rows.unshift({ id: x, data: r.data }); }
       const list = rows.map(({ id, data }) => ({
         id, name: data.settings?.name || "Rumah makan", city: data.settings?.city || "", tagline: data.settings?.tagline || "", slug: data.settings?.slug || "",

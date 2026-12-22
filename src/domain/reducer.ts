@@ -5,7 +5,7 @@ import type {
 } from "./types.js";
 import {
   availabilityAll, billTotals, ingredientState, openBillOfTable, payBlockers, tableLabel, billPlace, staffName,
-  linesCharge, heldBooking, bookingClash, bookingBlocked, BOOK_GRACE_MIN,
+  linesCharge, billCost, heldBooking, bookingClash, bookingBlocked, BOOK_GRACE_MIN,
 } from "./logic.js";
 import type { Booking } from "./types.js";
 import { money, qtyUnit } from "../lib/format.js";
@@ -237,18 +237,21 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       const blockers = payBlockers(s, b);
       if (blockers.length) fail(blockers[0]);
       const t = billTotals(s, b, a.discount);
+      if (t.discount > 0 && t.discount >= t.subtotal && !isRole(a.actor, "owner", "deputy")) fail("Diskon penuh (gratis) hanya bisa diberikan pemilik atau wakil pemilik.");
       // yang ditagih kasir hanya sisa setelah pembayaran di muka dari HP tamu
       const due = Math.max(0, t.total - t.paid);
       if (a.method === "cash" && a.received < due) fail(`Uang diterima kurang ${money(due - a.received)}.`);
       const received = a.method === "cash" ? a.received : due;
       b.status = "paid";
-      b.payment = { method: a.method, subtotal: t.subtotal, discount: t.discount, service: t.service, tax: t.tax, total: t.total, received, change: received - due, paidAt: a.at, cashierId: by };
+      b.payment = { method: a.method, subtotal: t.subtotal, discount: t.discount, service: t.service, tax: t.tax, total: t.total, received, change: received - due, paidAt: a.at, cashierId: by, cost: billCost(s, b.id) };
       if (due > 0) fin({ type: "in", category: "Penjualan", amount: due, method: a.method, note: `${b.no} · ${billPlace(s, b)}${t.paid ? " (sisa setelah bayar di muka)" : ""}`, ref: b.id, auto: true });
       if (t.paid > t.total + 2) fin({ type: "out", category: "Penjualan", amount: t.paid - t.total, method: (b.prepayments?.[0]?.method || "qris"), note: `Pengembalian ke tamu ${b.no} (item dibatalkan setelah dibayar)`, ref: b.id, auto: true });
       if (!b.tableId) { b.leftAt = a.at; b.leftBy = by; } // bungkus: tamu langsung pergi
       else notify("bill-paid", "info", ["waiter", "cashier"], `${tableLabel(s, b.tableId)} sudah bayar`, "Tamu masih di meja. Tandai \"Tamu pulang\" saat mereka meninggalkan meja, lalu rapikan mejanya.", { link: "/app/meja" });
-      notify("bill-paid", "good", ["guest"], "Pembayaran diterima. Terima kasih!", `Lunas ${money(t.total)} via ${PAY_LABEL[a.method]}. Struk bisa dilihat di halaman tagihan.`, { billId: b.id, link: "/tamu/tagihan" });
-      notify("income", "good", MGMT, `Pemasukan ${money(t.total)}`, `${b.no} · ${billPlace(s, b)} dibayar ${PAY_LABEL[a.method]} oleh ${staffName(s, by)}.`, { link: "/app/keuangan" });
+      const free = due === 0 && !t.paid;
+      notify("bill-paid", "good", ["guest"], free ? "Tagihan ditutup. Terima kasih!" : "Pembayaran diterima. Terima kasih!", free ? `Tagihanmu digratiskan rumah makan (diskon ${money(t.discount)}).` : `Lunas ${money(t.total)}${due > 0 ? ` via ${PAY_LABEL[a.method]}` : " dari HP"}. Struk bisa dilihat di halaman tagihan.`, { billId: b.id, link: "/tamu/tagihan" });
+      if (free) notify("income", "warn", MGMT, `Tagihan ${b.no} digratiskan`, `${billPlace(s, b)}: diskon penuh ${money(t.discount)} oleh ${staffName(s, by)}. Tidak ada uang masuk.`, { link: "/app/keuangan" });
+      else if (due > 0) notify("income", "good", MGMT, `Pemasukan ${money(due)}`, `${b.no} · ${billPlace(s, b)} dibayar ${PAY_LABEL[a.method]} oleh ${staffName(s, by)}.${t.paid ? ` Sebelumnya ${money(Math.min(t.paid, t.total))} dibayar dari HP.` : ""}`, { link: "/app/keuangan" });
       break;
     }
     case "bill/void": {
