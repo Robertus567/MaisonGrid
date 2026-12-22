@@ -53,7 +53,7 @@ export default function Virtual3D({ view, live: canPoll }: { view: PublicView; l
   return (
     <div ref={box} className="relative aspect-[4/5] overflow-hidden rounded-[28px] border border-[var(--s-line)] bg-[#1a0d12] shadow-[0_40px_90px_-50px_rgba(0,0,0,.7)] @2xl:aspect-[16/9]">
       {inView ? (
-        <World ws={ws} viewer="guest" floorId={floorId} scene="inside" walk={walk} quality={mobile ? "low" : "high"} pickAny
+        <World ws={ws} viewer="guest" floorId={floorId} scene="inside" gentleWheel walk={walk} quality={mobile ? "low" : "high"} pickAny
           walkInput={joy} pickTable={pick?.id} tableFocus={walk === "off" ? pick?.id : null} onTable={(pt) => setPick(pt.table)} autoRotate={walk === "off" && !pick} />
       ) : <div className="absolute inset-0 grid place-items-center text-[0.875rem] text-white/60">Memuat ruang 3D…</div>}
 

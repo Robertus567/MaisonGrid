@@ -59,7 +59,8 @@ export type Action = Base &
     | { type: "list/add"; list: "units" | "ingCategories"; value: string }
     | { type: "settings/save"; settings: Settings }
     | { type: "site/save"; site: Site }
-    | { type: "site/publish"; published: boolean }
+    | { type: "site/publish"; published: boolean; site?: Site }
+    | { type: "site/discard" }
     | { type: "notice/read"; ids: string[]; reader: string }
     | { type: "tick" }
   );
@@ -769,13 +770,26 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
     }
     case "site/save": {
       need(a.actor, MGMT, "mengubah website");
-      s.site = a.site;
+      // simpan sebagai draf: website yang dilihat tamu tidak berubah sampai Terbitkan
+      s.siteDraft = { ...a.site, published: s.site.published, publishedAt: s.site.publishedAt };
       break;
     }
     case "site/publish": {
       need(a.actor, MGMT, "menerbitkan website");
-      s.site = { ...s.site, published: a.published, publishedAt: a.published ? a.at : s.site.publishedAt };
-      if (a.published) notify("site", "good", MGMT, "Website restoran terbit", `Pelanggan bisa membuka website ${s.settings.name} sekarang.`, { link: "/app/website" });
+      if (a.published) {
+        const first = !s.site.published;
+        s.site = { ...(a.site || s.siteDraft || s.site), published: true, publishedAt: a.at };
+        delete s.siteDraft;
+        notify("site", "good", MGMT, first ? "Website restoran terbit" : "Perubahan website diterbitkan", first ? `Pelanggan bisa membuka website ${s.settings.name} sekarang.` : "Tamu sekarang melihat versi terbaru website.", { link: "/app/website" });
+      } else {
+        s.site = { ...s.site, published: false };
+        if (s.siteDraft) s.siteDraft = { ...s.siteDraft, published: false };
+      }
+      break;
+    }
+    case "site/discard": {
+      need(a.actor, MGMT, "mengubah website");
+      delete s.siteDraft;
       break;
     }
     case "notice/read": {

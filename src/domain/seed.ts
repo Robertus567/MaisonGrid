@@ -107,7 +107,7 @@ export const DEMO_VIDEO = "/video/tutorial-contoh.mp4";
 export function seedMenu(): MenuItem[] {
   const list: Omit<MenuItem, "id">[] = [
     { name: "Nasi Rendang Sapi", category: "Makanan utama", price: 38000, art: "rice-plate", prepMin: 6, spicy: 2, featured: true, active: true, video: DEMO_VIDEO,
-      desc: "Rendang Minang dimasak ±4 jam sampai bumbu kering dan legit, dengan nasi hangat dan sambal lado mudo.",
+      desc: "Rendang Minang dimasak ±4 jam sampai bumbu kering dan legit, dengan nasi hangat dan sambal lado mudo. Sudah termasuk nasi.",
       recipe: r([["beras", 150], ["sapi", 125], ["santan", 120], ["cmerah", 20], ["bmerah", 15], ["bputih", 8], ["jahe", 4], ["lengkuas", 6], ["kunyit", 2], ["serai", 0.5], ["djeruk", 1], ["salam", 1], ["kelapa", 10], ["kmanis", 1], ["garam", 2]]),
       steps: [
         "Haluskan cabai merah, bawang merah, bawang putih, jahe, kunyit; memarkan lengkuas dan serai.",
@@ -118,7 +118,7 @@ export function seedMenu(): MenuItem[] {
         "Saat pesanan masuk: hangatkan satu porsi rendang (125 g), sajikan dengan 150 g nasi dan sambal hijau.",
       ] },
     { name: "Nasi Goreng Kampung", category: "Makanan utama", price: 25000, art: "fried-rice", prepMin: 10, spicy: 1, featured: true, active: true, video: DEMO_VIDEO,
-      desc: "Digoreng dengan terasi dan cabai rawit, telur mata sapi di atasnya, kerupuk dan acar di samping.",
+      desc: "Digoreng dengan terasi dan cabai rawit, telur mata sapi di atasnya, kerupuk dan acar di samping. Sudah termasuk nasi.",
       recipe: r([["beras", 180], ["telur", 1], ["bmerah", 15], ["bputih", 8], ["cabai", 6], ["cmerah", 5], ["terasi", 2], ["kecap", 12], ["garam", 1.5], ["minyak", 25], ["timun", 30], ["bgoreng", 3], ["kerupuk", 1]]),
       steps: [
         "Ulek kasar bawang merah, bawang putih, cabai rawit, cabai merah, dan terasi bakar.",
@@ -140,7 +140,7 @@ export function seedMenu(): MenuItem[] {
         "Sajikan dengan taburan bawang goreng dan acar.",
       ] },
     { name: "Ayam Goreng Kremes", category: "Makanan utama", price: 30000, art: "fried-chicken", prepMin: 14, spicy: 0, featured: true, active: true, video: DEMO_VIDEO,
-      desc: "Ayam ungkep bumbu kuning, digoreng renyah dengan kremesan, nasi, sambal bawang, dan lalapan.",
+      desc: "Ayam ungkep bumbu kuning, digoreng renyah dengan kremesan, sambal bawang, dan lalapan. Sudah termasuk nasi.",
       recipe: r([["ayam", 220], ["kunyit", 4], ["bputih", 8], ["bmerah", 8], ["ketumbar", 2], ["lengkuas", 5], ["serai", 0.5], ["salam", 1], ["garam", 2], ["tberas", 25], ["minyak", 70], ["beras", 150], ["timun", 30], ["kemangi", 0.1], ["cabai", 5]]),
       steps: [
         "Haluskan kunyit, bawang putih, bawang merah, dan ketumbar.",
@@ -151,7 +151,7 @@ export function seedMenu(): MenuItem[] {
         "Sajikan ayam, kremesan, nasi, sambal bawang, timun, dan kemangi.",
       ] },
     { name: "Ayam Bakar Kecap", category: "Makanan utama", price: 32000, art: "grill", prepMin: 16, spicy: 1, active: true,
-      desc: "Diungkep bumbu bawang lalu dibakar sambil dioles kecap sampai karamel, dengan nasi dan sambal terasi.",
+      desc: "Diungkep bumbu bawang lalu dibakar sambil dioles kecap sampai karamel, dengan sambal terasi. Sudah termasuk nasi.",
       recipe: r([["ayam", 220], ["kecap", 30], ["bmerah", 12], ["bputih", 8], ["kemiri", 4], ["ketumbar", 1], ["lengkuas", 5], ["salam", 1], ["gmerah", 8], ["garam", 1.5], ["minyak", 10], ["beras", 150], ["cabai", 5], ["terasi", 2], ["tomat", 20]]),
       steps: [
         "Haluskan bawang merah, bawang putih, kemiri, dan ketumbar; tumis sampai harum.",
@@ -162,7 +162,7 @@ export function seedMenu(): MenuItem[] {
         "Sajikan dengan nasi hangat dan lalapan.",
       ] },
     { name: "Soto Ayam Bening", category: "Makanan utama", price: 22000, art: "soup", prepMin: 7, spicy: 0, active: true,
-      desc: "Kuah kaldu bening, suwiran ayam kampung, soun, telur rebus, koya, dan jeruk nipis.",
+      desc: "Kuah kaldu bening, suwiran ayam kampung, soun, telur rebus, koya, dan jeruk nipis. Belum termasuk nasi.",
       recipe: r([["kaldu", 150], ["ayam", 80], ["soun", 20], ["kol", 25], ["telur", 0.5], ["bputih", 6], ["bmerah", 6], ["kunyit", 2], ["jahe", 2], ["serai", 0.5], ["djeruk", 1], ["dbawang", 5], ["bgoreng", 3], ["jnipis", 0.5], ["garam", 2], ["beras", 120]]),
       steps: [
         "Rebus tulang ayam dan daging dengan api kecil ±1 jam, buang buih agar kuah bening; suwir dagingnya.",
@@ -173,7 +173,7 @@ export function seedMenu(): MenuItem[] {
         "Taburi daun bawang, seledri, bawang goreng; sajikan dengan nasi dan jeruk nipis.",
       ] },
     { name: "Gurame Bakar", category: "Lauk", price: 65000, art: "fish", prepMin: 22, spicy: 1, active: true,
-      desc: "Satu ekor gurame (±600 g) dibakar bumbu kecap dan sambal dabu-dabu, cukup untuk dua sampai tiga orang.",
+      desc: "Satu ekor gurame (±600 g) dibakar bumbu kecap dan sambal dabu-dabu, cukup untuk dua sampai tiga orang. Belum termasuk nasi.",
       recipe: r([["gurame", 1], ["jnipis", 1], ["garam", 3], ["kecap", 35], ["bmerah", 20], ["bputih", 10], ["kemiri", 6], ["kunyit", 3], ["jahe", 3], ["minyak", 15], ["cabai", 10], ["tomat", 40], ["kemangi", 0.2]]),
       steps: [
         "Bersihkan gurame, kerat badannya, lumuri air jeruk nipis dan garam; diamkan 15 menit.",
@@ -184,7 +184,7 @@ export function seedMenu(): MenuItem[] {
         "Sajikan utuh di piring panjang dengan dabu-dabu dan kemangi.",
       ] },
     { name: "Sate Ayam (10 tusuk)", category: "Lauk", price: 28000, art: "satay", prepMin: 12, spicy: 0, active: true,
-      desc: "Daging paha ayam, bumbu kacang kasar, kecap, bawang goreng, dan irisan cabai.",
+      desc: "Daging paha ayam, bumbu kacang kasar, kecap, bawang goreng, dan irisan cabai. Belum termasuk nasi.",
       recipe: r([["ayam", 180], ["kecap", 25], ["bputih", 5], ["ketumbar", 1], ["garam", 1], ["kacang", 50], ["bmerah", 8], ["cmerah", 5], ["gmerah", 8], ["jnipis", 0.3], ["minyak", 10], ["bgoreng", 3]]),
       steps: [
         "Potong dadu paha ayam, marinasi dengan bawang putih, ketumbar, garam, dan 1 sdm kecap 30 menit; tusuk 10 tusuk.",
@@ -194,7 +194,7 @@ export function seedMenu(): MenuItem[] {
         "Sajikan dengan bumbu kacang, kecap, perasan jeruk nipis, dan bawang goreng.",
       ] },
     { name: "Telur Dadar Padang", category: "Lauk", price: 10000, art: "omelette", prepMin: 6, spicy: 1, active: true,
-      desc: "Dadar tebal dan berpori dengan daun bawang, cabai, dan kelapa parut, digoreng dalam minyak panas.",
+      desc: "Dadar tebal dan berpori dengan daun bawang, cabai, dan kelapa parut, digoreng dalam minyak panas. Belum termasuk nasi.",
       recipe: r([["telur", 2], ["bmerah", 10], ["cmerah", 6], ["dbawang", 6], ["kelapa", 10], ["tepung", 5], ["garam", 1], ["minyak", 30]]),
       steps: [
         "Haluskan bawang merah dan cabai merah, iris daun bawang.",
@@ -256,7 +256,7 @@ export function seedMenu(): MenuItem[] {
       recipe: r([["alpukat", 1], ["gula", 15], ["skm", 30], ["es", 120]]),
       steps: ["Keruk daging alpukat.", "Blender dengan gula, es, dan 80 ml air sampai kental.", "Oles gelas dengan susu kental manis cokelat, tuang jus."] },
     { name: "Nasi Putih", category: "Makanan utama", price: 6000, art: "rice-bowl", prepMin: 1, spicy: 0, active: true,
-      desc: "Satu piring nasi pulen hangat.",
+      desc: "Satu piring nasi pulen hangat, untuk menu yang belum termasuk nasi.",
       recipe: r([["beras", 150]]),
       steps: ["Cuci beras 2–3 kali, masak dengan perbandingan air 1 : 1,2 (stok pagi).", "Simpan di penghangat; ambil 150 g per porsi."] },
   ];

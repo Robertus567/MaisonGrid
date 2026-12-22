@@ -346,6 +346,8 @@ export interface WorkspaceState {
   /** booking meja dari pelanggan (data lama mungkin belum punya) */
   bookings?: Booking[];
   site: Site;
+  /** draf website yang sedang disunting; tamu tetap melihat `site` sampai pemilik menekan Terbitkan */
+  siteDraft?: Site;
   counters: Counters;
   /** true bila ini rumah makan contoh untuk mode coba */
   demo?: boolean;

@@ -23,6 +23,11 @@ const QA: [string, [string, string][]][] = [
     ["Bagaimana AI dipakai?", "Untuk ringkasan harian, saran belanja, deskripsi menu, teks website, dan asisten tamu. Jawaban disimpan agar tidak boros kuota. Bila AI sedang tidak tersedia, Mode Hemat memberi jawaban berbasis aturan."],
     ["Apakah data pelanggan dikirim ke AI?", "Tidak. AI hanya menerima nama menu, jumlah stok, dan angka penjualan yang diringkas. Nama tamu dan data staf tidak dikirim."],
   ]],
+  ["Harga, keamanan & koneksi", [
+    ["Berapa biayanya?", "Saat ini MaisonGrid gratis dipakai: tidak ada biaya pendaftaran, langganan, domain website, atau potongan per transaksi. Yang Anda butuhkan hanya peramban dan koneksi internet."],
+    ["Seberapa aman data rumah makan saya?", "Data disimpan di basis data awan dan dikirim lewat HTTPS. Kata sandi staf disimpan sebagai hash scrypt di tabel terpisah, tidak pernah dalam bentuk asli. Setiap aksi diperiksa ulang di server sesuai peran, jadi kasir tidak bisa membuka keuangan, dan hanya pemilik atau wakil yang bisa memberi diskon penuh. Tamu hanya melihat menu dan tagihannya sendiri."],
+    ["Apa yang terjadi saat internet mati?", "Aplikasi tetap terbuka dan pesanan, masak, atau pembayaran yang Anda tekan tetap tampil di layar. Perubahan itu menunggu di perangkat dan otomatis terkirim begitu koneksi kembali; tanda Offline muncul selama menunggu. Jangan menutup atau memuat ulang tab sebelum tanda itu hilang, karena perubahan yang belum terkirim hanya tersimpan selama tab terbuka. Perangkat lain baru melihat perubahan setelah terkirim."],
+  ]],
 ];
 
 export default function Faq() {

@@ -101,7 +101,7 @@ type Device = keyof typeof DEVICES;
 export default function SiteEditor() {
   const ws = useWs((s) => s.ws)!;
   const nav = useNavigate();
-  const [draft, setDraft] = useState<Site>(() => structuredClone(ws.site));
+  const [draft, setDraft] = useState<Site>(() => structuredClone(ws.siteDraft ?? ws.site));
   const [hist, setHist] = useState<Site[]>([]);
   const [pageId, setPageId] = useState(draft.pages[0].id);
   const [sel, setSel] = useState<string | null>(null);
@@ -122,14 +122,19 @@ export default function SiteEditor() {
   const [boxW, setBoxW] = useState(1000);
   const [boxH, setBoxH] = useState(700);
 
-  const saved = JSON.stringify(ws.site);
-  const dirty = JSON.stringify(draft) !== saved;
+  // draf: semua perubahan disimpan otomatis sebagai draf; tamu baru melihatnya setelah Terbitkan
+  const norm = (x: Site) => JSON.stringify({ ...x, published: undefined, publishedAt: undefined });
+  const base = ws.siteDraft ?? ws.site;
+  const dirty = norm(draft) !== norm(base);
+  const pending = dirty || (!!ws.siteDraft && norm(ws.siteDraft) !== norm(ws.site));
+  const isLive = ws.site.published;
+  const statusText = dirty ? "Menyimpan draf…" : pending ? (isLive ? "Draf tersimpan · belum tayang" : "Draf tersimpan") : isLive ? "Semua perubahan sudah tayang" : "Draf tersimpan · website belum terbit";
   const problems = useMemo(() => problemsOf(draft), [draft]);
   const page = draft.pages.find((p) => p.id === pageId) || draft.pages[0];
   const block = page.blocks.find((b) => b.id === sel) || null;
   const view = useMemo(() => ({ ...publicView(ws), site: draft }), [ws, draft]);
 
-  // simpan otomatis: setiap perubahan disimpan sesudah jeda singkat dan langsung tampil di website setelah dimuat ulang
+  // simpan otomatis sebagai draf; tamu baru melihat perubahan setelah Terbitkan
   const [auto, setAuto] = useState<"idle" | "wait" | "saved">("idle");
   useEffect(() => {
     if (!dirty) return;
@@ -209,14 +214,21 @@ export default function SiteEditor() {
     if (problems.length) { toast({ tone: "bad", title: "Belum bisa disimpan", body: problems[0].msg }); jump(problems[0]); return false; }
     if (!dirty) return true;
     const r = act({ type: "site/save", site: draft } as any);
-    if (r.ok) { setHist([]); toast({ tone: "good", title: "Website tersimpan", body: draft.published ? "Perubahan langsung tampil di website." : "Website belum terbit. Terbitkan agar tamu bisa membukanya." }); }
+    if (r.ok) { setHist([]); toast({ tone: "good", title: "Draf tersimpan", body: "Tekan Terbitkan agar perubahan tampil di website." }); }
     return r.ok;
   };
   const publish = (on: boolean) => {
-    if (on && !save()) return;
-    const r = act({ type: "site/publish", published: on } as any);
-    if (r.ok) { setDraft((d) => ({ ...d, published: on })); if (!on) toast({ tone: "info", title: "Website disembunyikan", body: "Tamu yang membuka tautan akan melihat pesan belum terbit." }); }
+    if (on && problems.length) { toast({ tone: "bad", title: "Belum bisa diterbitkan", body: problems[0].msg }); jump(problems[0]); return; }
+    const r = act((on ? { type: "site/publish", published: true, site: draft } : { type: "site/publish", published: false }) as any);
+    if (!r.ok) return;
+    setDraft((d) => ({ ...d, published: on }));
+    toast(on ? { tone: "good", title: isLive ? "Perubahan diterbitkan" : "Website terbit", body: "Tamu sekarang melihat versi terbaru." } : { tone: "info", title: "Website disembunyikan", body: "Tamu yang membuka tautan akan melihat pesan belum terbit." });
   };
+  const discard = () => {
+    const r = act({ type: "site/discard" } as any);
+    if (r.ok) { setDraft(structuredClone(ws.site)); setHist([]); setFut([]); setSel(null); toast({ tone: "info", title: "Draf dibuang", body: "Editor kembali ke versi yang sedang tayang." }); }
+  };
+  const PublishBtn = ({ size = "sm" as const }) => <Button size={size} onClick={() => publish(true)} disabled={isLive && !pending}>{!isLive ? "Terbitkan" : pending ? "Terbitkan perubahan" : "Sudah tayang"}</Button>;
   const jump = (p: Problem) => { setPageId(p.pageId); setSel(p.blockId || null); setTab("bagian"); if (narrow) setSheet(p.blockId ? "isi" : "susunan"); };
   const pick = (id: string) => { setSel(id); frame.current?.querySelector(`[data-bid="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const leave = () => (dirty ? setConfirmLeave(true) : nav("/app"));
@@ -289,8 +301,8 @@ export default function SiteEditor() {
             <span className="text-line-2">·</span>
             {dirty && problems.length
               ? <button type="button" onClick={() => jump(problems[0])} className="inline-flex min-w-0 items-center gap-1 font-semibold text-warn"><AlertTriangle size={12} className="shrink-0" /><span className="truncate">Perbaiki {problems.length} hal</span></button>
-              : <span className="inline-flex min-w-0 items-center gap-1 text-ink-3">{dirty || auto === "wait" ? <Loader2 size={12} className="shrink-0 animate-spin" /> : <CloudCheck size={13} className="shrink-0 text-ok" />}<span className="truncate">{dirty || auto === "wait" ? "Menyimpan…" : "Tersimpan otomatis"}</span></span>}
-            <span className="ml-auto shrink-0">{ws.site.published ? <Badge tone="good" dot>Terbit</Badge> : <button type="button" onClick={() => publish(true)} className="rounded-full bg-forest px-3 py-1 text-[0.75rem] font-semibold text-white">Terbitkan</button>}</span>
+              : <span className="inline-flex min-w-0 items-center gap-1 text-ink-3">{dirty || auto === "wait" ? <Loader2 size={12} className="shrink-0 animate-spin" /> : <CloudCheck size={13} className="shrink-0 text-ok" />}<span className="truncate">{statusText}</span></span>}
+            <span className="ml-auto shrink-0">{isLive && !pending ? <Badge tone="good" dot>Tayang</Badge> : <button type="button" onClick={() => publish(true)} className="rounded-full bg-forest px-3 py-1 text-[0.75rem] font-semibold whitespace-nowrap text-white">{isLive ? "Terbitkan perubahan" : "Terbitkan"}</button>}</span>
           </div>
         </>
       )}
@@ -301,18 +313,18 @@ export default function SiteEditor() {
         <div className="min-w-0">
           <p className="truncate text-[0.9375rem] font-semibold leading-tight">Website restoran</p>
           <p className={cx("flex items-center gap-1 truncate text-[0.75rem]", dirty && problems.length ? "text-warn" : "text-ink-3")}>
-            {dirty && problems.length ? <><AlertTriangle size={12} />Perbaiki {problems.length} hal agar tersimpan</> : dirty || auto === "wait" ? <><Loader2 size={12} className="animate-spin" />Menyimpan otomatis…</> : <><CloudCheck size={13} className="text-ok" />Tersimpan otomatis{ws.site.published ? " · langsung tampil di website" : ""}</>}
+            {dirty && problems.length ? <><AlertTriangle size={12} />Perbaiki {problems.length} hal agar tersimpan</> : dirty || auto === "wait" ? <><Loader2 size={12} className="animate-spin" />{statusText}</> : <><CloudCheck size={13} className={pending ? "text-warn" : "text-ok"} />{statusText}</>}
           </p>
         </div>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-          <div className="hidden lg:block"><Segmented size="sm" label="Ukuran pratinjau" value={device} onChange={setDevice} options={(Object.keys(DEVICES) as Device[]).map((d) => { const I = DEVICES[d].icon; return { value: d, label: <span className="inline-flex items-center gap-1.5"><I size={15} />{DEVICES[d].label}</span> }; })} /></div>
+          <div className="hidden shrink-0 lg:block"><Segmented size="sm" label="Ukuran pratinjau" value={device} onChange={setDevice} options={(Object.keys(DEVICES) as Device[]).map((d) => { const I = DEVICES[d].icon; return { value: d, label: <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={DEVICES[d].label}><I size={15} /><span className="hidden 2xl:inline">{DEVICES[d].label}</span><span className="sr-only 2xl:hidden">{DEVICES[d].label}</span></span> }; })} /></div>
           {problems.length > 0 && <button type="button" onClick={() => jump(problems[0])} className="hidden items-center gap-1.5 rounded-md bg-warn-soft px-2.5 py-1.5 text-[0.8125rem] font-semibold text-warn sm:inline-flex"><AlertTriangle size={14} />{problems.length} perlu diperbaiki</button>}
           <Button variant="ghost" size="sm" icon={<Undo2 size={16} />} onClick={undo} disabled={!hist.length} aria-label="Urungkan"><span className="hidden xl:inline">Urungkan</span></Button>
           <Button variant="ghost" size="sm" icon={<Redo2 size={16} />} onClick={redo} disabled={!fut.length} aria-label="Ulangi" title="Ulangi (Ctrl+Shift+Z)" />
-          <a href={site} target="_blank" rel="noopener noreferrer" className="hidden h-9 items-center gap-1.5 rounded-md px-3 text-[0.875rem] font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink md:inline-flex"><ExternalLink size={15} />Buka website</a>
-          {draft.published && ws.site.published
-            ? <Button size="sm" variant="ghost" onClick={() => publish(false)} className="hidden sm:inline-flex">Sembunyikan</Button>
-            : <Button size="sm" onClick={() => publish(true)}>Terbitkan</Button>}
+          <a href={site} target="_blank" rel="noopener noreferrer" title="Buka website yang sedang tayang" aria-label="Buka website" className="hidden h-9 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[0.875rem] font-semibold whitespace-nowrap text-ink-2 hover:bg-paper-2 hover:text-ink md:inline-flex"><ExternalLink size={15} /><span className="hidden 2xl:inline">Buka website</span></a>
+          {isLive && pending && <Button size="sm" variant="ghost" onClick={discard} title="Kembali ke versi yang sedang tayang" className="whitespace-nowrap">Buang draf</Button>}
+          {isLive && <Button size="sm" variant="ghost" icon={<EyeOff size={15} />} onClick={() => publish(false)} title="Sembunyikan website dari tamu" aria-label="Sembunyikan website" />}
+          <PublishBtn />
         </div>
       </header>
 
@@ -356,7 +368,7 @@ export default function SiteEditor() {
                 {tab === "tema" && <ThemePanel site={draft} commit={commit} />}
               </div>
               <div className="shrink-0 border-t border-line bg-paper px-4 py-3 text-[0.8125rem]">
-                <p className="flex items-center gap-2">{ws.site.published ? <Badge tone="good" dot>Sudah terbit</Badge> : <Badge tone="warn" dot>Belum terbit</Badge>}<span className="min-w-0 break-all text-ink-3">{location.host}{site}</span></p>
+                <p className="flex items-center gap-2">{isLive ? <Badge tone={pending ? "warn" : "good"} dot>{pending ? "Ada draf belum tayang" : "Sudah terbit"}</Badge> : <Badge tone="warn" dot>Belum terbit</Badge>}<span className="min-w-0 break-all text-ink-3">{location.host}{site}</span></p>
               </div>
             </>
           )}
@@ -459,8 +471,8 @@ export default function SiteEditor() {
           {sheet === "halaman" && <Sheet title="Halaman website" icon={<Files size={16} />} onClose={() => setSheet(null)} tall>
             <PagesPanel site={draft} commit={commit} current={page.id} open={(id) => { setPageId(id); setSel(null); setSheet(null); frame.current?.scrollTo(0, 0); }} />
             <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-line bg-paper px-3 py-2.5 text-[0.8125rem]">
-              <span className="min-w-0">{ws.site.published ? <Badge tone="good" dot>Sudah terbit</Badge> : <Badge tone="warn" dot>Belum terbit</Badge>}<span className="mt-1 block break-all text-ink-3">{location.host}{site}</span></span>
-              {draft.published && ws.site.published ? <Button size="sm" variant="ghost" onClick={() => publish(false)}>Sembunyikan</Button> : <Button size="sm" onClick={() => publish(true)}>Terbitkan</Button>}
+              <span className="min-w-0">{isLive ? <Badge tone={pending ? "warn" : "good"} dot>{pending ? "Ada draf belum tayang" : "Sudah terbit"}</Badge> : <Badge tone="warn" dot>Belum terbit</Badge>}<span className="mt-1 block break-all text-ink-3">{location.host}{site}</span></span>
+              <span className="flex shrink-0 flex-col items-end gap-1.5"><PublishBtn />{isLive && pending && <Button size="sm" variant="ghost" onClick={discard}>Buang draf</Button>}{isLive && <Button size="sm" variant="ghost" onClick={() => publish(false)}>Sembunyikan</Button>}</span>
             </div>
           </Sheet>}
         </>

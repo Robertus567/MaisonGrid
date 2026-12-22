@@ -436,7 +436,7 @@ function MenuRow({ m }: { m: PublicMenu }) {
     <li className={cx("group flex gap-4", out && "opacity-60")}>
       <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[var(--s-soft)]"><FoodArt art={m.art} photo={m.photo} size={56} className={cx("transition-transform duration-500 group-hover:scale-110", out && "grayscale")} /></span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2"><span className={cx("font-semibold", out && "line-through")}>{m.name}</span>{m.featured && <Star size={12} className="shrink-0 fill-[var(--s-brass)] text-[var(--s-brass)]" aria-label="Andalan" />}<span className="mb-1 flex-1 self-end border-b border-dotted border-[var(--s-muted)]/40" /><span className="font-semibold text-[var(--s-accent)] num">{out ? "Habis" : money(m.price)}</span></div>
+        <div className="flex items-baseline gap-2"><span className={cx("min-w-0 font-semibold", out && "line-through")}>{m.name}</span>{m.featured && <Star size={12} className="shrink-0 fill-[var(--s-brass)] text-[var(--s-brass)]" aria-label="Andalan" />}<span className="mb-1 flex-1 self-end border-b border-dotted border-[var(--s-muted)]/40" /><span className="shrink-0 font-semibold text-[var(--s-accent)] num">{out ? "Habis" : money(m.price)}</span></div>
         <p className="mt-1 text-[0.875rem] leading-snug text-[var(--s-muted)]">{m.desc}</p>
       </div>
     </li>

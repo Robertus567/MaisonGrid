@@ -54,7 +54,7 @@ export function Field({ label, hint, error, children, required, htmlFor, classNa
   const desc = error || hint ? id + "-d" : undefined;
   return (
     <FieldCtx.Provider value={{ id, desc, invalid: !!error }}>
-      <div className={cx("grid gap-1.5", className)}>
+      <div className={cx("grid content-start gap-1.5", className)}>
         <label htmlFor={id} className="text-[0.875rem] font-semibold text-ink">
           {label} {required && <span className="text-chili" aria-hidden>*</span>}
         </label>

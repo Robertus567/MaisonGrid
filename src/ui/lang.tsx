@@ -56,6 +56,11 @@ const MONTHS: Record<string, string> = { Januari: "January", Februari: "February
 const WORDS = new RegExp(`\\b(${[...Object.keys(DAYS), ...Object.keys(MONTHS)].join("|")})\\b`, "g");
 
 /** Terjemahkan satu teks utuh (tanpa spasi di tepi). null bila tidak dikenal. */
+/** "1 portions" → "1 portion": templat Inggris ditulis jamak, angka 1 dibuat tunggal. */
+const PLURAL = /(^|[^\d.,])1 (portions|items|orders|tables|guests|people|minutes|hours|days|packs|bills|menus|dishes|seats|units|times|floors|staff members|notifications|bookings)\b/g;
+const IRREG: Record<string, string> = { people: "person", dishes: "dish" };
+const singular = (s: string) => s.replace(PLURAL, (_, pre, w) => `${pre}1 ${IRREG[w] || w.replace(/s$/, "")}`);
+
 function trCore(core: string, depth = 0): string | null {
   if (!dict) return null;
   const hit = cache.get(core);
@@ -68,7 +73,7 @@ function trCore(core: string, depth = 0): string | null {
       if (!m) continue;
       const vals: Record<number, string> = {};
       t.order.forEach((n, i) => { const v = m[i + 1]; vals[n] = trCore(v.trim(), depth + 1) ?? v; });
-      out = t.out.replace(/\{(\d+)\}/g, (_, n) => vals[+n] ?? "");
+      out = singular(t.out.replace(/\{(\d+)\}/g, (_, n) => vals[+n] ?? ""));
       break;
     }
   }

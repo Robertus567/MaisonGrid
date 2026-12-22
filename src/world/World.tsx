@@ -47,6 +47,8 @@ export interface WorldProps {
   onPickProduct?: (i: Ingredient) => void;
   marketFocus?: MarketFocus;
   autoRotate?: boolean;
+  /** denah di dalam halaman yang digulir: roda mouse hanya memperbesar dengan Ctrl/⌘ atau setelah denah diklik */
+  gentleWheel?: boolean;
   /** tamu boleh mengetuk meja terisi juga (widget website: hanya melihat info) */
   pickAny?: boolean;
   /** kamera mendekat ke meja ini (widget website: kartu booking tampil di samping meja) */
@@ -161,6 +163,17 @@ function Stage(p: WorldProps) {
   );
 }
 
+/** Bayangan lembut di bawah diorama (gradasi memudar, bukan lingkaran berbatas tegas). */
+let _shadow: THREE.CanvasTexture | null = null;
+function softShadow() {
+  if (_shadow) return _shadow;
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d")!; const r = g.createRadialGradient(64, 64, 8, 64, 64, 64);
+  r.addColorStop(0, "rgba(0,0,0,0.9)"); r.addColorStop(0.55, "rgba(0,0,0,0.35)"); r.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  return (_shadow = new THREE.CanvasTexture(c));
+}
+
 /** Alas diorama: lempeng batu gelap berlis emas di bawah gedung. */
 function Plinth({ plan, night }: { plan: FloorPlan; night: boolean }) {
   const w = plan.W * 2 + 1.4, d = plan.H + BACK_H + 1.4;
@@ -168,7 +181,7 @@ function Plinth({ plan, night }: { plan: FloorPlan; night: boolean }) {
     <group position={[0, 0, (plan.H - BACK_H) / 2]}>
       <mesh position={[0, -0.42, 0]} receiveShadow><boxGeometry args={[w, 0.7, d]} /><meshStandardMaterial color={night ? "#1a0d14" : "#2a1620"} roughness={0.4} metalness={0.2} /></mesh>
       <mesh position={[0, -0.045, 0]}><boxGeometry args={[w + 0.08, 0.05, d + 0.08]} /><meshStandardMaterial color="#d4a857" metalness={1} roughness={0.3} /></mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.72, 0]}><circleGeometry args={[Math.max(w, d) * 0.85, 48]} /><meshBasicMaterial color="#000" transparent opacity={0.25} depthWrite={false} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.72, 0]}><planeGeometry args={[w * 1.5, d * 1.6]} /><meshBasicMaterial map={softShadow()} transparent opacity={night ? 0.55 : 0.32} depthWrite={false} /></mesh>
     </group>
   );
 }
@@ -206,7 +219,7 @@ function fitPose(box: Box2, aspect: number, fov: number) {
   const t = Math.tan(THREE.MathUtils.degToRad(fov / 2));
   const needV = (deep * Math.sin(elev) + 2.6 * Math.cos(elev)) / (2 * t);
   const needH = wide / (2 * t * aspect);
-  const dist = Math.max(needV, needH) * (portrait ? 1.22 : 1.1) + 2.5;
+  const dist = Math.max(needV, needH) * (portrait ? 1.58 : 1.1) + 2.5;
   const dir = portrait ? new THREE.Vector3(Math.cos(elev), Math.sin(elev), Math.cos(elev) * 0.22).normalize() : new THREE.Vector3(0.12, Math.sin(elev), Math.cos(elev)).normalize();
   const target = new THREE.Vector3(cx, 0.4, cz + 0.4);
   return { pos: target.clone().add(dir.multiplyScalar(dist)), target };
@@ -232,8 +245,21 @@ function tripPath(to: "market" | "inside") {
 }
 
 function Rig(p: WorldProps & { plan: FloorPlan }) {
-  const { camera, size } = useThree();
+  const { camera, size, gl } = useThree();
   const controls = useRef<any>(null);
+  // roda mouse di denah yang tertanam: halaman tetap bisa digulir; zoom hanya dengan Ctrl/⌘ + scroll atau setelah denah diklik
+  useEffect(() => {
+    if (!p.gentleWheel) return;
+    const el = gl.domElement, host = el.parentElement || el;
+    let armed = false;
+    const onWheel = (e: WheelEvent) => { if (controls.current) controls.current.enableZoom = armed || e.ctrlKey || e.metaKey; };
+    const arm = () => { armed = true; };
+    const disarm = () => { armed = false; };
+    host.addEventListener("wheel", onWheel, { capture: true, passive: true });
+    el.addEventListener("pointerdown", arm);
+    host.addEventListener("pointerleave", disarm);
+    return () => { host.removeEventListener("wheel", onWheel, { capture: true } as any); el.removeEventListener("pointerdown", arm); host.removeEventListener("pointerleave", disarm); };
+  }, [p.gentleWheel, gl]);
   const cam = camera as THREE.PerspectiveCamera;
   const anim = useRef<{ curve: THREE.QuadraticBezierCurve3; ft: THREE.Vector3; tt: THREE.Vector3; t0: number; d: number } | null>(null);
   const fly = useRef<{ pos: THREE.CatmullRomCurve3; look: THREE.CatmullRomCurve3; t0: number; d: number; to: Trip["to"] } | null>(null);
@@ -475,11 +501,11 @@ function useAnchors(p: WorldProps): Anchor[] {
     const canPick = !!p.onTable && (!guest || p.pickAny || open || chosen);
     const dot = chosen ? "#d4a857" : guest ? (open ? "#2f8a5a" : st === "reserved" ? "#8b5cc8" : "#9a9387") : TABLE_DOT[st];
     const bill = !guest ? openBillOfTable(p.ws, pt.table.id) : null;
-    out.push({ id: "t" + pt.table.id, x: pt.x, y: 1.45, z: pt.z, z2: 2, node: (
+    out.push({ id: "t" + pt.table.id, x: pt.x, y: 1.45, z: pt.z, z2: 3, node: (
       <button type="button" onClick={() => canPick && p.onTable?.(pt)} disabled={!canPick}
         aria-label={`Meja ${pt.table.code}, ${pt.seats} kursi, ${guest ? (open ? "bisa dipilih" : st === "reserved" ? "dipesan" : "terisi") : TABLE_STATE_LABEL[st]}`}
         className={"flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-sm transition-transform hover:scale-110 disabled:cursor-default disabled:hover:scale-100 " + (chosen ? "border-[#c09248] bg-brass text-[#2a180c]" : "border-white/15 bg-[#22111a]/85 text-[#fbf1e2]")}>
-        <span className="size-2 rounded-full" style={{ background: chosen ? "#2a180c" : dot }} />{pt.table.code}{bill?.guestName ? <span className="font-normal text-[#fbf1e2]/65">· {bill.guestName.split(" ")[0]}</span> : null}
+        <span className="size-2 rounded-full" style={{ background: chosen ? "#2a180c" : dot }} />{pt.table.code}{bill?.guestName ? <span className="lbl-guest font-normal text-[#fbf1e2]/65">· {bill.guestName.split(" ")[0]}</span> : null}
       </button>) });
   });
   plan.spots.filter((s) => spotAllowed(s, p.viewer) && s.area !== "meja" && !s.sub).forEach((s) => {
@@ -489,8 +515,8 @@ function useAnchors(p: WorldProps): Anchor[] {
     const main = !["lift", "toilet", "wastafel", "exit", "akuarium"].includes(s.area);
     out.push({ id: "s" + s.id, x: s.x, y: s.y + 0.45, z: s.z, z2: main ? 3 : 2, node: (
       <button type="button" onClick={() => p.onSpot?.(s)} disabled={!p.onSpot} title={s.desc} aria-label={`${s.label}: ${s.desc}`}
-        className={"flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1c0e15]/88 py-[3px] pr-2.5 pl-[3px] font-medium whitespace-nowrap text-[#fbf1e2] shadow-[0_8px_20px_-10px_rgba(0,0,0,.7)] backdrop-blur-md transition-transform hover:scale-105 focus-visible:scale-105 disabled:cursor-default " + (main ? "text-[12px]" : "text-[11px] opacity-90")}>
-        <span className="grid size-[20px] place-items-center rounded-full text-white" style={{ background: `linear-gradient(135deg,${tone[0]},${tone[1]})` }}><I size={11} strokeWidth={2.4} /></span>{s.label}
+        className={"flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1c0e15]/88 py-[3px] pr-2.5 pl-[3px] font-medium whitespace-nowrap text-[#fbf1e2] shadow-[0_8px_20px_-10px_rgba(0,0,0,.7)] backdrop-blur-md transition-transform hover:scale-105 focus-visible:scale-105 disabled:cursor-default " + (main ? "text-[12px]" : "lbl-sec text-[11px] opacity-90")}>
+        <span className="grid size-[20px] place-items-center rounded-full text-white" style={{ background: `linear-gradient(135deg,${tone[0]},${tone[1]})` }}><I size={11} strokeWidth={2.4} /></span><span className={main ? "" : "lbl-sec-text"}>{s.label}</span>
         {!!b && <span className="grid min-w-[18px] place-items-center rounded-full bg-chili px-1 text-[10px] leading-[18px] font-bold text-white">{b}</span>}
       </button>) });
   });

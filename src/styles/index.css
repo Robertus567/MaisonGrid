@@ -137,6 +137,8 @@ body {
 }
 h1, h2, h3, .font-display { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.012em; }
 .num { font-variant-numeric: tabular-nums; }
+/* angka & harga tidak pernah terpecah jadi "Rp" dan "25.000" di dua baris */
+span.num, b.num, dd.num, strong.num { white-space: nowrap; }
 ::selection { background: #7a1f3a; color: #fff7ec; }
 
 }
@@ -309,4 +311,10 @@ html.dark .icon-tile:not(.is-on) { background: color-mix(in oklab, var(--tile-so
 @media (max-height: 600px) {
   /* jendela sangat pendek: daftar bisa digulir, tepi bawahnya memudar sebagai tanda */
   .side-rail .side-nav { mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent); }
+}
+
+/* label 3D di HP: ruang pendukung (lift, toilet, wastafel, pintu) cukup ikon, nama tamu disembunyikan, supaya label meja tidak tertutup */
+@media (max-width: 640px) {
+  .lbl-sec { padding-right: 3px !important; }
+  .lbl-sec-text, .lbl-guest { display: none; }
 }

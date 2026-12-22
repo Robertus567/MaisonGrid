@@ -26,7 +26,7 @@ function Legend() {
   const ic = (I: typeof Timer, t: string) => <span className="inline-flex items-center gap-1.5"><I size={13} className="text-ink-2" />{t}</span>;
   return (
     <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-line bg-card px-4 py-2.5 text-[0.75rem] text-ink-2">
-      <b className="font-semibold text-ink">Keterangan</b>
+      <b className="font-semibold text-ink">Keterangan warna</b>
       {dot("bg-ink-3/40", "Antre")}{dot("bg-forest", "Dimasak, sesuai target")}{dot("bg-warn", "Mendekati/lewat target")}{dot("bg-bad", "Terlambat")}
       <span className="hidden h-4 w-px bg-line sm:block" />
       {ic(LogIn, "Jam masuk")}{ic(Target, "Jam target selesai")}{ic(Timer, "Menit berjalan")}{ic(ChefHat, "Koki")}

@@ -34,7 +34,7 @@ export function defaultSite(name: string): Site {
       {
         id: "pg-menu", title: "Menu", slug: "menu", inNav: true,
         blocks: [
-          { id: "b-mhead", type: "text", props: { eyebrow: "Menu", title: "Semua yang kami masak hari ini", text: "Harga sudah termasuk nasi kecuali disebutkan lain. Menu bertanda habis sedang menunggu bahan baru dari pasar." } },
+          { id: "b-mhead", type: "text", props: { eyebrow: "Menu", title: "Semua yang kami masak hari ini", text: "Setiap menu menulis apakah sudah termasuk nasi. Untuk yang belum, tambahkan Nasi Putih (Rp 6.000). Menu bertanda habis sedang menunggu bahan baru dari pasar." } },
           { id: "b-menu", type: "menu", props: { mode: "auto", ids: [], showSoldOut: true, showOrderBar: true } },
         ],
       },

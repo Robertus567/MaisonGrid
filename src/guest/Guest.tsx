@@ -465,7 +465,7 @@ function TableStep({ ws, mode, tableId, setTableId, party, setParty, when, setWh
         <div className={cx("relative overflow-hidden rounded-[22px] border border-line bg-card", view === "3d" ? "h-[340px] md:h-[440px]" : "")}>
           {view === "3d" ? (
             <Suspense fallback={<div className="grid h-full place-items-center text-ink-3">Menyiapkan ruang 3D…</div>}>
-              <World ws={ws} viewer="guest" floorId={floorId} scene="inside" quality={isMobile() ? "low" : "high"} pickTable={pick?.id} openTable={open} onTable={(pt) => choose(pt.table)} />
+              <World ws={ws} viewer="guest" floorId={floorId} scene="inside" gentleWheel quality={isMobile() ? "low" : "high"} pickTable={pick?.id} openTable={open} onTable={(pt) => choose(pt.table)} />
             </Suspense>
           ) : <div className="aspect-[3/2] p-1"><Plan2D ws={ws} floorId={floorId} viewer="guest" pickTable={pick?.id} openTable={open} onTable={(pt) => choose(pt.table)} /></div>}
         </div>

@@ -17,7 +17,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
     <div className="min-h-dvh bg-paper text-ink">
       <a href="#isi" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-card focus:px-3 focus:py-2">Lewati ke isi</a>
       <header className="sticky top-0 z-30 border-b border-[#e9d9c4]/70 bg-[#f8f2ea]/80 backdrop-blur-xl">
-        <div className="mx-auto grid h-[72px] max-w-6xl grid-cols-[1fr_auto] items-center gap-2 px-4 sm:gap-4 sm:px-5 lg:grid-cols-[auto_1fr_auto]">
+        <div className="mx-auto grid h-[72px] max-w-6xl grid-cols-[1fr_auto] items-center gap-2 px-4 sm:gap-4 sm:px-5 xl:grid-cols-[auto_1fr_auto]">
           <Link to="/" aria-label="MaisonGrid, beranda" className="min-w-0 justify-self-start"><Logo className="max-[420px]:gap-2 max-[420px]:[&>span:last-child]:text-[1.32rem] max-[420px]:[&>svg]:size-[32px]" /></Link>
           <NavPills />
           <div className="flex items-center justify-self-end gap-0.5 sm:gap-2">
@@ -26,10 +26,10 @@ export function SiteChrome({ children }: { children: ReactNode }) {
             <SoundToggle className="hidden sm:grid" />
             <Link to="/masuk" aria-label="Masuk atau daftar" className="group/door relative hidden size-10 place-items-center rounded-full text-ink-2 transition-colors duration-300 hover:bg-[#f4e6d6] hover:text-[#4a0f24] sm:grid"><DoorOpen size={19} className="transition-transform duration-300 group-hover/door:-translate-y-px group-hover/door:scale-110" /><Tip>Masuk / Daftar</Tip></Link>
             <Link to="/coba" className="btn-shine ring-gold inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-forest px-3 text-[0.875rem] sm:h-10 sm:text-[0.9375rem] font-semibold text-[#fff7ec] hover:brightness-110 sm:px-4">Coba demo<ArrowRight size={16} className="hidden sm:block" /></Link>
-            <button type="button" className="grid size-10 place-items-center rounded-full lg:hidden" aria-label={open ? "Tutup menu" : "Buka menu"} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X size={20} /> : <Menu size={20} />}</button>
+            <button type="button" className="grid size-10 place-items-center rounded-full xl:hidden" aria-label={open ? "Tutup menu" : "Buka menu"} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X size={20} /> : <Menu size={20} />}</button>
           </div>
         </div>
-        {open && <nav aria-label="Navigasi utama" className="anim-rise grid border-t border-line px-5 py-2 lg:hidden">{NAV.map(([to, l]) => <NavLink key={to} to={to} end onClick={() => setOpen(false)} className={({ isActive }) => cx("py-3 text-[1rem] font-medium", isActive && "text-forest")}>{l}</NavLink>)}<Link to="/masuk" onClick={() => setOpen(false)} className="flex items-center gap-2 py-3 font-medium"><DoorOpen size={18} />Masuk / Daftar</Link><div className="flex items-center justify-between py-3"><span className="font-medium">Bahasa</span><LangToggle /></div></nav>}
+        {open && <nav aria-label="Navigasi utama" className="anim-rise grid border-t border-line px-5 py-2 xl:hidden">{NAV.map(([to, l]) => <NavLink key={to} to={to} end onClick={() => setOpen(false)} className={({ isActive }) => cx("py-3 text-[1rem] font-medium", isActive && "text-forest")}>{l}</NavLink>)}<Link to="/masuk" onClick={() => setOpen(false)} className="flex items-center gap-2 py-3 font-medium"><DoorOpen size={18} />Masuk / Daftar</Link><div className="flex items-center justify-between py-3"><span className="font-medium">Bahasa</span><LangToggle /></div></nav>}
       </header>
       <main id="isi">{children}</main>
       <footer className="mt-24 bg-night text-[#f3e6d6]">
@@ -57,7 +57,7 @@ function NavPills() {
   };
   return (
     <nav ref={ref} aria-label="Navigasi utama" onMouseLeave={() => setHov(null)}
-      className="relative hidden items-center gap-1 justify-self-center rounded-full border border-[#e6d3bb] bg-[#fffaf2]/80 p-1 shadow-[0_10px_30px_-18px_rgba(74,15,36,.45),inset_0_1px_0_rgba(255,255,255,.8)] lg:flex">
+      className="relative hidden items-center gap-1 justify-self-center rounded-full border border-[#e6d3bb] bg-[#fffaf2]/80 p-1 shadow-[0_10px_30px_-18px_rgba(74,15,36,.45),inset_0_1px_0_rgba(255,255,255,.8)] xl:flex">
       <span aria-hidden className={cx("pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-[linear-gradient(135deg,#fbefd9,#f1dcbc)] shadow-[inset_0_0_0_1px_rgba(176,129,60,.35),0_6px_14px_-8px_rgba(168,122,53,.6)] transition-[transform,width,opacity] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]", hov ? "opacity-100" : "opacity-0")}
         style={{ transform: `translateX(${hov?.x ?? 0}px)`, width: hov?.w ?? 0 }} />
       {NAV.map(([to, l]) => (
