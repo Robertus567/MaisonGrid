@@ -32,7 +32,7 @@ export function Projector({ reg, ver, fade }: { reg: React.MutableRefObject<Regi
       .sort((a, b) => b.pr - a.pr || a.d - b.d);
     items.forEach(({ el, v, pr }) => {
       const p = tmp.current.copy(v).project(camera);
-      const vis = p.z < 1 && p.x > -1.2 && p.x < 1.2 && p.y > -1.2 && p.y < 1.2;
+      const vis = p.z < 1 && p.x > -1.02 && p.x < 1.02 && p.y > -1.02 && p.y < 1.02;
       if (!vis) { el.style.visibility = "hidden"; return; }
       if (fade) {
         const d = camera.position.distanceTo(v);
@@ -40,8 +40,10 @@ export function Projector({ reg, ver, fade }: { reg: React.MutableRefObject<Regi
         if (o <= 0) { el.style.visibility = "hidden"; return; }
         el.style.opacity = o.toFixed(2);
       } else if (el.style.opacity) el.style.opacity = "";
-      const x = (p.x * 0.5 + 0.5) * size.width, y = (-p.y * 0.5 + 0.5) * size.height;
       const w = (el.firstElementChild as HTMLElement)?.offsetWidth || 60, h = (el.firstElementChild as HTMLElement)?.offsetHeight || 22;
+      // label tidak boleh keluar layar: titiknya boleh di tepi, kartunya digeser masuk
+      const cl = (n: number, lo: number, hi: number) => (hi < lo ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, n)));
+      const x = cl((p.x * 0.5 + 0.5) * size.width, w / 2 + 6, size.width - w / 2 - 6), y = cl((-p.y * 0.5 + 0.5) * size.height, h / 2 + 6, size.height - h / 2 - 6);
       const box = { x0: x - w / 2 - 3, y0: y - h / 2 - 2, x1: x + w / 2 + 3, y1: y + h / 2 + 2 };
       if (pr > 0 && placed.current.some((q) => box.x0 < q.x1 && box.x1 > q.x0 && box.y0 < q.y1 && box.y1 > q.y0)) { el.style.visibility = "hidden"; return; }
       placed.current.push(box);

@@ -80,8 +80,8 @@ function StockTab({ onShop }: { onShop: () => void }) {
         </div>
       </div>
       {!list.length ? <Empty title="Tidak ada bahan di sini" desc="Ubah saringan atau tambah bahan baru." /> : (
-        <div className="card overflow-hidden">
-          <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,2fr)_150px_auto] gap-4 border-b border-line bg-paper px-4 py-2.5 text-[0.75rem] font-semibold tracking-wide text-ink-3 uppercase md:grid">
+        <div className="card overflow-hidden @container">
+          <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,2fr)_150px_auto] gap-4 border-b border-line bg-paper px-4 py-2.5 text-[0.75rem] font-semibold tracking-wide text-ink-3 uppercase @5xl:grid">
             <span>Bahan</span><span>Stok terhadap batas aman</span><span>Status</span><span className="text-right">Tindakan</span>
           </div>
           <ul className="divide-y divide-line">
@@ -92,10 +92,10 @@ function StockTab({ onShop }: { onShop: () => void }) {
               const res = reserved[i.id] || 0;
               const menus = usedBy(i.id);
               return (
-                <li key={i.id} className="grid gap-3 px-4 py-3.5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,2fr)_150px_auto] md:items-center md:gap-4">
+                <li key={i.id} className="grid gap-3 px-4 py-3.5 @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] @xl:items-center @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,2fr)_150px_auto] @5xl:gap-4">
                   <div className="min-w-0">
                     <button type="button" onClick={() => setHist(i)} className="text-left font-semibold hover:text-forest hover:underline" title="Lihat riwayat stok">{i.name}</button>
-                    <p className="truncate text-[0.8125rem] text-ink-3">{i.category} · dipakai {menus.length ? menus.slice(0, 2).map((m) => m.name).join(", ") + (menus.length > 2 ? ` +${menus.length - 2}` : "") : "belum di resep mana pun"}</p>
+                    <p className="line-clamp-2 text-[0.8125rem] text-ink-3">{i.category} · dipakai {menus.length ? menus.slice(0, 2).map((m) => m.name).join(", ") + (menus.length > 2 ? ` +${menus.length - 2}` : "") : "belum di resep mana pun"}</p>
                   </div>
                   <div>
                     <div className="flex items-baseline justify-between text-[0.8125rem]">
@@ -108,7 +108,7 @@ function StockTab({ onShop }: { onShop: () => void }) {
                     </div>
                   </div>
                   <div><Badge tone={STATE_TONE[s]} dot>{ING_STATE_LABEL[s]}</Badge></div>
-                  <div className="flex flex-wrap gap-1 md:justify-end">
+                  <div className="flex flex-wrap gap-1 @xl:justify-end">
                     {edit && <Button size="sm" variant="ghost" icon={<PackageMinus size={14} />} onClick={() => setAdj({ ing: i, mode: "waste" })}>Buang</Button>}
                     {edit && <Button size="sm" variant="ghost" icon={<ClipboardCheck size={14} />} onClick={() => setAdj({ ing: i, mode: "count" })}>Hitung ulang</Button>}
                     {canEdit(me.role, "menu") && <Button size="sm" variant="ghost" icon={<Pencil size={14} />} onClick={() => setDraft({ isNew: false, item: structuredClone(i) })}>Ubah</Button>}

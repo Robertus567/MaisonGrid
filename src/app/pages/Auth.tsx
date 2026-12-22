@@ -113,7 +113,7 @@ function MiniCard({ className, icon, title, tag, tagTone, children }: { classNam
     <div className={cx("rounded-2xl border border-[#ecdcc4] bg-[#fffaf2] p-3.5 shadow-[0_18px_40px_-18px_rgba(0,0,0,.6)] transition duration-300 hover:-translate-y-1 hover:rotate-0", className)}>
       <div className="mb-2 flex items-center gap-2">
         <span className="grid size-7 place-items-center rounded-lg bg-[#f4e3e8] text-[#7a1f3a]">{icon}</span>
-        <span className="min-w-0 flex-1 truncate text-[0.8125rem] font-semibold text-[#3a0d1d]">{title}</span>
+        <span className="min-w-0 flex-1 text-[0.8125rem] leading-tight font-semibold text-[#3a0d1d]">{title}</span>
         <span className={cx("rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold", tagTone === "green" ? "bg-[#e1f1e7] text-[#23704a]" : "bg-[#fbeccd] text-[#8a5a12]")}>{tag}</span>
       </div>
       {children}

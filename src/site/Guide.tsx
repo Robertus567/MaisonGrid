@@ -53,7 +53,7 @@ export default function Guide() {
     <SiteChrome>
       <PageIntro eyebrow="Panduan" model="bistro" title="Apa yang dilakukan setiap peran, langkah demi langkah.">Pilih peran Anda. Setiap langkah bisa langsung dicoba dengan data contoh.</PageIntro>
       <div className="mx-auto grid max-w-6xl gap-8 px-5 md:grid-cols-[220px_1fr]">
-        <div role="tablist" aria-label="Peran" aria-orientation="vertical" className="flex gap-1 overflow-x-auto md:flex-col">
+        <div role="tablist" aria-label="Peran" aria-orientation="vertical" className="flex flex-wrap gap-1 md:flex-col md:flex-nowrap">
           {GUIDES.map((x) => (
             <button key={x.id} role="tab" id={`tab-${x.id}`} aria-controls={`panel-${x.id}`} aria-selected={cur === x.id} type="button" onClick={() => { setCur(x.id); history.replaceState(null, "", `#${x.id}`); }}
               className={cx("flex shrink-0 items-center gap-2.5 rounded-full px-4 py-2.5 text-left text-[0.9375rem] font-semibold transition-all", cur === x.id ? "bg-forest text-[#fff7ec] shadow-[0_8px_18px_-10px_rgba(122,31,58,.8)]" : "text-ink-2 hover:bg-[#f4e6d6]")}>

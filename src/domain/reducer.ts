@@ -5,7 +5,7 @@ import type {
 } from "./types.js";
 import {
   availabilityAll, billTotals, ingredientState, openBillOfTable, payBlockers, tableLabel, billPlace, staffName,
-  linesCharge, heldBooking, bookingClash, BOOK_GRACE_MIN,
+  linesCharge, heldBooking, bookingClash, bookingBlocked, BOOK_GRACE_MIN,
 } from "./logic.js";
 import type { Booking } from "./types.js";
 import { money, qtyUnit } from "../lib/format.js";
@@ -175,9 +175,12 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
         const t = s.tables.find((x) => x.id === a.tableId) || fail("Meja tidak ditemukan.");
         if (openBillOfTable(s, t.id)) fail(`Meja ${t.code} sedang dipakai tamu lain. Pilih meja lain.`);
         if (t.needsCleaning && "guest" in a.actor) fail(`Meja ${t.code} sedang dibersihkan. Pilih meja lain atau tunggu sebentar.`);
+        // meja yang dibooking tertahan untuk pemesannya: tamu lain tidak boleh duduk, lewat HP maupun lewat staf
         const hb = heldBooking(s, t.id, a.at);
-        if (hb && !(guestA && guestA.customerId === hb.customerId)) {
+        if (hb) {
+          if (guestA && guestA.customerId === hb.customerId) fail(`Kamu punya booking ${hb.no} di meja ini. Ketuk “Saya sudah sampai” di halaman booking supaya pesanan di mukamu ikut masuk.`);
           if (guestA) fail(`Meja ${t.code} sudah dipesan untuk jam ${hhmm(hb.at)}. Pilih meja lain.`);
+          fail(`Meja ${t.code} dibooking ${hb.name} pukul ${hhmm(hb.at)}. Bila ini tamunya, ketuk meja lalu “Tamu booking datang”; bila bukan, pilih meja lain.`);
         }
         if (a.guests > t.seats + 2) fail(`Meja ${t.code} hanya muat ${t.seats} orang. Pilih meja yang lebih besar.`);
         t.needsCleaning = false;
@@ -203,6 +206,8 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       if (b.status !== "open" && b.status !== "requested") fail("Tagihan ini sudah ditutup.");
       const t = s.tables.find((x) => x.id === a.tableId) || fail("Meja tujuan tidak ditemukan.");
       if (openBillOfTable(s, t.id)) fail(`Meja ${t.code} sedang terisi.`);
+      const hbm = heldBooking(s, t.id, a.at);
+      if (hbm && hbm.id !== b.bookingId) fail(`Meja ${t.code} dibooking ${hbm.name} pukul ${hhmm(hbm.at)}. Pilih meja lain.`);
       const from = b.tableId;
       b.tableId = t.id;
       b.type = "dinein";
@@ -338,8 +343,8 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
         const last = toMin(h.close) - 60;
         if (mins < toMin(h.open) || mins > last) fail(`Booking hari ${day} bisa pukul ${h.open.replace(":", ".")}–${pad2(Math.floor(last / 60))}.${pad2(last % 60)} (tutup ${h.close.replace(":", ".")}).`);
       }
-      const clash = bookingClash(s, t.id, a.when);
-      if (clash) fail(`Meja ${t.code} sudah dipesan pukul ${hhmm(clash.at)}. Pilih jam lain (beda minimal 2 jam) atau meja lain.`);
+      const blocked = bookingBlocked(s, t.id, a.when, a.at);
+      if (blocked) fail(blocked);
       if (a.lines.length) checkLines(a.lines);
       s.counters.booking = (s.counters.booking || 0) + 1;
       const no = `R-${String(s.counters.booking).padStart(3, "0")}`;
@@ -409,7 +414,12 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       if (bk.status !== "booked") fail("Booking ini sudah tidak aktif.");
       if (a.at < bk.at + BOOK_GRACE_MIN * 60000) fail(`Tunggu sampai ${hhmm(bk.at + BOOK_GRACE_MIN * 60000)} (30 menit setelah jam booking) sebelum menandai tamu tidak datang.`);
       bk.status = "noshow";
-      notify("booking", "warn", ["guest"], `Booking ${bk.no} hangus`, `Kamu tidak datang sampai 30 menit setelah jam booking. ${bk.paid ? "Hubungi rumah makan untuk pengembalian uang." : ""}`.trim(), { customerId: bk.customerId, link: "/tamu/booking" });
+      // pesanan di muka belum dimasak (baru dimasak saat tamu datang), jadi uangnya dikembalikan dan meja langsung bebas
+      if (bk.paid && !bk.refunded) {
+        bk.refunded = bk.paid.amount;
+        fin({ type: "out", category: "Penjualan", amount: bk.paid.amount, method: bk.paid.method, note: `Pengembalian booking ${bk.no} (tamu tidak datang)`, ref: bk.id, auto: true });
+      }
+      notify("booking", "warn", ["guest"], `Booking ${bk.no} hangus`, `Kamu tidak datang sampai 30 menit setelah jam booking, jadi mejanya dilepas.${bk.paid ? ` Pesanan di muka belum dimasak, uang ${money(bk.paid.amount)} dikembalikan lewat ${PAY_LABEL[bk.paid.method]}.` : ""}`, { customerId: bk.customerId, link: "/tamu/booking" });
       break;
     }
     case "order/confirm": {

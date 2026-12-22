@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Trash2, Copy, QrCode, LogOut, Building2, Check } from "lucide-react";
+import { Plus, Trash2, Copy, QrCode, LogOut, Building2, Check, ChevronDown } from "lucide-react";
 import { useWs, act, useMe } from "../../store/ws";
 import type { Settings as S, Floor, Table } from "../../domain/types";
 import { canEdit } from "../../domain/roles";
@@ -86,7 +86,7 @@ function Profile({ edit }: { edit: boolean }) {
       <fieldset disabled={!edit} className="grid gap-4 sm:grid-cols-2">
         <Field label="Nama rumah makan" required error={err.name}><Input value={f.s.name} onChange={(e) => set({ name: e.target.value, slug: slugify(e.target.value) })} maxLength={40} invalid={!!err.name} /></Field>
         <Field label="Huruf logo" hint="Satu atau dua huruf untuk ikon di struk."><Input value={f.s.logoText} onChange={(e) => set({ logoText: e.target.value.slice(0, 2).toUpperCase() })} /></Field>
-        <Field label="Kalimat singkat" className="sm:col-span-2"><Input value={f.s.tagline} onChange={(e) => set({ tagline: e.target.value })} maxLength={90} /></Field>
+        <Field label="Kalimat singkat" className="sm:col-span-2"><Textarea rows={2} value={f.s.tagline} onChange={(e) => set({ tagline: e.target.value.replace(/\n/g, " ") })} maxLength={90} className="min-h-0 resize-none" /></Field>
         <Field label="Alamat" className="sm:col-span-2"><Textarea rows={2} value={f.s.address} onChange={(e) => set({ address: e.target.value })} maxLength={120} /></Field>
         <Field label="Kota"><Input value={f.s.city} onChange={(e) => set({ city: e.target.value })} maxLength={40} /></Field>
         <Field label="Telepon" error={err.phone}><Input inputMode="tel" value={f.s.phone} onChange={(e) => set({ phone: e.target.value })} invalid={!!err.phone} /></Field>
@@ -269,11 +269,6 @@ export { cx };
 /** Navigasi bagian: daftar samping di layar lebar, deretan chip menempel di HP/tablet. Tidak memakai #hash supaya tidak bentrok dengan rute. */
 function SectionNav({ sections, active, go }: { sections: string[][]; active: string; go: (id: string) => void }) {
   const bar = useRef<HTMLDivElement>(null);
-  // geser deretan chip saja (bukan halaman) supaya chip aktif selalu terlihat
-  useEffect(() => {
-    const el = bar.current, chip = el?.querySelector<HTMLElement>(`[data-id="${active}"]`);
-    if (el && chip) el.scrollTo({ left: chip.offsetLeft - (el.clientWidth - chip.offsetWidth) / 2, behavior: "smooth" });
-  }, [active]);
   return (
     <>
       <nav aria-label="Bagian pengaturan" className="hidden lg:block">
@@ -289,7 +284,17 @@ function SectionNav({ sections, active, go }: { sections: string[][]; active: st
         </ul>
       </nav>
       <div className="sticky top-[64px] z-20 -mx-4 border-b border-line bg-paper px-4 py-2.5 md:-mx-6 md:px-6 lg:hidden [.panel-scroll_&]:top-0">
-        <div ref={bar} role="tablist" aria-label="Bagian pengaturan" className="relative flex gap-1.5 overflow-x-auto no-scrollbar">
+        {/* HP: satu pilihan bagian (tidak ada chip yang terpotong di tepi layar) */}
+        <label className="relative flex h-11 items-center gap-2 rounded-full border border-line-2 bg-card pr-3 pl-4 text-[0.875rem] font-semibold sm:hidden">
+          <span className="text-ink-3 font-medium">Bagian</span>
+          <select value={active} onChange={(e) => go(e.target.value)} aria-label="Pilih bagian pengaturan" className="min-w-0 flex-1 appearance-none truncate bg-transparent pr-6 text-ink outline-none">
+            {sections.map(([id, l]) => <option key={id} value={id}>{l}</option>)}
+          </select>
+          <span className="pointer-events-none absolute right-9 text-[0.75rem] font-medium text-ink-3 num">{sections.findIndex(([id]) => id === active) + 1}/{sections.length}</span>
+          <ChevronDown size={16} className="pointer-events-none shrink-0 text-ink-3" />
+        </label>
+        {/* tablet: chip membungkus ke baris baru */}
+        <div ref={bar} role="tablist" aria-label="Bagian pengaturan" className="hidden flex-wrap gap-1.5 sm:flex">
           {sections.map(([id, l]) => (
             <button key={id} data-id={id} type="button" role="tab" aria-selected={active === id} onClick={() => go(id)}
               className={cx("relative h-9 shrink-0 rounded-full border px-3.5 text-[0.8125rem] font-semibold whitespace-nowrap transition-colors", active === id ? "border-forest bg-forest text-white" : "border-line-2 bg-card text-ink-2")}>{l}</button>

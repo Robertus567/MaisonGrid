@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
-import { UserPlus, Plus, Receipt, ArrowRightLeft, Sparkles, CheckCircle2, XCircle, HandPlatter, DoorOpen } from "lucide-react";
+import { UserPlus, Plus, Receipt, ArrowRightLeft, Sparkles, CheckCircle2, XCircle, HandPlatter, DoorOpen, CalendarCheck2, Phone } from "lucide-react";
 import type { Bill, Table, WorkspaceState } from "../../domain/types";
-import { billStage, BILL_STAGE_LABEL, openBillOfTable, tableState, TABLE_STATE_LABEL, tableLabel, readyToServe, billPlace } from "../../domain/logic";
+import { billStage, BILL_STAGE_LABEL, openBillOfTable, tableState, TABLE_STATE_LABEL, tableLabel, readyToServe, billPlace, heldBooking, upcomingOf, BOOK_BEFORE_MIN, BOOK_HOLD_MIN } from "../../domain/logic";
 import { act, useMe } from "../../store/ws";
 import { canEdit } from "../../domain/roles";
-import { uid, time, ago } from "../../lib/format";
+import { uid, time, ago, money } from "../../lib/format";
 import { Badge, Button, Field, Input, Modal, ReasonDialog, Select, Stepper } from "../../ui/kit";
 import { BillLines, MenuPicker } from "./order";
 import { toast } from "../../store/toast";
+import { hhmm } from "../../domain/reducer";
 
 export function OrderComposer({ ws, bill, open, onClose }: { ws: WorkspaceState; bill: Bill | null; open: boolean; onClose: () => void }) {
   if (!bill) return null;
@@ -38,6 +39,10 @@ export function TableSheet({ ws, table, onClose }: { ws: WorkspaceState; table: 
   const ready = bill ? readyToServe(ws).filter((r) => r.bill.id === bill.id) : [];
   const stage = bill ? billStage(ws, bill) : null;
   const freeTables = ws.tables.filter((t) => t.id !== table.id && tableState(ws, t) === "free");
+  const now = Date.now();
+  const held = heldBooking(ws, table.id, now);
+  // booking berikutnya meja ini (di luar jam tahan), supaya staf tahu batas waktu tamu yang duduk sekarang
+  const nextBk = upcomingOf(ws, table.id, now).find((b) => b.id !== held?.id && b.id !== bill?.bookingId);
 
   const seat = () => {
     const billId = uid("b");
@@ -59,6 +64,25 @@ export function TableSheet({ ws, table, onClose }: { ws: WorkspaceState; table: 
             <p className="text-ink-2">Tamu sebelumnya sudah membayar. Rapikan piring, lap meja, dan susun kursi sebelum tamu baru duduk.</p>
             {editable && <Button size="lg" icon={<Sparkles size={18} />} onClick={() => { act({ type: "table/clean", tableId: table.id } as any); onClose(); }}>Meja sudah bersih</Button>}
           </div>
+        )}
+        {st === "reserved" && held && (
+          <div className="grid gap-4">
+            <div className="rounded-lg border border-[#d9c8ee] bg-[#f4eefb] p-4">
+              <p className="flex items-center gap-2 font-semibold text-[#5b3590]"><CalendarCheck2 size={16} className="shrink-0" />Dibooking {held.name} · {hhmm(held.at)}</p>
+              <p className="mt-1 text-[0.875rem] text-ink-2">{held.party} orang · booking <span className="font-mono">{held.no}</span>{held.lines.length ? ` · pesanan di muka ${held.lines.reduce((a, l) => a + l.qty, 0)} item${held.paid ? `, lunas ${money(held.paid.amount)}` : ", bayar di kasir"}` : ""}{held.note ? ` · “${held.note}”` : ""}</p>
+              <p className="mt-2 text-[0.8125rem] text-ink-2">Meja ini ditahan untuk tamu booking sampai {hhmm(held.at + 30 * 60000)} dan tidak bisa dipakai tamu lain. Bila tamu tidak datang sampai jam itu, tandai “Tidak datang” agar meja bebas lagi{held.paid ? " (uang di muka otomatis dikembalikan)" : ""}.</p>
+              <a href={`tel:${held.phone}`} className="mt-2 inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold text-[#5b3590] underline-offset-2 hover:underline"><Phone size={13} />{held.phone}</a>
+            </div>
+            {editable && (
+              <div className="flex flex-wrap gap-2">
+                <Button size="lg" icon={<DoorOpen size={18} />} disabled={now < held.at - BOOK_BEFORE_MIN * 60000} onClick={() => { if (act({ type: "booking/arrive", bookingId: held.id, billId: uid("b"), orderId: uid("o") } as any).ok) toast({ tone: "good", title: `${held.name.split(" ")[0]} sudah duduk`, body: held.lines.length ? "Pesanan di muka masuk dapur." : "Catat pesanannya dari meja ini." }); }}>{now < held.at - BOOK_BEFORE_MIN * 60000 ? `Check-in mulai ${hhmm(held.at - BOOK_BEFORE_MIN * 60000)}` : "Tamu booking datang"}</Button>
+                {now > held.at + 30 * 60000 && <Button size="lg" variant="secondary" onClick={() => act({ type: "booking/noshow", bookingId: held.id } as any).ok && toast({ tone: "good", title: "Meja dilepas", body: `${tableLabel(ws, table.id)} bisa dipakai tamu lain.` })}>Tidak datang</Button>}
+              </div>
+            )}
+          </div>
+        )}
+        {(st === "free" || (bill && bill.status !== "paid")) && nextBk && nextBk.at - now < (BOOK_HOLD_MIN + 120) * 60000 && (
+          <p className="flex items-start gap-2 rounded-md border border-[#d9c8ee] bg-[#f4eefb] px-3 py-2 text-[0.8125rem] text-[#5b3590]"><CalendarCheck2 size={15} className="mt-0.5 shrink-0" /><span>Dibooking {nextBk.name} ({nextBk.party} orang) pukul {hhmm(nextBk.at)}. {st === "free" ? `Tamu baru masih bisa duduk sampai ${hhmm(nextBk.at - BOOK_HOLD_MIN * 60000)}, tapi harus selesai sebelum ${hhmm(nextBk.at)}.` : "Pastikan tamu ini selesai sebelum itu, atau pindahkan ke meja lain."}</span></p>
         )}
         {st === "free" && (
           editable ? (

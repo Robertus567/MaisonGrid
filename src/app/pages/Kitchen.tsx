@@ -157,13 +157,13 @@ export default function Kitchen() {
           const on = col === st.c;
           return (
             <button key={st.c} type="button" role="tab" aria-selected={on} onClick={() => setPick(st.c)}
-              className={cx("relative flex min-w-0 items-center gap-2.5 rounded-[14px] px-2.5 py-2.5 text-left transition-colors sm:px-3.5", on ? "bg-forest text-white shadow-[0_10px_24px_-16px_rgba(122,31,58,.9)]" : "text-ink-2 hover:bg-paper-2")}>
+              className={cx("relative flex min-w-0 items-center gap-1.5 rounded-[14px] px-2 py-2.5 text-left transition-colors sm:gap-2.5 sm:px-3.5", on ? "bg-forest text-white shadow-[0_10px_24px_-16px_rgba(122,31,58,.9)]" : "text-ink-2 hover:bg-paper-2")}>
               <span className={cx("hidden size-9 shrink-0 place-items-center rounded-xl sm:grid", on ? "bg-white/15" : "bg-paper-2")}><st.icon size={17} /></span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 text-[0.8125rem] font-semibold sm:text-[0.9rem]"><span className={cx("size-2 shrink-0 rounded-full sm:hidden", st.dot)} /><span className="truncate sm:hidden">{st.short}</span><span className="hidden truncate sm:inline">{st.label}</span></span>
-                <span className={cx("hidden truncate text-[0.72rem] md:block", on ? "text-white/75" : st.c === "masak" && lateCount ? "font-semibold text-bad" : "text-ink-3")}>{st.hint}</span>
+                <span className="flex items-center gap-1.5 text-[0.8125rem] font-semibold sm:text-[0.9rem]"><span className="truncate sm:hidden">{st.short}</span><span className="hidden truncate sm:inline">{st.label}</span></span>
+                <span className={cx("hidden text-[0.72rem] leading-tight md:block", on ? "text-white/75" : st.c === "masak" && lateCount ? "font-semibold text-bad" : "text-ink-3")}>{st.hint}</span>
               </span>
-              <span className={cx("grid h-7 min-w-7 shrink-0 place-items-center rounded-full px-2 text-[0.8125rem] font-bold num", on ? "bg-white/20" : st.c === "masak" && lateCount ? "bg-bad text-white" : "bg-paper-2 text-ink")}>{counts[st.c]}</span>
+              <span className={cx("grid h-6 min-w-6 shrink-0 place-items-center rounded-full px-1.5 text-[0.75rem] font-bold num sm:h-7 sm:min-w-7 sm:px-2 sm:text-[0.8125rem]", on ? "bg-white/20" : st.c === "masak" && lateCount ? "bg-bad text-white" : "bg-paper-2 text-ink")}>{counts[st.c]}</span>
               {i < 2 && <span aria-hidden className="pointer-events-none absolute top-1/2 -right-[7px] z-[1] hidden size-3 -translate-y-1/2 rotate-45 border-t border-r border-line bg-card sm:block" />}
             </button>
           );

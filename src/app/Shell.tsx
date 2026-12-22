@@ -203,7 +203,7 @@ export function Shell() {
       <aside aria-label="Menu samping" onMouseEnter={() => hoverIn(380)} onMouseLeave={hoverOut} onFocus={() => hoverIn(0)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) hoverOut(); }}
         className={cx("side-rail fixed inset-y-0 left-0 z-40 hidden flex-col overflow-hidden border-r border-line bg-[linear-gradient(180deg,var(--color-card),var(--color-paper-2))] transition-[width,box-shadow] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)] lg:flex",
           wide ? "w-[272px]" : "w-[76px]", wide && !sideOpen && "shadow-[24px_0_60px_-30px_rgba(40,8,20,.55)]")} data-wide={wide || undefined}>
-        <div className="flex h-[68px] shrink-0 items-center justify-between pr-3 pl-[21px]" onMouseEnter={() => hoverIn(0)}>
+        <div className="side-head flex h-[68px] shrink-0 items-center justify-between pr-3 pl-[21px]" onMouseEnter={() => hoverIn(0)}>
           <Link to="/app" aria-label="MaisonGrid, ke ruang rumah makan" className="flex shrink-0 items-center gap-2.5"><LogoMark size={34} />
             <span aria-hidden className={cx("flex items-center font-display text-[1.6rem] leading-none font-semibold tracking-[-0.012em] whitespace-nowrap text-forest transition-[opacity,transform] duration-300", wide ? "opacity-100" : "-translate-x-2 opacity-0")}>Maison<span className="font-medium text-[#a87a35] italic">Grid</span></span></Link>
           <button type="button" onClick={() => side.set(!sideOpen)} tabIndex={wide ? 0 : -1} title={sideOpen ? "Lepas sematan: menu menyempit saat kursor pergi (Ctrl+\\)" : "Sematkan menu agar selalu terbuka (Ctrl+\\)"} aria-label={sideOpen ? "Lepas sematan menu samping" : "Sematkan menu samping"} aria-pressed={sideOpen}
@@ -221,13 +221,13 @@ export function Shell() {
             </div>
           </div>
         </div>
-        <nav aria-label="Menu utama" className="flex-1 overflow-x-hidden overflow-y-auto px-3 pt-1.5 pb-4 scroll-thin">
+        <nav aria-label="Menu utama" className="side-nav min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pt-2 pb-4 scroll-thin">
           {(["ruang", "ops", "usaha", "lain"] as const).map((g, gi) => {
             const list = items.filter((i) => i.group === g && i.area !== "notifikasi");
             if (!list.length) return null;
             return (
               <div key={g} className="mb-1.5">
-                {gi > 0 && <div className="relative h-8">
+                {gi > 0 && <div className="side-sep relative h-8">
                   <span aria-hidden className={cx("absolute top-1/2 left-3 h-px w-7 bg-line-2 transition-opacity duration-300", wide ? "opacity-0" : "opacity-100")} />
                   {GROUP_LABEL[g] && <p className={cx("absolute bottom-1 left-3 text-[0.66rem] font-semibold tracking-[0.2em] whitespace-nowrap uppercase text-ink-3 transition-opacity duration-300", wide ? "opacity-100" : "opacity-0")}>{GROUP_LABEL[g]}</p>}
                 </div>}
@@ -236,7 +236,7 @@ export function Shell() {
             );
           })}
         </nav>
-        <div className="border-t border-line px-3 py-3">
+        <div className="side-foot border-t border-line px-3 py-3">
           <div className="flex w-[248px] items-center gap-3 rounded-xl px-1 py-1">
             <span title={wide ? undefined : `${me.name} · ${ROLE_LABEL[me.role]}`}><Avatar name={me.name} /></span>
             <div className={cx("min-w-0 flex-1 transition-opacity duration-300", wide ? "opacity-100" : "opacity-0")}>
@@ -384,7 +384,7 @@ function SideLink({ item, badge, onClick, focused, wide }: { item: NavItem; badg
         isActive || focused ? "bg-card text-forest shadow-[0_6px_18px_-12px_rgba(74,15,36,.6),inset_0_0_0_1px_var(--color-line-2)]" : "text-ink-2 hover:bg-card/70 hover:text-ink")}>
       {({ isActive }) => (<>
         <span className="relative"><IconTile area={item.area} icon={item.icon} active={isActive || focused} />
-          {!!badge && !wide && <span className="absolute -top-1.5 -right-1.5 min-w-[18px] rounded-full bg-chili px-1 text-center text-[10px] font-bold leading-[18px] text-white ring-2 ring-card num">{badge > 99 ? "99+" : badge}</span>}
+          {!!badge && !wide && <span className="absolute -top-1 -right-1 min-w-[17px] rounded-full bg-chili px-1 text-center text-[10px] font-bold leading-[17px] text-white ring-2 ring-card num">{badge > 99 ? "99+" : badge}</span>}
         </span>
         <span className={cx("flex-1 truncate transition-[opacity,transform] duration-300", wide ? "translate-x-0 opacity-100" : "-translate-x-1 opacity-0")}>{item.label}</span>
         {!!badge && <span className={cx("mr-1 min-w-[22px] rounded-full bg-chili px-1.5 text-center text-[11px] font-bold leading-5 text-white transition-opacity duration-300 num", wide ? "opacity-100" : "opacity-0")}>{badge}</span>}

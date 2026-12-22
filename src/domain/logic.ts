@@ -203,10 +203,23 @@ export const BOOK_HOLD_MIN = 120;
 export const BOOK_BEFORE_MIN = 60;
 export const BOOK_GRACE_MIN = 30;
 export const liveBookings = (s: Pick<WorkspaceState, "bookings">) => (s.bookings || []).filter((b) => b.status === "booked");
-/** Booking yang sedang menahan meja ini sekarang (atau null). */
+/** Booking yang sedang menahan meja ini sekarang (atau null).
+ * Meja ditahan sejak 2 jam sebelum jam booking (tamu lain yang duduk sekarang belum tentu selesai tepat waktu)
+ * sampai 30 menit sesudahnya. Selama itu tidak ada tamu lain yang boleh duduk, baik lewat HP maupun lewat staf. */
 export function heldBooking(s: Pick<WorkspaceState, "bookings">, tableId: string, now = Date.now()): Booking | null {
-  return liveBookings(s).find((b) => b.tableId === tableId && now >= b.at - BOOK_BEFORE_MIN * 60000 && now <= b.at + BOOK_GRACE_MIN * 60000) || null;
+  return liveBookings(s).find((b) => b.tableId === tableId && now >= b.at - BOOK_HOLD_MIN * 60000 && now <= b.at + BOOK_GRACE_MIN * 60000) || null;
 }
+/** Alasan meja tidak bisa dibooking untuk jam itu (atau null bila bisa). */
+export function bookingBlocked(s: WorkspaceState, tableId: string, when: number, now = Date.now(), ignore?: string): string | null {
+  const t = s.tables.find((x) => x.id === tableId);
+  if (!t) return "Meja tidak ditemukan.";
+  const clash = bookingClash(s, tableId, when, ignore);
+  if (clash) return `Meja ${t.code} sudah dipesan pukul ${hhmmWib(clash.at)}. Pilih jam lain (beda minimal 2 jam) atau meja lain.`;
+  // meja sedang dipakai tamu yang belum selesai: jam datang harus memberi waktu mereka selesai makan
+  if (openBillOfTable(s, tableId) && when < now + BOOK_BEFORE_MIN * 60000) return `Meja ${t.code} sedang dipakai tamu. Pilih jam minimal 1 jam dari sekarang atau meja lain.`;
+  return null;
+}
+const hhmmWib = (ms: number) => { const d = new Date(ms + 7 * 3600000); return `${String(d.getUTCHours()).padStart(2, "0")}.${String(d.getUTCMinutes()).padStart(2, "0")}`; };
 /** Booking lain yang bentrok dengan jam ini di meja yang sama (jeda 2 jam). */
 export function bookingClash(s: Pick<WorkspaceState, "bookings">, tableId: string, at: number, ignore?: string) {
   return liveBookings(s).find((b) => b.id !== ignore && b.tableId === tableId && Math.abs(b.at - at) < BOOK_HOLD_MIN * 60000) || null;

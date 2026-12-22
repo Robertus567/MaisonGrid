@@ -17,14 +17,32 @@ export function MarketHud({ ws, onBack, canBuy, focus, onFocus }: { ws: Workspac
   const count = Object.values(lines).reduce((a, b) => a + b, 0);
   const total = Object.entries(lines).reduce((a, [id, n]) => a + (ws.ingredients.find((i) => i.id === id)?.pack.price || 0) * n, 0);
   const atCashier = focus?.kind === "cashier";
+  const curAisle = focus?.kind === "aisle" ? focus.cat : focus?.kind === "product" ? aisleOf(ws.ingredients.find((i) => i.id === focus.id)?.category || "") : null;
+  const aisleOn = (cat: string) => curAisle === cat;
+  const aisleVal = atCashier ? "__kasir" : curAisle || "";
   return (
     <>
-      {/* lorong: kamera berpindah antar rak & lantai */}
-      <nav aria-label="Lorong supermarket" className="absolute top-[72px] left-3 z-20 flex max-w-[calc(100%-24px)] gap-1 overflow-x-auto rounded-full border border-[#d4a857]/40 bg-[linear-gradient(135deg,#2a1320f0,#160b11f0)] p-1 shadow-xl backdrop-blur no-scrollbar md:top-3 md:left-3 md:max-w-[calc(100%-376px)] md:flex-wrap md:overflow-visible md:rounded-[22px]">
-        <Chip on={!focus} onClick={() => onFocus(null)}><Store size={14} />Pintu masuk</Chip>
-        {lay.cats.map((c) => <Chip key={c.cat} on={focus?.kind === "aisle" && focus.cat === c.cat || (focus?.kind === "product" && aisleOf(ws.ingredients.find((i) => i.id === focus.id)?.category || "") === c.cat)} onClick={() => onFocus({ kind: "aisle", cat: c.cat })}>{c.cat}<span className="text-[0.66rem] opacity-60">Lt {c.y ? 2 : 1}</span></Chip>)}
-        <Chip on={atCashier} onClick={() => onFocus({ kind: "cashier" })}><ScanLine size={14} />Kasir</Chip>
+      {/* lorong: kamera berpindah antar rak & lantai.
+          Desktop/tablet: kartu di kiri bawah yang membungkus ke baris baru (tidak pernah tertutup tombol 3D/2D di kanan atas).
+          HP: satu tombol pilih lorong, supaya tidak ada deretan chip yang terpotong di tepi layar. */}
+      <nav aria-label="Lorong supermarket" className="absolute bottom-4 left-4 z-20 hidden max-w-[min(560px,calc(100%-384px))] rounded-[22px] border border-[#d4a857]/40 bg-[linear-gradient(135deg,#2a1320f0,#160b11f0)] p-2 shadow-xl backdrop-blur md:block">
+        <p className="px-2 pt-0.5 pb-1.5 text-[0.66rem] font-semibold tracking-[0.2em] text-[#f6e7bf]/70 uppercase">Pilih lorong</p>
+        <div className="flex flex-wrap gap-1">
+          <Chip on={!focus} onClick={() => onFocus(null)}><Store size={14} />Pintu masuk</Chip>
+          {lay.cats.map((c) => <Chip key={c.cat} on={aisleOn(c.cat)} onClick={() => onFocus({ kind: "aisle", cat: c.cat })}>{c.cat}<span className="text-[0.66rem] opacity-60">Lt {c.y ? 2 : 1}</span></Chip>)}
+          <Chip on={atCashier} onClick={() => onFocus({ kind: "cashier" })}><ScanLine size={14} />Kasir</Chip>
+        </div>
       </nav>
+      <label className="absolute top-[72px] left-3 z-20 flex h-11 max-w-[calc(100%-24px)] items-center gap-2 rounded-full border border-[#d4a857]/40 bg-[linear-gradient(135deg,#2a1320f0,#160b11f0)] pr-3 pl-3.5 text-[0.8125rem] font-semibold text-[#fbf1e2] shadow-xl backdrop-blur md:hidden">
+        <Store size={15} className="shrink-0 text-[#f6e7bf]" /><span className="sr-only">Pilih lorong supermarket</span>
+        <select value={aisleVal} onChange={(e) => { const v = e.target.value; onFocus(v === "" ? null : v === "__kasir" ? { kind: "cashier" } : { kind: "aisle", cat: v }); }}
+          className="min-w-0 flex-1 appearance-none truncate bg-transparent pr-1 outline-none [&>option]:text-ink">
+          <option value="">Pintu masuk</option>
+          {lay.cats.map((c) => <option key={c.cat} value={c.cat}>{c.cat} · Lt {c.y ? 2 : 1}</option>)}
+          <option value="__kasir">Kasir</option>
+        </select>
+        <ChevronDown size={15} className="pointer-events-none shrink-0 opacity-70" />
+      </label>
 
       <aside aria-label="Belanja di Grand Pangan Market" className="pointer-events-auto absolute inset-x-2 bottom-2 z-20 flex max-h-[58%] flex-col overflow-hidden rounded-3xl border border-[#ead9c4] bg-[#fffaf3]/96 text-ink shadow-[0_30px_80px_-30px_rgba(34,17,26,.7)] backdrop-blur-xl md:inset-x-auto md:top-20 md:right-4 md:bottom-4 md:max-h-none md:w-[336px] anim-rise">
         <div className="relative overflow-hidden bg-[linear-gradient(135deg,#4a0f24,#7a1f3a_60%,#a6354f)] px-4 py-3.5 text-[#fbf1e2]">
@@ -46,7 +64,7 @@ export function MarketHud({ ws, onBack, canBuy, focus, onFocus }: { ws: Workspac
             </>
           ) : (
             <>
-              <p className="text-[0.8125rem] text-ink-3">Klik label harga di rak (kamera mendekat ke raknya), pilih lorong di atas, atau biar AI menghitung kebutuhan.</p>
+              <p className="text-[0.8125rem] text-ink-3">Klik label harga di rak (kamera mendekat ke raknya), pilih lorong, atau biar AI menghitung kebutuhan.</p>
               <button type="button" disabled={ai.busy} onClick={() => ai.run(3)} className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-brass font-semibold text-[#2a180c] ring-gold btn-shine disabled:opacity-60">
                 <Sparkles size={16} />{ai.busy ? "Menghitung…" : "Isi keranjang dengan saran AI"}
               </button>

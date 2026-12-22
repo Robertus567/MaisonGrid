@@ -8,7 +8,7 @@ import { LangToggle } from "../ui/lang";
 import { ThemeToggle } from "../ui/theme";
 import { useWs, act, customerLogout } from "../store/ws";
 import type { Bill, Booking, CustomerProfile, Table, WorkspaceState } from "../domain/types";
-import { availabilityAll, billTotals, ITEM_LABEL_GUEST, tableLabel, tableState, linesCharge, bookingClash, upcomingOf, BOOK_BEFORE_MIN } from "../domain/logic";
+import { availabilityAll, billTotals, ITEM_LABEL_GUEST, tableLabel, tableState, linesCharge, bookingClash, bookingBlocked, upcomingOf, BOOK_BEFORE_MIN } from "../domain/logic";
 import { PAY_LABEL, hhmm, dayDate } from "../domain/reducer";
 import type { GuestAssistOutput } from "../domain/ai-shared";
 import { askAi } from "../lib/ai";
@@ -83,7 +83,7 @@ function GuestApp({ ws }: { ws: WorkspaceState }) {
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 md:px-6">
           <button type="button" onClick={() => setMode(null)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${ws.settings.name}, halaman utama tamu`}>
             <RestoMark ws={ws} />
-            <span className="min-w-0"><span className="block truncate font-display text-[1.15rem] leading-tight font-semibold">{ws.settings.name}</span><span className="block truncate text-[0.78rem] text-ink-3">{sub}</span></span>
+            <span className="min-w-0"><span className="block truncate font-display text-[1.15rem] leading-tight font-semibold">{ws.settings.name}</span><span className="line-clamp-2 text-[0.78rem] leading-snug text-ink-3">{sub}</span></span>
           </button>
           <span className="hidden sm:contents"><LangToggle /></span>
           <ThemeToggle />
@@ -374,6 +374,7 @@ function BookingDone({ ws, b, onClose }: { ws: WorkspaceState; b: Booking; onClo
       <span className="mx-auto grid size-16 place-items-center rounded-full bg-[#ece1f6] text-[#5b3590] anim-rise"><CalendarCheck2 size={30} /></span>
       <h1 className="mt-4 font-display text-[2rem] leading-tight">Booking berhasil</h1>
       <p className="mt-1 text-ink-2">Kode booking <b className="font-mono">{b.no}</b>. Tunjukkan ke pelayan saat datang, atau ketuk “Saya sudah sampai” di halaman ini.</p>
+      <p className="mt-2 text-[0.875rem] text-ink-3">Meja ini ditahan khusus untukmu sejak 2 jam sebelum jam booking sampai 30 menit sesudahnya, dan tetap milikmu sampai kamu selesai makan. Lewat dari itu tanpa kabar, booking hangus{b.paid ? " dan uang di muka dikembalikan" : ""}.</p>
       <div className="mt-6 rounded-[22px] border border-line bg-card p-5 text-left">
         <p className="font-display text-[1.5rem] leading-tight">{dayDate(b.at)}, {hhmm(b.at)}</p>
         <p className="mt-1 text-ink-2">{tableLabel(ws, b.tableId)} · {b.party} orang</p>
@@ -422,7 +423,7 @@ function TableStep({ ws, mode, tableId, setTableId, party, setParty, when, setWh
   }, [dayKey]);
 
   const fits = (t: Table) => party <= t.seats + 2;
-  const open = (t: Table) => fits(t) && (booking ? !!when && !bookingClash(ws, t.id, when) : tableState(ws, t) === "free");
+  const open = (t: Table) => fits(t) && (booking ? !!when && !bookingBlocked(ws, t.id, when) : tableState(ws, t) === "free");
   const floors = ws.floors.slice().sort((a, b) => a.level - b.level);
   const pre = ws.tables.find((t) => t.id === tableId);
   const [floorId, setFloorId] = useState(pre?.floorId || floors[0].id);
@@ -430,7 +431,7 @@ function TableStep({ ws, mode, tableId, setTableId, party, setParty, when, setWh
   const [view, setView] = useState<"2d" | "3d">(gl && !isMobile() ? "3d" : "2d");
   const pick = pre && open(pre) ? pre : null;
   const list = ws.tables.filter((t) => t.floorId === floorId);
-  const reason = pre && !pick ? (!fits(pre) ? `Meja ${pre.code} hanya muat ${pre.seats} orang. Pilih meja yang lebih besar.` : booking ? `Meja ${pre.code} sudah dipesan di sekitar jam itu. Ganti jam atau meja.` : `Meja ${pre.code} sedang dipakai. Pilih meja lain atau booking untuk nanti.`) : null;
+  const reason = pre && !pick ? (!fits(pre) ? `Meja ${pre.code} hanya muat ${pre.seats} orang. Pilih meja yang lebih besar.` : booking ? (when && bookingBlocked(ws, pre.id, when)) || `Meja ${pre.code} sudah dipesan di sekitar jam itu. Ganti jam atau meja.` : `Meja ${pre.code} sedang dipakai. Pilih meja lain atau booking untuk nanti.`) : null;
   const choose = (t: Table) => setTableId(t.id);
 
   return (

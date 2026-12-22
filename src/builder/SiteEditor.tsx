@@ -253,7 +253,7 @@ export default function SiteEditor() {
             <span className="grid h-8 w-5 shrink-0 cursor-grab place-items-center text-ink-3 active:cursor-grabbing" title="Seret ke bagian lain untuk menukar posisi" aria-hidden><GripVertical size={15} /></span>
             <button type="button" onClick={() => { pick(b.id); if (narrow) setSheet(null); }} className="flex min-w-0 flex-1 items-center gap-2.5 rounded py-1 text-left">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[linear-gradient(135deg,#f6e7bf,#e9cf96)] text-[#6d3a1c]"><M.icon size={16} /></span>
-              <span className="min-w-0 flex-1 overflow-hidden"><span className="block truncate text-[0.875rem] font-semibold">{M.label}</span>{b.hidden ? <span className="block truncate text-[0.75rem] text-ink-3">Disembunyikan</span> : <span data-no-i18n className="block truncate text-[0.75rem] text-ink-3">{summary(b)}</span>}</span>
+              <span className="min-w-0 flex-1 overflow-hidden"><span className="block text-[0.875rem] leading-snug font-semibold">{M.label}</span>{b.hidden ? <span className="block truncate text-[0.75rem] text-ink-3">Disembunyikan</span> : <span data-no-i18n className="line-clamp-2 text-[0.75rem] leading-snug text-ink-3">{summary(b)}</span>}</span>
             </button>
             <span className="flex shrink-0">
               <Mini label="Naikkan" onClick={() => move(b.id, -1)} disabled={i === 0}><ArrowUp size={15} /></Mini>
@@ -342,7 +342,7 @@ export default function SiteEditor() {
                     <p className="mt-5 mb-2 text-[0.75rem] font-semibold tracking-[0.12em] text-ink-3 uppercase">Tetap di semua halaman</p>
                     <button type="button" onClick={() => { setSel("header"); frame.current?.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-card p-2 text-left hover:border-line-2">
                       <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[linear-gradient(135deg,#4a0f24,#7a1f3a)] text-[#f6e7bf]"><NavIcon size={15} /></span>
-                      <span className="min-w-0 flex-1"><span className="block text-[0.875rem] font-semibold">Header & navigasi</span><span className="block truncate text-[0.75rem] text-ink-3">Logo, nama, menu halaman, tombol pesan</span></span>
+                      <span className="min-w-0 flex-1"><span className="block text-[0.875rem] font-semibold">Header & navigasi</span><span className="block text-[0.75rem] leading-snug text-ink-3">Logo, nama, menu halaman, tombol pesan</span></span>
                       <Lock size={14} className="mr-1 shrink-0 text-ink-3" aria-label="Tidak bisa dihapus" />
                     </button>
                     <p className="mt-5 mb-2 text-[0.75rem] font-semibold tracking-[0.12em] text-ink-3 uppercase">Urutan bagian · atas ke bawah</p>
@@ -356,7 +356,7 @@ export default function SiteEditor() {
                 {tab === "tema" && <ThemePanel site={draft} commit={commit} />}
               </div>
               <div className="shrink-0 border-t border-line bg-paper px-4 py-3 text-[0.8125rem]">
-                <p className="flex items-center gap-2">{ws.site.published ? <Badge tone="good" dot>Sudah terbit</Badge> : <Badge tone="warn" dot>Belum terbit</Badge>}<span className="truncate text-ink-3">{location.host}{site}</span></p>
+                <p className="flex items-center gap-2">{ws.site.published ? <Badge tone="good" dot>Sudah terbit</Badge> : <Badge tone="warn" dot>Belum terbit</Badge>}<span className="min-w-0 break-all text-ink-3">{location.host}{site}</span></p>
               </div>
             </>
           )}
@@ -459,7 +459,7 @@ export default function SiteEditor() {
           {sheet === "halaman" && <Sheet title="Halaman website" icon={<Files size={16} />} onClose={() => setSheet(null)} tall>
             <PagesPanel site={draft} commit={commit} current={page.id} open={(id) => { setPageId(id); setSel(null); setSheet(null); frame.current?.scrollTo(0, 0); }} />
             <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-line bg-paper px-3 py-2.5 text-[0.8125rem]">
-              <span className="min-w-0">{ws.site.published ? <Badge tone="good" dot>Sudah terbit</Badge> : <Badge tone="warn" dot>Belum terbit</Badge>}<span className="mt-1 block truncate text-ink-3">{location.host}{site}</span></span>
+              <span className="min-w-0">{ws.site.published ? <Badge tone="good" dot>Sudah terbit</Badge> : <Badge tone="warn" dot>Belum terbit</Badge>}<span className="mt-1 block break-all text-ink-3">{location.host}{site}</span></span>
               {draft.published && ws.site.published ? <Button size="sm" variant="ghost" onClick={() => publish(false)}>Sembunyikan</Button> : <Button size="sm" onClick={() => publish(true)}>Terbitkan</Button>}
             </div>
           </Sheet>}

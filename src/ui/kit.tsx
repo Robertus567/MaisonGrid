@@ -197,7 +197,7 @@ function HowTo({ id, steps }: { id: string; steps: string[] }) {
         <span className="text-[0.8125rem] font-semibold text-ink-3">{open ? "Sembunyikan" : "Tampilkan"}</span>
         <ChevronDown size={16} className={cx("text-ink-3 transition-transform duration-300", open && "rotate-180")} />
       </button>
-      <div className={cx("grid transition-[grid-template-rows] duration-300 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+      <div className={cx("grid transition-[grid-template-rows,visibility] duration-300 ease-out", open ? "visible grid-rows-[1fr]" : "invisible grid-rows-[0fr]")} aria-hidden={!open}>
         <ol className="grid min-h-0 gap-x-6 gap-y-3 overflow-hidden px-4 md:grid-cols-3" style={{ paddingBottom: open ? 16 : 0 }}>
           {steps.map((t, i) => (
             <li key={i} className="flex gap-3 text-[0.875rem] leading-relaxed text-ink-2">
@@ -279,11 +279,11 @@ export function Modal({ open, onClose, title, desc, children, footer, size = "md
   if (!open) return null;
   const w = { sm: "md:max-w-[420px]", md: "md:max-w-[560px]", lg: "md:max-w-[760px]", xl: "md:max-w-[980px]" }[size];
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-end md:items-center md:justify-center md:p-6" role="presentation">
-      <div className="absolute inset-0 bg-[#141a16]/45 anim-fade" onClick={onClose} />
+    <div className={cx("fixed inset-0 z-[90] flex items-end md:items-center md:justify-center", side ? "md:p-3" : "md:p-6")} role="presentation">
+      <div className="absolute inset-0 bg-[#140a0f]/55 backdrop-blur-[3px] anim-fade" onClick={onClose} />
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         className={cx("relative flex max-h-[92dvh] w-full flex-col bg-card shadow-[var(--shadow-3)]",
-          side ? "md:ml-auto md:h-full md:max-h-none md:max-w-[520px] md:rounded-none anim-sheet md:anim-slide-left rounded-t-xl" : cx("rounded-t-xl md:rounded-xl anim-sheet md:anim-rise", w))}>
+          side ? "md:ml-auto md:h-full md:max-h-none md:max-w-[520px] md:overflow-hidden md:rounded-2xl anim-sheet md:anim-slide-left rounded-t-xl" : cx("rounded-t-xl md:rounded-xl anim-sheet md:anim-rise", w))}>
         <div className="flex items-start justify-between gap-4 border-b border-line px-5 pt-4 pb-3 md:px-6">
           <div className="min-w-0">
             <h2 id={titleId} className="text-[1.375rem] leading-tight font-semibold">{title}</h2>
