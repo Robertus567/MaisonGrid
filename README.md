@@ -4,9 +4,9 @@
 
 **Kategori:** A — Business & Enterprise Digitalization
 
-**Tim:** [Nama Tim]
+**Tim:** Molly Mau Menang
 
-**Perguruan Tinggi:** [Nama Perguruan Tinggi]
+**Perguruan Tinggi:** Universitas Katolik Widya Mandala Surabaya (Program Studi Informatika)
 
 **Status proyek:** Siap dinilai
 
@@ -165,7 +165,7 @@ Pengujian dijalankan dengan skrip Playwright di Chromium, pada 1440×900 (deskto
 
 - **Website yang sudah di-deploy:** https://maisongrid.vercel.app
 - **Repository source code:** https://github.com/Robertus567/MaisonGrid
-- **Video demo (maksimal 3 menit):** [https://...]
+- **Video demo (maksimal 3 menit):** [https://drive.google.com/drive/folders/1Us0wSMsh5jWgInOwIjc9530jKd70dlaQ](https://drive.google.com/drive/folders/1Us0wSMsh5jWgInOwIjc9530jKd70dlaQ)
 - **Dokumen ringkasan PDF (3 sampai 5 halaman):** [`docs/MaisonGrid-Ringkasan-Karya.pdf`](docs/MaisonGrid-Ringkasan-Karya.pdf)
 
 ## 9. Akun Demonstrasi untuk Juri
@@ -191,7 +191,14 @@ Untuk mencoba sisi pelanggan, buka *Pengaturan › Perangkat & tautan*, lalu sal
 
 ## 10. Tim Pengembang
 
-[Nama anggota tim, bila seluruh anggota menyetujui publikasi.]
+| Peran | Nama | NRP |
+| --- | --- | --- |
+| Ketua | Jap Robertus Kurniawan Setiabudi | 5803024004 |
+| Anggota | Netanya Caren Hillary | 5803024002 |
+| Anggota | Benaya Nathanael Yeroham | 5803024008 |
+| Anggota | Rafael Julio Suseno | 5803024012 |
+
+Program Studi Informatika, Universitas Katolik Widya Mandala Surabaya.
 
 ## 11. Lisensi dan Atribusi
 
