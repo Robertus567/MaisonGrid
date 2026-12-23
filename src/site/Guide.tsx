@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Crown, UserCog, Wallet, ChefHat, HandPlatter, Smartphone } from "lucide-react";
 import { SiteChrome, PageIntro } from "./Chrome";
-import { Showcase, type ModelKind } from "./Models";
+import { Showcase } from "./ShowcaseLazy";
+import type { ModelKind } from "./Models";
 import { cx } from "../lib/format";
 
 const GUIDES = [

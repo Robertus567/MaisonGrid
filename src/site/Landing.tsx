@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Smartphone, ChefHat, HandPlatter, Wallet, Crown, UserCog, Package, ShoppingCart, Globe, LineChart, Bell, Layers } from "lucide-react";
 import { SiteChrome } from "./Chrome";
-import { Showcase } from "./Models";
+import { Showcase } from "./ShowcaseLazy";
 import { seedDemo } from "../domain/seed";
 import { hasWebGL, isMobile } from "../world/env";
 import { Plan2D } from "../world/Plan2D";

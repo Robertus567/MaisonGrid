@@ -4,7 +4,8 @@ import { useRef, useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { Menu, X, ArrowRight, Volume2, VolumeX, DoorOpen } from "lucide-react";
 import { useSound } from "../lib/sfx";
-import { Showcase, type ModelKind } from "./Models";
+import { Showcase } from "./ShowcaseLazy";
+import type { ModelKind } from "./Models";
 import { Logo } from "../ui/Logo";
 import { cx } from "../lib/format";
 

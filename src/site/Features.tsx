@@ -2,7 +2,8 @@ import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
 import { SiteChrome, PageIntro } from "./Chrome";
-import { Showcase, type ModelKind } from "./Models";
+import { Showcase } from "./ShowcaseLazy";
+import type { ModelKind } from "./Models";
 import { cx } from "../lib/format";
 
 const SECTIONS: { id: string; eyebrow: string; title: string; text: string; points: string[]; model: ModelKind; tone: string }[] = [
