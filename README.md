@@ -193,10 +193,10 @@ Untuk mencoba sisi pelanggan, buka *Pengaturan › Perangkat & tautan*, lalu sal
 
 | Peran | Nama | NRP |
 | --- | --- | --- |
-| Ketua | Jap Robertus Kurniawan Setiabudi | 5803024004 |
+| Ketua | Rafael Julio Suseno | 5803024012 |
 | Anggota | Netanya Caren Hillary | 5803024002 |
+| Anggota | Jap Robertus Kurniawan Setiabudi | 5803024004 |
 | Anggota | Benaya Nathanael Yeroham | 5803024008 |
-| Anggota | Rafael Julio Suseno | 5803024012 |
 
 Program Studi Informatika, Universitas Katolik Widya Mandala Surabaya.
 
