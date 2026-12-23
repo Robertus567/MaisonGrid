@@ -38,7 +38,7 @@ export function RecipeBody({ m, ings, qty = 1 }: { m: MenuItem; ings: Map<string
         </section>
       )}
       <section className="grid gap-2">
-        <h3 className="flex items-center gap-2 font-sans text-[0.875rem] font-semibold tracking-normal"><Scale size={16} className="text-[#a8772f]" />Bahan {qty > 1 ? `untuk ${qty} porsi` : "per porsi"}</h3>
+        <h3 className="flex items-center gap-2 font-sans text-[0.875rem] font-semibold tracking-normal"><Scale size={16} className="text-[#a8772f]" />{qty > 1 ? `Bahan untuk ${qty} porsi` : "Bahan per porsi"}</h3>
         <ul className="grid gap-x-4 rounded-xl border border-line bg-card sm:grid-cols-2">
           {m.recipe.map((r) => { const g = ings.get(r.ingredientId); return (
             <li key={r.ingredientId} className="flex items-baseline justify-between gap-3 border-b border-line px-3 py-2 text-[0.9rem] last:border-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-0">

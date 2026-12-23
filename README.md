@@ -73,7 +73,7 @@ Satu transaksi otomatis memperbarui ketiganya.
   - Three.js (via @react-three/fiber dan @react-three/drei) untuk ruang 3D, kota, dan supermarket.
   - lucide-react untuk ikon. Ikon platform sosial digambar sendiri dalam SVG.
 - **Sumber data:**
-  - Data contoh dibuat saat menekan *Coba dengan data contoh*: rumah makan 2 lantai, 12 meja, 18 menu dengan resep, 54 bahan, dan riwayat transaksi.
+  - Data contoh dibuat saat menekan *Coba demo* atau *Coba sebagai pemilik*: rumah makan 2 lantai, 12 meja, 18 menu dengan resep, 54 bahan, dan riwayat transaksi.
   - Perubahan dikirim sebagai aksi ke API serverless (Vercel Functions), diproses oleh reducer murni yang sama dengan di browser, lalu disimpan di Postgres Neon.
   - Perangkat lain mengambil pembaruan tiap 2,5 detik.
   - Video yang diunggah disimpan di IndexedDB perangkat.
@@ -84,7 +84,7 @@ Satu transaksi otomatis memperbarui ketiganya.
 
 Alur utama untuk satu pesanan:
 
-1. **Pelanggan** memindai QR meja (atau membuka `/tamu/<id>`), memilih meja kosong, menulis nama, memesan *Nasi Goreng Kampung*, lalu menekan *Kirim ke dapur*.
+1. **Pelanggan** memindai QR meja (atau membuka `/tamu/<id>`), masuk atau daftar akun tamu, memilih meja kosong, memesan *Nasi Goreng Kampung*, lalu menekan *Kirim ke dapur*.
 2. **Koki** melihat pesanan di Antrean masak dan menekan *Masak*. Beras, telur, bumbu, dan minyak terpotong dari stok. Setelah itu koki menekan *Siap*.
 3. **Pelayan** menerima notifikasi, membuka *Meja & antar*, lalu menekan *Diantar*.
 4. **Pelanggan** melihat status *Sudah di meja*, lalu menekan *Minta tagihan*.
@@ -154,6 +154,12 @@ Pengujian dijalankan dengan skrip Playwright di Chromium, pada 1440×900 (deskto
 | Validasi formulir (nama tamu kosong, uang kurang, URL tombol salah, jam buka) | Pesan kesalahan jelas di dekat isian | Pesan tampil dan terhubung lewat `aria-describedby` | Lulus |
 | Navigasi papan ketik | Fokus terlihat dan berurutan | Cincin fokus pada semua kontrol; dialog mengunci fokus; tautan "Lewati ke isi" | Lulus |
 | Tampilan mobile | Antarmuka responsif | Diuji 390×844 dan 1440×900; kualitas 3D turun otomatis di HP | Lulus |
+| Layar laptop pendek (1280×590 sampai 1920×900) | Tidak ada teks atau tombol yang terpotong | Pendeteksi otomatis memeriksa 23 halaman; panel kiri halaman Masuk menyesuaikan tinggi layar | Lulus |
+| Diskon kasir di atas 20% atau melebihi subtotal | Ditolak, hanya pemilik/wakil yang boleh | Ditolak di browser dan di server, dengan pesan batas maksimal | Lulus |
+| Angka penjualan hari ini | Ringkasan sama dengan Kasir | Diuji setiap 30 menit dari 11.00 sampai 22.00 WIB, server berzona UTC | Lulus |
+| Tamu bayar dari HP lalu pesanan/tagihan dibatalkan | Uang dikembalikan dan tercatat di Keuangan | Entri pengembalian otomatis, tamu menerima notifikasi jumlah yang kembali | Lulus |
+| Daftar rumah makan baru lalu masuk ulang | Akun tersimpan, sandi salah ditolak | Validasi tiap isian tampil; masuk ulang membuka rumah makan yang benar | Lulus |
+| Cetak struk dan QR meja | Hanya struk/QR yang tercetak | Dicetak lewat bingkai tersembunyi, tetap jalan saat pop-up diblokir | Lulus |
 
 ## 8. Tautan Karya
 
@@ -166,17 +172,17 @@ Pengujian dijalankan dengan skrip Playwright di Chromium, pada 1440×900 (deskto
 
 Restoran contoh **Maison Céleste** sudah berisi menu, meja, pesanan, stok, keuangan, dan tim.
 
-1. Pada halaman beranda, pilih *Coba sebagai pemilik* (langsung masuk sebagai Kenneth) atau *Coba sebagai karyawan*.
+1. Pada halaman beranda, pilih *Coba sebagai pemilik* (langsung masuk sebagai Jap Robertus) atau *Coba sebagai karyawan*.
 2. Untuk berganti peran, keluar lalu di halaman masuk klik salah satu akun contoh, atau ketik email dan kata sandinya. Semua akun contoh memakai kata sandi `demo1234`.
 
 | Peran | Nama | Email |
 | --- | --- | --- |
-| Pemilik | Kenneth Wijaya | kenneth@maisonceleste.id |
+| Pemilik | Jap Robertus | robertus@maisonceleste.id |
 | Wakil pemilik | Rafael Santoso | rafael@maisonceleste.id |
 | Kasir | Kevin Hartono | kevin@maisonceleste.id |
 | Koki | Caren Angelica | caren@maisonceleste.id |
 | Koki | Benaya Putra | benaya@maisonceleste.id |
-| Pelayan | Robert Tanoto | robert@maisonceleste.id |
+| Pelayan | Kenneth Wijaya | kenneth@maisonceleste.id |
 | Pelayan | Jessica Natalia | jessica@maisonceleste.id |
 
 Kata sandi ini hanya berlaku untuk data contoh. Rumah makan baru membuat kata sandinya sendiri, dan pemilik bisa mengatur ulang kata sandi staf dari menu *Tim*.

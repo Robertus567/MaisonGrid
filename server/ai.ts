@@ -20,10 +20,24 @@ const TASKS: Record<AiTask, { system: string; schema: unknown; max: number; temp
       i.items.map((x: any) => `${x.id}|${x.name}|${x.stock} ${x.unit}|${x.safeMin}|${x.used7d}|${x.packSize} (${x.packLabel})|${x.packPrice}`).join("\n"),
   },
   daily: {
-    system: "Kamu asisten pemilik rumah makan. Tulis ringkasan hari ini dalam bahasa Indonesia yang lugas dan hangat. Headline maksimal 16 kata, 3 poin maksimal 18 kata per poin, satu saran tindakan maksimal 16 kata. Jangan mengarang angka.",
+    system: "Kamu asisten pemilik rumah makan. Tulis ringkasan hari ini dalam bahasa Indonesia yang lugas dan hangat. Headline maksimal 16 kata, 3 poin maksimal 18 kata per poin, satu saran tindakan maksimal 16 kata. Pakai hanya data yang diberikan, jangan mengarang angka atau menafsirkan di luar keterangan tiap baris. Tulis uang dengan angka berformat Rupiah, misalnya Rp 341.000, bukan dengan huruf.",
     schema: S.obj({ headline: S.str(), points: S.arr(S.str()), action: S.str() }),
     max: 400, temp: 0.5,
-    prompt: (i) => JSON.stringify(i),
+    prompt: (i) => {
+      const rp = (n: number) => "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
+      const list = (a: unknown) => (Array.isArray(a) && a.length ? a.join(", ") : "tidak ada");
+      return [
+        `Rumah makan: ${i.restaurant}`,
+        `Penjualan hari ini sampai sekarang: ${rp(i.sales)} dari ${i.bills} tagihan lunas (rata-rata ${rp(i.avgTicket)} per tagihan)`,
+        `Penjualan kemarin pada jam yang sama: ${rp(i.salesYesterday)}`,
+        `Menu paling laku hari ini: ${list(i.topMenus)}`,
+        `Menu habis (bahan tidak cukup): ${list(i.soldOut)}`,
+        `Bahan di bawah batas aman: ${list(i.lowStock)}`,
+        `Rata-rata waktu masak: ${i.avgCookMin ? i.avgCookMin + " menit" : "belum ada data"}`,
+        `Pesanan dapur yang sedang menunggu lebih lama dari batas waktu: ${i.lateCount} item (ini antrean masak, bukan keterlambatan karyawan)`,
+        `Tamu yang masih makan dan belum membayar: ${i.openBills} tagihan`,
+      ].join("\n");
+    },
   },
   "menu-desc": {
     system: "Tulis deskripsi menu rumah makan Indonesia, 1 kalimat, 14–24 kata, menggugah selera tapi jujur. Jangan memakai kata 'lezat' atau 'nikmat'. Tanpa emoji.",

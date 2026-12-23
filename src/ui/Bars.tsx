@@ -7,7 +7,8 @@ export interface BarDatum { label: string; full: string; values: number[] }
 
 export function Bars({ data, series, height = 200, highlightLast }: { data: BarDatum[]; series: { name: string; color: string }[]; height?: number; highlightLast?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(1, ...data.flatMap((d) => d.values));
+  // belum ada transaksi: pakai skala Rp 100 rb supaya label sumbu tidak dobel (0 · 1 · 1)
+  const max = Math.max(0, ...data.flatMap((d) => d.values)) || 100_000;
   const nice = niceMax(max);
   const W = 100 / data.length;
   const ticks = [0, 0.5, 1].map((k) => nice * k);

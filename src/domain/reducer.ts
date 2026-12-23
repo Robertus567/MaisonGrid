@@ -274,10 +274,14 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
           if (it.status === "cooking" || it.status === "ready") { it.status = "void"; it.wasted = true; it.at.void = a.at; it.voidReason = "Tagihan ditutup"; }
         }
       }
+      // uang yang sudah dibayar dari HP tamu dikembalikan, supaya tidak tercatat sebagai penjualan
+      const paidBefore = (b.prepayments || []).reduce((x, p) => x + p.amount, 0);
+      if (paidBefore > 0) fin({ type: "out", category: "Penjualan", amount: paidBefore, method: b.prepayments![0].method, note: `Pengembalian ke tamu ${b.no} (tagihan dibatalkan)`, ref: b.id, auto: true });
+      const backTxt = paidBefore > 0 ? ` Uang ${money(paidBefore)} dikembalikan lewat ${PAY_LABEL[b.prepayments![0].method]}.` : "";
       b.leftAt = a.at; b.leftBy = by;
       if (b.tableId) { const tb = s.tables.find((x) => x.id === b.tableId); if (tb) tb.needsCleaning = true; }
-      notify("item-void", "warn", ["chef", ...MGMT], `Tagihan ${b.no} dibatalkan`, `${billPlace(s, b)}: ${b.voidReason}`, { link: "/app/pesanan" });
-      notify("order-rejected", "bad", ["guest"], "Kunjungan ditutup oleh staf", b.voidReason, { billId: b.id });
+      notify("item-void", "warn", ["chef", ...MGMT], `Tagihan ${b.no} dibatalkan`, `${billPlace(s, b)}: ${b.voidReason.replace(/[.\s]+$/, "")}.${backTxt}`, { link: "/app/pesanan" });
+      notify("order-rejected", "bad", ["guest"], "Kunjungan ditutup oleh staf", `${b.voidReason.replace(/[.\s]+$/, "")}.${backTxt}`, { billId: b.id });
       break;
     }
 
@@ -289,12 +293,16 @@ export function reduce(prev: WorkspaceState, a: Action): WorkspaceState {
       if (b.leftAt) break;
       if (b.status === "open" || b.status === "requested") {
         const t = billTotals(s, b);
-        const blockers = payBlockers(s, b);
+        // semua item yang dibayar di muka dibatalkan: tagihan boleh ditutup, uangnya dikembalikan penuh
+        const blockers = payBlockers(s, b).filter((m) => !(t.paid > 0 && m === "Tagihan ini belum berisi pesanan."));
         // semua pesanan sudah dibayar di muka lewat HP: tutup otomatis tanpa ke kasir
         if (t.paid > 0 && t.due === 0 && !blockers.length) {
           b.status = "paid";
           b.payment = { method: b.prepayments![b.prepayments!.length - 1].method, subtotal: t.subtotal, discount: 0, service: t.service, tax: t.tax, total: t.total, received: t.paid, change: 0, paidAt: a.at, cashierId: by };
-          if (t.refund) fin({ type: "out", category: "Penjualan", amount: t.refund, method: b.payment.method, note: `Pengembalian ke tamu ${b.no} (item dibatalkan setelah dibayar)`, ref: b.id, auto: true });
+          if (t.refund) {
+            fin({ type: "out", category: "Penjualan", amount: t.refund, method: b.payment.method, note: `Pengembalian ke tamu ${b.no} (item dibatalkan setelah dibayar)`, ref: b.id, auto: true });
+            notify("bill-paid", "good", ["guest"], "Kunjungan selesai. Terima kasih!", `Uang ${money(t.refund)} untuk item yang dibatalkan dikembalikan lewat ${PAY_LABEL[b.payment.method]}.`, { billId: b.id, link: "/tamu/tagihan" });
+          }
         } else fail(blockers.length && t.due === 0 ? blockers[0] : "Tagihan ini belum dibayar. Terima pembayaran dulu di kasir sebelum tamu pulang.");
       }
       b.leftAt = a.at;

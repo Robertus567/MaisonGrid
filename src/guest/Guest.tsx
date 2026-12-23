@@ -652,7 +652,7 @@ function Active({ ws, bill }: { ws: WorkspaceState; bill: Bill }) {
               {t.due > 0 ? (
                 <><p className="text-[0.75rem] text-ink-3">{t.paid ? `Lunas ${money(t.paid)} · sisa di kasir` : "Dibayar di kasir"}</p><p className="font-display text-[1.375rem] leading-tight num">{money(t.due)}</p></>
               ) : (
-                <><p className="text-[0.75rem] text-ink-3">Semua pesanan</p><p className="flex items-center gap-1.5 font-display text-[1.25rem] leading-tight text-ok"><CheckCircle2 size={18} />Lunas {money(t.paid)}</p></>
+                <><p className="text-[0.75rem] text-ink-3">{t.refund ? `${money(t.refund)} dikembalikan saat selesai` : "Semua pesanan"}</p><p className="flex items-center gap-1.5 font-display text-[1.25rem] leading-tight text-ok"><CheckCircle2 size={18} />{t.total ? <>Lunas {money(Math.min(t.paid, t.total))}</> : "Semua dibatalkan"}</p></>
               )}
             </div>
             {t.due > 0 ? (

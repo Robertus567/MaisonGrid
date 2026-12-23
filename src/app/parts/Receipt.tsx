@@ -47,13 +47,29 @@ export function Receipt({ ws, bill }: { ws: WorkspaceState; bill: Bill }) {
   );
 }
 
+/** Cetak satu bagian halaman (struk, QR meja) lewat iframe tersembunyi:
+ *  tidak diblokir pemblokir pop-up dan tidak ikut mencetak sidebar/header. */
+export function printPart(id: string, title: string) {
+  const el = document.getElementById(id);
+  if (!el) return false;
+  document.getElementById("mg-print")?.remove();
+  const f = document.createElement("iframe");
+  f.id = "mg-print";
+  f.setAttribute("aria-hidden", "true");
+  f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  document.body.appendChild(f);
+  const d = f.contentDocument!;
+  d.open();
+  d.write(`<!doctype html><html><head><title>${title}</title></head><body style="margin:0;padding:16px;background:#fff">${el.outerHTML}</body></html>`);
+  d.close();
+  document.querySelectorAll("style,link[rel=stylesheet]").forEach((n) => d.head.appendChild(n.cloneNode(true)));
+  const st = d.createElement("style");
+  st.textContent = "html,body{background:#fff!important;color:#222}button,[data-noprint]{display:none!important}#struk{box-shadow:none!important}@page{margin:8mm}";
+  d.head.appendChild(st);
+  setTimeout(() => { f.contentWindow?.focus(); f.contentWindow?.print(); }, 400);
+  return true;
+}
+
 export function printReceipt() {
-  const el = document.getElementById("struk");
-  if (!el) return;
-  const w = window.open("", "_blank", "width=420,height=640");
-  if (!w) return;
-  w.document.write(`<html><head><title>Struk</title><style>body{margin:0;font-family:"IBM Plex Mono",monospace}</style></head><body>${el.outerHTML}</body></html>`);
-  document.querySelectorAll("style,link[rel=stylesheet]").forEach((n) => w.document.head.appendChild(n.cloneNode(true)));
-  w.document.close();
-  setTimeout(() => { w.focus(); w.print(); }, 350);
+  printPart("struk", "Struk");
 }

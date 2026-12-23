@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import "./styles/index.css";
 import { AppGate, Shell, Guard, Loading, PageSkeleton, Centered, AppIndex } from "./app/Shell";
 import { Toaster, LinkButton } from "./ui/kit";
+import { OfflineBar } from "./ui/OfflineBar";
 import { installTapSound } from "./lib/sfx";
 import { startLang } from "./ui/lang";
 startLang();
@@ -92,6 +93,7 @@ createRoot(document.getElementById("root")!).render(
         </Routes>
       </Suspense>
       <Toaster />
+      <OfflineBar />
     </BrowserRouter>
   </StrictMode>
 );

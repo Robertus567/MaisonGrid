@@ -62,25 +62,25 @@ export default function Auth() {
 /* ---------- Panel merek (layar lebar) ---------- */
 function BrandPanel({ mode }: { mode: "masuk" | "daftar" }) {
   return (
-    <aside className="relative hidden overflow-hidden bg-[radial-gradient(120%_90%_at_15%_0%,#6a1830,#2c0d19_55%,#150a10)] text-[#f6ecdd] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:px-10 lg:py-8 xl:px-14">
+    <aside className="relative hidden overflow-hidden bg-[radial-gradient(120%_90%_at_15%_0%,#6a1830,#2c0d19_55%,#150a10)] text-[#f6ecdd] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:px-10 lg:py-8 xl:px-14 [@media(max-height:700px)]:lg:py-6">
       <div aria-hidden className="pointer-events-none absolute -top-40 -right-40 size-[520px] rounded-full border border-[#d4a857]/15" />
       <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-[360px] rounded-full border border-[#d4a857]/20" />
       <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-20 size-[420px] rounded-full bg-[#d4a857]/[0.06] blur-3xl" />
       <Link to="/" aria-label="Beranda MaisonGrid" className="relative w-fit"><Logo invert /></Link>
 
-      <div className="relative my-auto py-8">
+      <div className="relative my-auto min-h-0 py-8 [@media(max-height:700px)]:py-4">
         <p className="text-[0.75rem] font-semibold tracking-[0.24em] uppercase text-[#d9b46a]">{mode === "masuk" ? "Selamat datang kembali" : "Mulai gratis"}</p>
-        <h1 className="mt-3 max-w-[16ch] font-display text-[clamp(2.25rem,3.4vw,3.1rem)] leading-[1.04] font-medium text-[#fffaf3]">
+        <h1 className="mt-3 max-w-[16ch] font-display text-[clamp(2.25rem,min(3.4vw,6.2vh),3.1rem)] leading-[1.04] font-medium text-[#fffaf3]">
           {mode === "masuk" ? "Rumah makanmu sudah menunggu." : "Buka rumah makanmu dalam dua menit."}
         </h1>
-        <p className="mt-4 max-w-[44ch] text-[1rem] leading-relaxed text-[#e8d7c0]">
+        <p className="mt-4 max-w-[44ch] text-[1rem] leading-relaxed text-[#e8d7c0] [@media(max-height:620px)]:mt-3 [@media(max-height:620px)]:text-[0.9375rem]">
           {mode === "masuk"
             ? "Setiap peran langsung melihat pekerjaannya sendiri: koki ke dapur, kasir ke meja kasir, pelayan ke ruang makan."
             : "Isi nama rumah makan dan akun pemilik. Meja, lantai, dan menu contoh disiapkan otomatis, bisa diubah kapan saja."}
         </p>
 
         {/* cuplikan layar sungguhan dalam bentuk kartu kecil */}
-        <div className="relative mt-9 h-[292px] max-w-[470px]">
+        <div aria-hidden className="relative mt-9 h-[292px] max-w-[470px] origin-top-left [@media(max-height:860px)]:mt-6 [@media(max-height:860px)]:mb-[-58px] [@media(max-height:860px)]:scale-[0.8] [@media(max-height:740px)]:mt-5 [@media(max-height:740px)]:mb-[-102px] [@media(max-height:740px)]:scale-[0.65] [@media(max-height:659px)]:hidden">
           <MiniCard className="absolute top-0 left-0 w-[60%] -rotate-[1.5deg]" icon={<ChefHat size={15} />} title="Dapur · P-024" tag="Dimasak" tagTone="amber">
             <ul className="grid gap-1 text-[0.8125rem] text-[#5a4148]">
               <li className="flex justify-between"><span>2× Nasi Rendang Sapi</span><span className="text-[#9b7b5a]">6 mnt</span></li>
